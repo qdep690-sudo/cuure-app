@@ -398,4 +398,5 @@ Then restart the backend to recreate all tables cleanly.
 - Store all secrets (database credentials, SMTP password, API keys) in a secrets manager — never commit `.env` files.
 - Switch from `create_all()` to Alembic migrations for safe schema changes.
 - Use a process manager like **Gunicorn** with **Uvicorn workers** to run the backend in production.#   c u u r e - a p p  
+ #   c u u r e - a p p  
  

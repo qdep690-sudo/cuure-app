@@ -1,0 +1,102 @@
+from datetime import date as date_cls, datetime, timedelta
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from ..db.database import get_db
+from ..models.doctor import Doctor
+from ..models.AppointmentRequest import AppointmentRequest
+from ..schemas.doctor import DoctorsResponse
+from ..schemas.Appointment import AvailableSlotsResponse
+
+router = APIRouter(prefix="/api", tags=["doctors"])
+
+
+# ---------------- GET DOCTORS ----------------
+
+@router.get("/doctors", response_model=DoctorsResponse)
+def list_doctors(
+    date: Optional[str] = Query(None),
+    mode: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    rows = db.query(Doctor).order_by(Doctor.name.asc()).all()
+
+    def map_doctor(d: Doctor):
+        years = int(d.experience_years)
+        months = d.experience_months or 0
+
+        if isinstance(d.experience_years, float):
+            fractional = d.experience_years - years
+            months = int(fractional * 12)
+
+        return {
+            "id": d.id,
+            "name": d.name,
+            "specialization": d.specialization,
+            "rating": d.rating,
+            "fee": d.fee,
+            "clinic": d.clinic,
+            "initials": d.initials,
+            "email": d.email,
+            "available_from": d.available_from,
+            "available_to": d.available_to,
+            "recommendation": d.recommendation,
+            "photo": d.photo,
+            "resume_image": d.resume_image,
+            "certificate_image": d.certificate_image,
+            "about": d.about,
+            "experience": {
+                "years": years,
+                "months": months,
+            },
+        }
+
+    doctors = [map_doctor(d) for d in rows]
+
+    return {"doctors": doctors}
+
+
+# ---------------- GET AVAILABLE SLOTS ----------------
+
+@router.get("/doctors/{doctor_id}/available-slots", response_model=AvailableSlotsResponse)
+def get_available_slots(
+    doctor_id: str,
+    date: date_cls = Query(...),
+    db: Session = Depends(get_db),
+):
+    doctor = db.get(Doctor, doctor_id)
+
+    if not doctor:
+        raise HTTPException(status_code=404, detail="Doctor not found")
+
+    booked_slots = {
+        row.slot
+        for row in db.query(AppointmentRequest)
+        .filter(
+            AppointmentRequest.doctor_id == doctor_id,
+            AppointmentRequest.date == date,
+            AppointmentRequest.status != "cancelled",
+        )
+        .all()
+    }
+
+    start_dt = datetime.combine(date, doctor.available_from)
+    end_dt = datetime.combine(date, doctor.available_to)
+
+    slots = []
+    current = start_dt
+
+    while current < end_dt:
+        slot_label = current.strftime("%I:%M %p")
+
+        if slot_label not in booked_slots:
+            slots.append(slot_label)
+
+        current += timedelta(hours=1)
+
+    return {
+        "doctor_id": doctor_id,
+        "date": date,
+        "slots": slots,
+    }

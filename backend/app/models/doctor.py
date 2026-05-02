@@ -1,0 +1,46 @@
+from sqlalchemy import Column, Integer, String, Float, Time, Text
+from sqlalchemy.orm import relationship
+from app.db.database import Base
+
+
+class Doctor(Base):
+    __tablename__ = "doctors"
+
+    id = Column(String, primary_key=True, index=True)  # e.g. "doc-1"
+    name = Column(String, nullable=False)
+
+    # unified field (choose one name)
+    specialization = Column(String, nullable=False)
+
+    # ratings & fee
+    rating = Column(Float, default=0)
+    fee = Column(Float, default=0)
+
+    # experience
+    experience_years = Column(Integer, default=0)
+    experience_months = Column(Integer, default=0)
+
+    # optional info
+    recommendation = Column(Integer, default=0)  # 0–100
+    clinic = Column(String, default="")
+    initials = Column(String, default="")
+    email = Column(String, default="")
+
+    # availability
+    available_from = Column(Time, nullable=True)
+    available_to = Column(Time, nullable=True)
+
+    # profile details
+    photo = Column(String, nullable=True)
+    resume_image = Column(String, nullable=True)
+    certificate_image = Column(String, nullable=True)
+    about = Column(Text, nullable=True)
+
+    # relationships
+    requests = relationship(
+        "AppointmentRequest",
+        back_populates="doctor",
+        cascade="all, delete-orphan"
+    )
+
+    from app.models.AppointmentRequest import AppointmentRequest
