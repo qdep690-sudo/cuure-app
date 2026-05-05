@@ -48,7 +48,7 @@ python -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
 # Windows
-.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 ### 2c. Create `.env` File
