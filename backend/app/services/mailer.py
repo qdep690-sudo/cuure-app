@@ -135,6 +135,10 @@ def _send_email(
 
     host, port, username, password, use_tls, from_email = _smtp_config()
 
+    if not host:
+        print(f"WARNING: SMTP_HOST not configured. Email to {to_email} was not sent.")
+        raise ValueError("SMTP_HOST environment variable is not set")
+
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = from_email
@@ -164,7 +168,8 @@ def _send_email(
         print(f"Email sent to {to_email}")
 
     except Exception as e:
-        print("SMTP ERROR:", e)
+        print(f"SMTP ERROR - Failed to send email to {to_email}: {str(e)}")
+        raise
 
 
 # ================= MAIN FUNCTION =================
