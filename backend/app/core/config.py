@@ -6,6 +6,13 @@ class Settings(BaseSettings):
     APP_NAME: str = "Liqway Medical API"
     DEBUG: bool = False
 
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_USE_TLS: bool = True
+    SMTP_FROM: str = ""
+
     class Config:
         env_file = ".env"
 
