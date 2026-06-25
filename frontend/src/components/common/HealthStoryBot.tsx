@@ -8,6 +8,7 @@ import {
   SafeAreaView,
   TextInput,
   ScrollView,
+  Image,
   ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
@@ -165,7 +166,11 @@ const HealthStoryBot: React.FC = () => {
           activeOpacity={0.85}
           accessibilityLabel="Open AI health bot"
         >
-          <Text style={styles.fabEmoji}>🤖</Text>
+          <Image
+            source={require("../../../assets/bot-icon.png")}
+            style={styles.fabImage}
+            resizeMode="contain"
+          />
         </TouchableOpacity>
       </Animated.View>
  
@@ -185,7 +190,11 @@ const HealthStoryBot: React.FC = () => {
             <View style={styles.header}>
               <View style={styles.headerLeft}>
                 <View style={styles.headerIcon}>
-                  <Text style={{ fontSize: 20 }}>🤖</Text>
+                  <Image
+                    source={require("../../../assets/bot-icon.png")}
+                    style={styles.headerBotImage}
+                    resizeMode="contain"
+                  />
                 </View>
                 <View>
                   <Text style={styles.headerTitle}>Health Story Bot</Text>
@@ -373,7 +382,7 @@ const styles = StyleSheet.create({
   // FAB
   fab: {
     position: "absolute",
-    bottom: 90,   // above bottom tab bar
+    bottom: 90,
     right: 20,
     zIndex: 999,
     shadowColor: colors.primary,
@@ -389,8 +398,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
-  fabEmoji: { fontSize: 28 },
+  fabImage: {
+    width: 58,
+    height: 58,
+  },
  
   // Modal container
   modalContainer: {
@@ -414,9 +427,14 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: "#EEE8FF",
+    backgroundColor: "#ffffff",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  headerBotImage: {
+    width: 42,
+    height: 42,
   },
   headerTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
   headerSub:   { fontSize: 11, color: colors.gray, marginTop: 1 },
@@ -467,7 +485,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FEF2F2",
+    backgroundColor: "#5a0572",
     borderRadius: 10,
     padding: 12,
     marginTop: 12,

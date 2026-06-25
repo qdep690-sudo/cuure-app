@@ -7,12 +7,15 @@ import {
   ImageSourcePropType,
   TouchableOpacity,
 } from "react-native";
+import { useNavigation } from "@react-navigation/native";
 
 interface ClinicBannerProps {
   imageSource?: ImageSourcePropType;
 }
 
 const ClinicBanner: React.FC<ClinicBannerProps> = ({ imageSource }) => {
+  const navigation = useNavigation<any>();
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Visit Our Clinic</Text>
@@ -20,7 +23,7 @@ const ClinicBanner: React.FC<ClinicBannerProps> = ({ imageSource }) => {
         Get medicines, tests and checkups from modern clinics.
       </Text>
 
-      <TouchableOpacity style={styles.cta}>
+      <TouchableOpacity style={styles.cta} onPress={() => navigation.navigate("Doctor")}>
         <Text style={styles.ctaText}>Book appointment</Text>
       </TouchableOpacity>
 

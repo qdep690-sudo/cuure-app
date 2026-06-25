@@ -121,9 +121,10 @@ export const doctorApi = {
     return normalizeDoctor(data);
   },
 
-  getBySpecialization: async (specialization: string) => {
-    const { data } = await api.get<Doctor[]>("/doctors");
-    return data.filter((d) => d.specialization === specialization);
+  getBySpecialization: async (specialization: string): Promise<Doctor[]> => {
+    const { data } = await api.get("/doctors");
+    const rows = Array.isArray(data) ? data : data?.doctors ?? data?.results ?? [];
+    return rows.map(normalizeDoctor).filter((d) => d.specialization === specialization);
   },
 };
 
