@@ -4,11 +4,12 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 import Card from "../common/Card";
+import { Pill, Calendar, Heart } from "lucide-react-native";
 
 const actions = [
-  { id: "prescriptions", icon: "💊", label: "Prescriptions\n& Reports" },
-  { id: "appointments", icon: "📅", label: "All\nAppointments" },
-  { id: "health", icon: "💜", label: "My\nHealth" },
+  { id: "prescriptions", Icon: Pill, label: "Prescriptions\n& Reports" },
+  { id: "appointments", Icon: Calendar, label: "All\nAppointments" },
+  { id: "health", Icon: Heart, label: "My\nHealth" },
 ];
 
 const QuickActions = () => {
@@ -28,7 +29,7 @@ const QuickActions = () => {
           }}
         >
           <View style={styles.iconCircle}>
-            <Text style={styles.icon}>{action.icon}</Text>
+            <action.Icon size={20} color="#111827" />
           </View>
           <Text style={styles.label}>{action.label}</Text>
         </Card>

@@ -11,6 +11,7 @@ import {
   Dimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { X, ChevronRight } from "lucide-react-native";
 import { colors } from "../../styles/colors";
 
 export type HamburgerMenuItemId =
@@ -116,7 +117,7 @@ const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Close menu"
               >
-                <Text style={styles.closeSymbol}>×</Text>
+                <X size={32} color={colors.text} />
               </TouchableOpacity>
             </View>
             <Text style={styles.panelTitle}>Menu</Text>
@@ -146,14 +147,10 @@ const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
                 >
                   {row.label}
                 </Text>
-                <Text
-                  style={[
-                    styles.rowChevron,
-                    row.id === "logout" && styles.rowChevronLogout,
-                  ]}
-                >
-                  {">"}
-                </Text>
+                <ChevronRight
+                  size={18}
+                  color={row.id === "logout" ? "#B91C1C" : colors.gray}
+                />
               </TouchableOpacity>
             ))}
           </ScrollView>

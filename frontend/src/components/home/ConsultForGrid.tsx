@@ -11,23 +11,37 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 import { doctorApi } from "../../services/api"; // ← single import
 import { colors } from "../../styles/colors";
+import {
+  Heart,
+  Droplet,
+  Baby,
+  Ear,
+  Bone,
+  Brain,
+  Flower2,
+  Activity,
+  Smile,
+  Eye,
+  Pill,
+  Stethoscope,
+} from "lucide-react-native";
 
-const SPEC_EMOJI: Record<string, string> = {
-  Cardiologist: "❤️",
-  Dermatologist: "🧴",
-  Pediatrician: "👶",
-  "ENT Specialist": "👂",
-  Orthopedic: "🦴",
-  Neurologist: "🧠",
-  Gynecologist: "🌸",
-  Diabetologist: "🩸",
-  Psychiatrist: "🧘",
-  Ophthalmologist: "👁️",
-  Dentist: "🦷",
-  Urologist: "💊",
+const SPEC_ICON: Record<string, React.FC<any>> = {
+  Cardiologist: Heart,
+  Dermatologist: Droplet,
+  Pediatrician: Baby,
+  "ENT Specialist": Ear,
+  Orthopedic: Bone,
+  Neurologist: Brain,
+  Gynecologist: Flower2,
+  Diabetologist: Activity,
+  Psychiatrist: Smile,
+  Ophthalmologist: Eye,
+  Dentist: Smile,
+  Urologist: Pill,
 };
 
-const getEmoji = (spec: string) => SPEC_EMOJI[spec] ?? "🩺";
+const getIconComponent = (spec: string) => SPEC_ICON[spec] ?? Stethoscope;
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList>;
 
@@ -81,7 +95,7 @@ const ConsultForGrid = () => {
               activeOpacity={0.7}
             >
               <View style={styles.iconCircle}>
-                <Text style={styles.icon}>{getEmoji(spec)}</Text>
+                {React.createElement(getIconComponent(spec), { size: 24, color: "#111827" })}
               </View>
               <Text style={styles.text} numberOfLines={2}>
                 {spec}
