@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { ChevronDown } from "lucide-react-native";
 import { RouteProp } from "@react-navigation/native";
 import type { Doctor } from "../data/doctors";
 import { createBooking, getBookingApiBaseUrl } from "../services/bookingApi";
@@ -123,7 +124,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
                 activeOpacity={0.8}
               >
                 <Text style={styles.metaPillValue}>{selectedMode}</Text>
-                <Text style={styles.modeDropdownArrow}>▼</Text>
+                <ChevronDown size={14} color="#BFDBFE" style={{ marginTop: 1 }} />
               </TouchableOpacity>
             </View>
             <View style={styles.metaPill}>

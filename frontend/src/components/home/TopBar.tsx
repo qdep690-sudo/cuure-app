@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Alert,
 } from "react-native";
+import { Menu } from "lucide-react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
@@ -73,7 +74,7 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
         accessibilityRole="button"
         accessibilityLabel="Open menu"
       >
-        <Text style={[styles.menu, scrolled && styles.menuScrolled]}>☰</Text>
+        <Menu size={20} color={scrolled ? "#111827" : "#fff"} />
       </TouchableOpacity>
 
       <Text style={[styles.name, scrolled && styles.nameScrolled]}>Manu Amidal</Text>

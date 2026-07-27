@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { X, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react-native";
 
 export type DateItem = {
   day: string;
@@ -156,11 +157,11 @@ const DateSelector = ({
           accessibilityRole="button"
           accessibilityLabel={calendarOpen ? "Close calendar" : "Open calendar"}
         >
-          <Text
-            style={[styles.arrowIcon, calendarOpen && styles.arrowIconActive]}
-          >
-            {calendarOpen ? "✕" : "➤"}
-          </Text>
+          {calendarOpen ? (
+            <X size={22} color={calendarOpen ? "#FFFFFF" : "#111827"} />
+          ) : (
+            <ArrowRight size={22} color="#111827" />
+          )}
         </TouchableOpacity>
       </View>
 
@@ -169,13 +170,13 @@ const DateSelector = ({
         <View style={styles.calendarWrap}>
           <View style={styles.calendarHeader}>
             <TouchableOpacity onPress={goPrevMonth} style={styles.navBtn}>
-              <Text style={styles.navTxt}>‹</Text>
+              <ChevronLeft size={20} color="#111827" />
             </TouchableOpacity>
             <Text style={styles.monthLabel}>
               {MONTHS[viewMonth]} {viewYear}
             </Text>
             <TouchableOpacity onPress={goNextMonth} style={styles.navBtn}>
-              <Text style={styles.navTxt}>›</Text>
+              <ChevronRight size={20} color="#111827" />
             </TouchableOpacity>
           </View>
 

@@ -9,6 +9,7 @@ import {
   View,
   Animated,
 } from "react-native";
+import { Clock, ChevronRight } from "lucide-react-native";
 import dayjs, { Dayjs } from "dayjs";
 
 // ─── Web-only MUI imports ─────────────────────────────────────────────────────
@@ -238,10 +239,10 @@ const CustomTimeSlotPicker = ({ onApply, disabled = false }: Props) => {
         activeOpacity={0.75}
       >
         <View style={styles.inputLeft}>
-          <Text style={styles.clockEmoji}>🕐</Text>
+          <Clock size={16} color="#111827" />
           <Text style={styles.inputText}>{formatTime(time)}</Text>
         </View>
-        <Text style={styles.chevron}>›</Text>
+        <ChevronRight size={22} color="#9CA3AF" />
       </TouchableOpacity>
 
       <TouchableOpacity

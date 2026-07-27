@@ -21,6 +21,7 @@ import {
   SafeAreaView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { Bot } from "lucide-react-native";
 import { doctorApi, type Doctor } from "../services/api";
 import { colors } from "../styles/colors";
 
@@ -185,7 +186,7 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
       case "botBanner":
         return (
           <View style={styles.botBanner}>
-            <Text style={styles.botBannerIcon}>🤖</Text>
+            <Bot size={18} color="#111827" />
             <Text style={styles.botBannerText}>
               Showing doctors recommended by the Health Bot
             </Text>

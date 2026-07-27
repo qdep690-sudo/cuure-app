@@ -1,5 +1,6 @@
 import React from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ArrowRight } from "lucide-react-native";
 import type { Doctor } from "../services/api";
 
 type DoctorCardProps = {
@@ -64,7 +65,8 @@ export default function DoctorCard({
               style={[styles.button, styles.buttonDesktop]}
               onPress={() => onPressAvailability?.(doctor)}
             >
-              <Text style={styles.buttonText}>Check Availability →</Text>
+              <Text style={styles.buttonText}>Check Availability</Text>
+              <ArrowRight size={14} color="#fff" />
             </TouchableOpacity>
           )}
         </View>
@@ -74,7 +76,8 @@ export default function DoctorCard({
             style={styles.button}
             onPress={() => onPressAvailability?.(doctor)}
           >
-            <Text style={styles.buttonText}>Check Availability →</Text>
+            <Text style={styles.buttonText}>Check Availability</Text>
+            <ArrowRight size={14} color="#fff" />
           </TouchableOpacity>
         )}
 
@@ -154,6 +157,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
   buttonDesktop: {
     marginLeft: 20,

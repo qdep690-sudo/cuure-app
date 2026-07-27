@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Star } from "lucide-react-native";
 import type { Doctor } from "../services/api";
 
 type Props = {
@@ -82,7 +83,10 @@ export default function DoctorDetails({
                   >
                     <Text style={styles.tagText}>{ratingTag.label}</Text>
                   </View>
-                  <Text style={styles.metaText}>⭐ {doctor.rating}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <Star size={14} color="#EAB308" fill="#EAB308" />
+                    <Text style={styles.metaText}>{doctor.rating}</Text>
+                  </View>
                 </View>
               </View>
             </View>

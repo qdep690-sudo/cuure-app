@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Sun, CloudSun, Moon, ChevronUp, ChevronDown } from "lucide-react-native";
 
 export type TimeSlot = {
   id: string;
@@ -14,7 +15,7 @@ export type TimeSlot = {
 
 export type SlotGroup = {
   title: string;
-  icon: string;
+  Icon: React.FC<any>;
   slots: TimeSlot[];
 };
 
@@ -34,11 +35,11 @@ const parseHour = (label: string): number => {
   return hour + (isPM ? 12 : 0);
 };
 
-const getSlotGroup = (slot: TimeSlot): { title: string; icon: string } => {
+const getSlotGroup = (slot: TimeSlot): { title: string; Icon: React.FC<any> } => {
   const hour24 = parseHour(slot.label);
-  if (hour24 < 12) return { title: "Morning", icon: "☀" };
-  if (hour24 < 17) return { title: "Afternoon", icon: "🌤" };
-  return { title: "Evening", icon: "🌙" };
+  if (hour24 < 12) return { title: "Morning", Icon: Sun };
+  if (hour24 < 17) return { title: "Afternoon", Icon: CloudSun };
+  return { title: "Evening", Icon: Moon };
 };
 
 /* ---------- Component ---------- */
@@ -88,7 +89,7 @@ const TimeSlotsGrid = ({ slots, selectedSlotId, onSelectSlot }: Props) => {
         return (
           <View key={g.title} style={styles.group}>
             <View style={styles.groupHead}>
-              <Text style={styles.groupIcon}>{g.icon}</Text>
+              <g.Icon size={14} color="#374151" />
               <Text style={styles.groupTitle}>{g.title}</Text>
               <Text style={styles.groupCount}>{openCount} slots</Text>
             </View>
@@ -132,9 +133,11 @@ const TimeSlotsGrid = ({ slots, selectedSlotId, onSelectSlot }: Props) => {
                 <Text style={styles.showMoreTxt}>
                   {isExpanded ? "Show less" : `Show more (+${hiddenCount})`}
                 </Text>
-                <Text style={styles.showMoreChevron}>
-                  {isExpanded ? "▲" : "▼"}
-                </Text>
+                {isExpanded ? (
+                  <ChevronUp size={12} color="#2563EB" />
+                ) : (
+                  <ChevronDown size={12} color="#2563EB" />
+                )}
               </TouchableOpacity>
             )}
           </View>
