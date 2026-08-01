@@ -1,43 +1,38 @@
 import React from "react";
-import {
-  TouchableOpacity,
-  View,
-  StyleSheet,
-  type ViewStyle,
-} from "react-native";
-import { colors } from "../../styles/colors";
-import { radii, spacing } from "../../styles/spacing";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { Card as PaperCard } from "react-native-paper";
 
 type CardProps = {
   children: React.ReactNode;
-  style?: ViewStyle | ViewStyle[];
+  style?: StyleProp<ViewStyle>;
   onPress?: () => void;
+  contentStyle?: StyleProp<ViewStyle>;
 };
 
-const Card: React.FC<CardProps> = ({ children, style, onPress }) => {
-  if (onPress) {
-    return (
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={onPress}
-        style={[styles.card, style]}
-      >
+const Card: React.FC<CardProps> = ({ children, style, onPress, contentStyle }) => {
+  return (
+    <PaperCard
+      mode="elevated"
+      style={[styles.card, style]}
+      onPress={onPress}
+      elevation={2}
+    >
+      <PaperCard.Content style={[styles.content, contentStyle]}>
         {children}
-      </TouchableOpacity>
-    );
-  }
-
-  return <View style={[styles.card, style]}>{children}</View>;
+      </PaperCard.Content>
+    </PaperCard>
+  );
 };
 
 export default Card;
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.white,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+  },
+  content: {
+    paddingVertical: 8,
+    paddingHorizontal: 4,
   },
 });

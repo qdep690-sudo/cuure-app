@@ -1,35 +1,34 @@
 import React from "react";
-import { TouchableOpacity, Text, StyleSheet } from "react-native";
-import { colors } from "../../styles/colors";
-import { radii, spacing } from "../../styles/spacing";
+import { Button as PaperButton } from "react-native-paper";
 
 interface Props {
   title: string;
   onPress?: () => void;
+  mode?: "contained" | "outlined" | "text" | "elevated" | "contained-tonal";
+  loading?: boolean;
+  disabled?: boolean;
 }
 
-const Button: React.FC<Props> = ({ title, onPress }) => {
+const Button: React.FC<Props> = ({
+  title,
+  onPress,
+  mode = "contained",
+  loading,
+  disabled,
+}) => {
   return (
-    <TouchableOpacity style={styles.btn} onPress={onPress} activeOpacity={0.85}>
-      <Text style={styles.text}>{title}</Text>
-    </TouchableOpacity>
+    <PaperButton
+      mode={mode}
+      onPress={onPress}
+      loading={loading}
+      disabled={disabled}
+      style={{ borderRadius: 12 }}
+      contentStyle={{ paddingVertical: 6 }}
+      labelStyle={{ fontWeight: "700", letterSpacing: 0.2 }}
+    >
+      {title}
+    </PaperButton>
   );
 };
 
 export default Button;
-
-const styles = StyleSheet.create({
-  btn: {
-    backgroundColor: colors.primary,
-    paddingVertical: 14,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.sm,
-    alignItems: "center",
-  },
-  text: {
-    color: colors.white,
-    fontWeight: "600",
-    fontSize: 15,
-    letterSpacing: 0.2,
-  },
-});

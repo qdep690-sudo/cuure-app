@@ -1,18 +1,15 @@
 import React, { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  FlatList,
-  StyleSheet,
-  ActivityIndicator,
-  TouchableOpacity,
-} from "react-native";
+import { View, FlatList, StyleSheet } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp, NativeStackScreenProps } from "@react-navigation/native-stack";
+import { ActivityIndicator, IconButton, Text } from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { HomeStackParamList } from "../navigation/HomeStackNavigator";
-import { Ionicons } from "@expo/vector-icons";
-import { doctorApi, type Doctor } from "../services/api"; // ← single import
-import { colors } from "../styles/colors";
+import { doctorApi, type Doctor } from "../services/api";
+import { colors, radii } from "../styles/colors";
+import DoctorCard from "../components/DoctorCard";
+import DoctorDetails from "../components/DoctorDetails";
 
 type RouteProp = NativeStackScreenProps<HomeStackParamList, "DoctorsBySpecialization">["route"];
 type NavProp = NativeStackNavigationProp<HomeStackParamList>;
@@ -25,6 +22,7 @@ export default function DoctorsBySpecializationScreen() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
 
   const fetchDoctors = async () => {
     setLoading(true);
@@ -43,47 +41,67 @@ export default function DoctorsBySpecializationScreen() {
     fetchDoctors();
   }, [specialization]);
 
+  const goAvailability = (doctor: Doctor) => {
+    const parent = navigation.getParent() as { navigate: (name: string, params?: object) => void } | undefined;
+    parent?.navigate("Doctor", {
+      screen: "AvailabilityDetails",
+      params: { doctorId: doctor.id },
+    });
+  };
+
   return (
-    <View style={styles.container}>
-      {/* Header */}
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backBtn}
+        <IconButton
+          icon="arrow-left"
+          size={22}
           onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
-        </TouchableOpacity>
+          style={styles.backBtn}
+          iconColor={colors.text}
+        />
         <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>{specialization}</Text>
+          <Text variant="titleLarge" style={styles.headerTitle}>
+            {specialization}
+          </Text>
           {!loading && !error && (
-            <Text style={styles.headerSub}>
+            <Text variant="bodySmall" style={styles.headerSub}>
               {doctors.length} doctor{doctors.length !== 1 ? "s" : ""} available
             </Text>
           )}
         </View>
       </View>
 
+      <View style={styles.hero}>
+        <View style={styles.heroGlow} />
+        <MaterialCommunityIcons name="medical-bag" size={22} color={colors.primary} />
+        <Text variant="bodyMedium" style={styles.heroCopy}>
+          Specialists in {specialization.toLowerCase()} care
+        </Text>
+      </View>
+
       {loading && (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.hint}>Finding doctors...</Text>
+          <Text variant="bodyMedium" style={styles.hint}>
+            Finding doctors…
+          </Text>
         </View>
       )}
 
       {!loading && error && (
         <View style={styles.centered}>
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={fetchDoctors}>
-            <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
+          <Text variant="bodyMedium" style={styles.errorText}>
+            {error}
+          </Text>
+          <IconButton icon="refresh" onPress={fetchDoctors} iconColor={colors.primary} />
         </View>
       )}
 
       {!loading && !error && doctors.length === 0 && (
         <View style={styles.centered}>
-          <Ionicons name="person-outline" size={48} color={colors.lightGray} />
-          <Text style={styles.hint}>
-            No doctors found for{"\n"}{specialization}
+          <MaterialCommunityIcons name="account-off-outline" size={44} color={colors.gray} />
+          <Text variant="bodyMedium" style={styles.hint}>
+            No doctors found for {specialization}
           </Text>
         </View>
       )}
@@ -95,48 +113,22 @@ export default function DoctorsBySpecializationScreen() {
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => (
-            <View style={styles.card}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {(item.name ?? "?")
-                    .split(" ")
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .map((p) => p[0]!.toUpperCase())
-                    .join("")}
-                </Text>
-              </View>
-              <View style={styles.cardInfo}>
-                <Text style={styles.cardName}> {item.name}</Text>
-                <View style={styles.specRow}>
-                  <Ionicons name="medical-outline" size={12} color={colors.primary} />
-                  <Text style={styles.cardSpec}>{item.specialization}</Text>
-                </View>
-                <View style={styles.expRow}>
-                  <Ionicons name="time-outline" size={12} color={colors.gray} />
-                  <Text style={styles.cardExp}>
-                    {item.experience?.years ?? 0}{" "}
-                    {(item.experience?.years ?? 0) === 1 ? "year" : "years"} experience
-                  </Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                style={styles.consultBtn}
-                activeOpacity={0.8}
-                onPress={() =>
-                  navigation.navigate("Doctor" as never, {
-                    screen: "AvailabilityDetails",
-                    params: { doctorId: item.id },
-                  } as never)
-                }
-              >
-                <Text style={styles.consultText}>Consult</Text>
-              </TouchableOpacity>
-            </View>
+            <DoctorCard
+              doctor={item}
+              onPress={(doc) => setSelectedDoctor(doc)}
+              onPressAvailability={goAvailability}
+            />
           )}
         />
       )}
-    </View>
+
+      <DoctorDetails
+        doctor={selectedDoctor}
+        visible={!!selectedDoctor}
+        onClose={() => setSelectedDoctor(null)}
+        onPressAvailability={goAvailability}
+      />
+    </SafeAreaView>
   );
 }
 
@@ -145,76 +137,52 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.white,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-    gap: 12,
+    paddingHorizontal: 8,
+    paddingBottom: 4,
+    gap: 4,
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "#F1F5F9",
-    alignItems: "center",
-    justifyContent: "center",
+    margin: 0,
+    backgroundColor: colors.card,
+    borderRadius: 12,
   },
-  headerText: { flex: 1 },
-  headerTitle: { fontSize: 18, fontWeight: "700", color: colors.text },
-  headerSub: { fontSize: 13, color: colors.gray, marginTop: 2 },
-  list: { padding: 16, gap: 12 },
-  card: {
+  headerText: { flex: 1, paddingRight: 12 },
+  headerTitle: { fontWeight: "700", letterSpacing: -0.3, color: colors.text },
+  headerSub: { color: colors.textMuted, marginTop: 2 },
+  hero: {
+    marginHorizontal: 20,
+    marginTop: 8,
+    marginBottom: 12,
+    backgroundColor: colors.secondary,
+    borderRadius: radii.lg,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.white,
-    borderRadius: 14,
-    padding: 14,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+    gap: 10,
+    overflow: "hidden",
   },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
+  heroGlow: {
+    position: "absolute",
+    right: -20,
+    top: -20,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: colors.glow,
   },
-  avatarText: { color: colors.primary, fontSize: 20, fontWeight: "700" },
-  cardInfo: { flex: 1, gap: 4 },
-  cardName: { fontSize: 15, fontWeight: "600", color: colors.text },
-  specRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  cardSpec: { fontSize: 12, color: colors.primary, fontWeight: "500" },
-  expRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  cardExp: { fontSize: 12, color: colors.gray },
-  consultBtn: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
+  heroCopy: {
+    color: colors.onDarkMuted,
+    flex: 1,
   },
-  consultText: { color: colors.white, fontSize: 13, fontWeight: "600" },
+  list: { paddingHorizontal: 20, paddingBottom: 28 },
   centered: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
-    paddingHorizontal: 24,
+    padding: 24,
+    gap: 10,
   },
-  hint: {
-    fontSize: 14,
-    color: colors.gray,
-    textAlign: "center",
-    lineHeight: 22,
-  },
-  errorText: { fontSize: 14, color: "#B91C1C", textAlign: "center" },
-  retryBtn: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  retryText: { color: colors.white, fontWeight: "600", fontSize: 14 },
+  hint: { color: colors.textMuted, textAlign: "center" },
+  errorText: { color: colors.danger, textAlign: "center" },
 });

@@ -1,16 +1,11 @@
 import React from "react";
-import {
-  Image,
-  Linking,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { Star } from "lucide-react-native";
+import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Button, Chip, Divider, Text } from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Doctor } from "../services/api";
+import { colors, radii } from "../styles/colors";
+import IconBubble from "./common/IconBubble";
 
 type Props = {
   doctor: Doctor | null;
@@ -32,6 +27,7 @@ export default function DoctorDetails({
   onClose,
   onPressAvailability,
 }: Props) {
+  const insets = useSafeAreaInsets();
   if (!doctor) return null;
 
   const years = doctor.experience?.years ?? 0;
@@ -41,14 +37,15 @@ export default function DoctorDetails({
   const encodedName = encodeURIComponent(doctor.name ?? "Doctor");
   const photoUri =
     doctor.photo ||
-    `https://ui-avatars.com/api/?name=${encodedName}&background=DBEAFE&color=2563EB&size=256&rounded=true`;
+    `https://ui-avatars.com/api/?name=${encodedName}&background=EAF0FF&color=2F6BFF&size=256&rounded=true`;
 
   const certificateUrl =
     (typeof doctor.certificate_image === "string" && doctor.certificate_image.trim()) ||
-    (typeof (doctor as any).certificateImage === "string" && (doctor as any).certificateImage.trim()) ||
+    (typeof doctor.certificateImage === "string" && doctor.certificateImage.trim()) ||
     "";
   const hasCertificate = certificateUrl.length > 0;
   const ratingTag = getRatingTag(doctor.rating);
+  const fee = doctor.fee ? `₹${doctor.fee}` : "On request";
 
   const openUrl = async (url: string) => {
     try {
@@ -60,84 +57,131 @@ export default function DoctorDetails({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={styles.card}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <View style={styles.handle} />
+
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
-            <View style={styles.header}>
+            <View style={styles.hero}>
+              <View style={styles.heroGlow} />
               <Image source={{ uri: photoUri }} style={styles.image} />
-
-              <View style={styles.headerText}>
-                <Text style={styles.name}>{doctor.name}</Text>
-                <Text style={styles.spec}>{doctor.specialization}</Text>
-
-                <View style={styles.metaRow}>
-                  <Text style={styles.metaText}>{experience} experience</Text>
-                  <View
-                    style={[
-                      styles.tag,
-                      ratingTag.tone === "excellent" && styles.tagExcellent,
-                      ratingTag.tone === "good" && styles.tagGood,
-                      ratingTag.tone === "avg" && styles.tagAvg,
-                    ]}
+              <View style={styles.heroText}>
+                <Text variant="titleLarge" style={styles.name}>
+                  {doctor.name}
+                </Text>
+                <Text variant="bodyMedium" style={styles.spec}>
+                  {doctor.specialization}
+                </Text>
+                <View style={styles.chipRow}>
+                  <Chip
+                    compact
+                    icon="star"
+                    style={styles.ratingChip}
+                    textStyle={{ color: colors.primary, fontWeight: "700" }}
                   >
-                    <Text style={styles.tagText}>{ratingTag.label}</Text>
-                  </View>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                    <Star size={14} color="#EAB308" fill="#EAB308" />
-                    <Text style={styles.metaText}>{doctor.rating}</Text>
-                  </View>
+                    {String(doctor.rating)}
+                  </Chip>
+                  <Chip
+                    compact
+                    style={[
+                      styles.toneChip,
+                      ratingTag.tone === "excellent" && { backgroundColor: colors.successSoft },
+                      ratingTag.tone === "good" && { backgroundColor: colors.primarySoft },
+                      ratingTag.tone === "avg" && { backgroundColor: "#FEF3C7" },
+                    ]}
+                    textStyle={{ fontWeight: "700", color: colors.text }}
+                  >
+                    {ratingTag.label}
+                  </Chip>
                 </View>
               </View>
             </View>
 
-            <View style={styles.sectionBox}>
-              <Text style={styles.section}>Availability</Text>
-              <Text style={styles.info}>
-                Tap below to see live availability (date & mode) in the Availability screen.
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                style={styles.availabilityBtn}
-                onPress={() => {
-                  onClose();
-                  onPressAvailability?.(doctor);
-                }}
-              >
-                <Text style={styles.availabilityBtnText}>Check Availability</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.sectionBox}>
-              <Text style={styles.section}>About</Text>
-              <Text style={styles.info}>
-                {doctor.about?.trim()
-                  ? doctor.about
-                  : "Experienced doctor providing high-quality care."}
-              </Text>
-            </View>
-
-            <View style={styles.sectionBox}>
-              <Text style={styles.section}>Documents</Text>
-              <View style={styles.docRow}>
-                {hasCertificate ? (
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={styles.docBtn}
-                    onPress={() => openUrl(certificateUrl)}
-                  >
-                    <Text style={styles.docBtnText}>View Certificate</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <Text style={styles.info}>Certificate not uploaded.</Text>
-                )}
+            <View style={styles.statRow}>
+              <View style={styles.statTile}>
+                <IconBubble name="clock-outline" size={18} style={styles.statIcon} />
+                <Text variant="labelSmall" style={styles.statLabel}>
+                  Experience
+                </Text>
+                <Text variant="titleSmall" style={styles.statValue}>
+                  {experience}
+                </Text>
+              </View>
+              <View style={styles.statTile}>
+                <IconBubble
+                  name="currency-inr"
+                  size={18}
+                  style={styles.statIcon}
+                  backgroundColor={colors.successSoft}
+                  color={colors.successDark}
+                />
+                <Text variant="labelSmall" style={styles.statLabel}>
+                  Fee
+                </Text>
+                <Text variant="titleSmall" style={styles.statValue}>
+                  {fee}
+                </Text>
               </View>
             </View>
 
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-              <Text style={styles.closeText}>Close</Text>
-            </TouchableOpacity>
+            <View style={styles.section}>
+              <Text variant="titleMedium" style={styles.sectionTitle}>
+                About
+              </Text>
+              <Text variant="bodyMedium" style={styles.info}>
+                {doctor.about?.trim()
+                  ? doctor.about
+                  : "Experienced doctor providing high-quality care with a patient-first approach."}
+              </Text>
+            </View>
+
+            <Divider style={styles.divider} />
+
+            <View style={styles.section}>
+              <Text variant="titleMedium" style={styles.sectionTitle}>
+                Documents
+              </Text>
+              {hasCertificate ? (
+                <Button
+                  mode="outlined"
+                  icon="certificate"
+                  style={styles.docBtn}
+                  textColor={colors.primary}
+                  onPress={() => openUrl(certificateUrl)}
+                >
+                  View certificate
+                </Button>
+              ) : (
+                <View style={styles.emptyDoc}>
+                  <MaterialCommunityIcons name="file-document-outline" size={18} color={colors.gray} />
+                  <Text variant="bodySmall" style={{ color: colors.textMuted }}>
+                    Certificate not uploaded
+                  </Text>
+                </View>
+              )}
+            </View>
           </ScrollView>
+
+          <View style={styles.footer}>
+            <Button mode="outlined" onPress={onClose} style={styles.footerBtn} textColor={colors.text}>
+              Close
+            </Button>
+            <Button
+              mode="contained"
+              icon="calendar-check"
+              buttonColor={colors.secondary}
+              textColor={colors.onDark}
+              style={styles.footerBtnPrimary}
+              onPress={() => {
+                onClose();
+                onPressAvailability?.(doctor);
+              }}
+            >
+              Check availability
+            </Button>
+          </View>
         </View>
       </View>
     </Modal>
@@ -147,125 +191,150 @@ export default function DoctorDetails({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "center",
-    padding: 14,
+    backgroundColor: colors.overlay,
+    justifyContent: "flex-end",
   },
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 12,
-    maxHeight: "82%",
+  sheet: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    maxHeight: "88%",
+    paddingTop: 8,
+  },
+  handle: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    marginBottom: 8,
   },
   scrollBody: {
-    paddingBottom: 2,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
   },
-  header: {
+  hero: {
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    padding: 16,
     flexDirection: "row",
-    marginBottom: 10,
+    alignItems: "center",
+    overflow: "hidden",
+    marginBottom: 14,
   },
-  headerText: {
-    marginLeft: 12,
-    flex: 1,
+  heroGlow: {
+    position: "absolute",
+    right: -24,
+    top: -24,
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: colors.glow,
   },
   image: {
-    width: 58,
-    height: 58,
-    borderRadius: 12,
+    width: 72,
+    height: 72,
+    borderRadius: 20,
+    backgroundColor: colors.primarySoft,
+  },
+  heroText: {
+    flex: 1,
+    marginLeft: 14,
   },
   name: {
-    fontSize: 17,
-    fontWeight: "bold",
+    color: colors.onDark,
+    fontWeight: "700",
+    letterSpacing: -0.3,
   },
   spec: {
-    color: "#64748B",
-    marginTop: 1,
+    color: colors.onDarkMuted,
+    marginTop: 2,
   },
-  sectionBox: {
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
     marginTop: 10,
   },
-  info: {
-    fontSize: 14,
-    marginBottom: 4,
+  ratingChip: {
+    backgroundColor: colors.primarySoft,
   },
-  section: {
-    fontWeight: "bold",
-    marginTop: 8,
+  toneChip: {
+    backgroundColor: colors.primarySoft,
   },
-  metaRow: {
+  statRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 8,
-    marginTop: 6,
+    gap: 10,
+    marginBottom: 8,
   },
-  metaText: {
-    fontSize: 12,
-    color: "#475569",
+  statTile: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
   },
-  tag: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+  statIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    marginBottom: 8,
   },
-  tagExcellent: {
-    backgroundColor: "#DCFCE7",
-  },
-  tagGood: {
-    backgroundColor: "#DBEAFE",
-  },
-  tagAvg: {
-    backgroundColor: "#FEF3C7",
-  },
-  tagText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#0F172A",
-  },
-  closeBtn: {
-    marginTop: 14,
-    backgroundColor: "#2563EB",
-    padding: 12,
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  closeText: {
-    color: "#fff",
+  statLabel: {
+    color: colors.textMuted,
     fontWeight: "600",
   },
-
-  availabilityBtn: {
-    marginTop: 8,
-    backgroundColor: "#15803D",
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    alignSelf: "flex-start",
+  statValue: {
+    fontWeight: "700",
+    color: colors.text,
+    marginTop: 2,
   },
-  availabilityBtnText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 12,
+  section: {
+    marginTop: 10,
   },
-
-  docRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginTop: 8,
+  sectionTitle: {
+    fontWeight: "700",
+    marginBottom: 6,
+    letterSpacing: -0.2,
+  },
+  info: {
+    color: colors.textMuted,
+    lineHeight: 21,
+  },
+  divider: {
+    marginVertical: 14,
+    backgroundColor: colors.border,
   },
   docBtn: {
-    backgroundColor: "#EFF6FF",
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#BFDBFE",
+    alignSelf: "flex-start",
+    borderRadius: radii.md,
+    borderColor: colors.primary,
   },
-  docBtnText: {
-    color: "#1D4ED8",
-    fontWeight: "700",
-    fontSize: 12,
+  emptyDoc: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.lightGray,
+    borderRadius: radii.md,
+    padding: 12,
+  },
+  footer: {
+    flexDirection: "row",
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.white,
+  },
+  footerBtn: {
+    flex: 1,
+    borderRadius: radii.md,
+    borderColor: colors.border,
+  },
+  footerBtnPrimary: {
+    flex: 1.6,
+    borderRadius: radii.md,
   },
 });
-

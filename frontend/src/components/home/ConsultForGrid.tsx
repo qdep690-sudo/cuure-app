@@ -1,44 +1,33 @@
 import React, { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ActivityIndicator,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet, ScrollView } from "react-native";
+import { ActivityIndicator, Chip, Text, useTheme } from "react-native-paper";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 import { doctorApi } from "../../services/api";
-import { colors } from "../../styles/colors";
 
-const SPEC_ICON: Record<string, React.ComponentProps<typeof Ionicons>["name"]> = {
-  Cardiologist: "heart-outline",
-  Dermatologist: "body-outline",
-  Pediatrician: "happy-outline",
-  "ENT Specialist": "headset-outline",
-  Orthopedic: "walk-outline",
-  Neurologist: "pulse-outline",
-  Gynecologist: "female-outline",
-  Diabetologist: "water-outline",
-  Psychiatrist: "leaf-outline",
+const SPEC_ICON: Record<string, string> = {
+  Cardiologist: "heart-pulse",
+  Dermatologist: "lotion-outline",
+  Pediatrician: "baby-face-outline",
+  "ENT Specialist": "ear-hearing",
+  Orthopedic: "bone",
+  Neurologist: "brain",
+  Gynecologist: "gender-female",
+  Diabetologist: "water",
+  Psychiatrist: "head-heart-outline",
   Ophthalmologist: "eye-outline",
-  Dentist: "medical-outline",
-  Urologist: "fitness-outline",
+  Dentist: "tooth-outline",
+  Urologist: "medication-outline",
 };
-
-const getIcon = (spec: string) => SPEC_ICON[spec] ?? "medkit-outline";
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList>;
 
-const VISIBLE_COUNT = 7;
-
 const ConsultForGrid = () => {
+  const theme = useTheme();
   const navigation = useNavigation<NavProp>();
   const [specializations, setSpecializations] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     doctorApi
@@ -51,60 +40,51 @@ const ConsultForGrid = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const displayed = showAll
-    ? specializations
-    : specializations.slice(0, VISIBLE_COUNT);
-
-  const remaining = specializations.length - VISIBLE_COUNT;
-
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>Specialties</Text>
+      <View style={styles.headerRow}>
+        <Text variant="titleLarge" style={styles.heading}>
+          Specialties
+        </Text>
+        <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+          {loading ? "…" : String(specializations.length)}
+        </Text>
+      </View>
 
       {loading ? (
         <View style={styles.loadingRow}>
-          <ActivityIndicator color={colors.primary} size="small" />
-          <Text style={styles.loadingText}>Loading…</Text>
+          <ActivityIndicator color={theme.colors.primary} />
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            Loading…
+          </Text>
         </View>
       ) : (
-        <View style={styles.grid}>
-          {displayed.map((spec) => (
-            <TouchableOpacity
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+        >
+          {specializations.map((spec) => (
+            <Chip
               key={spec}
-              style={styles.item}
+              mode="flat"
+              elevated
+              icon={SPEC_ICON[spec] ?? "stethoscope"}
               onPress={() =>
                 navigation.navigate("DoctorsBySpecialization", {
                   specialization: spec,
                 })
               }
-              activeOpacity={0.7}
+              style={[
+                styles.chip,
+                { backgroundColor: theme.colors.surface },
+              ]}
+              textStyle={{ fontWeight: "600" }}
             >
-              <View style={styles.iconCircle}>
-                <Ionicons name={getIcon(spec)} size={22} color={colors.primary} />
-              </View>
-              <Text style={styles.text} numberOfLines={2}>
-                {spec}
-              </Text>
-            </TouchableOpacity>
+              {spec}
+            </Chip>
           ))}
-
-          {specializations.length > VISIBLE_COUNT && (
-            <TouchableOpacity
-              style={styles.item}
-              onPress={() => setShowAll((v) => !v)}
-              activeOpacity={0.7}
-            >
-              <View style={[styles.iconCircle, styles.viewAllCircle]}>
-                <Text style={styles.viewAllIcon}>
-                  {showAll ? "−" : `+${remaining}`}
-                </Text>
-              </View>
-              <Text style={[styles.text, styles.viewAllText]}>
-                {showAll ? "Less" : "More"}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        </ScrollView>
       )}
     </View>
   );
@@ -113,44 +93,29 @@ const ConsultForGrid = () => {
 export default ConsultForGrid;
 
 const styles = StyleSheet.create({
-  container: { marginTop: 16 },
-  heading: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
+  container: { marginTop: 28 },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
     marginBottom: 14,
-    letterSpacing: -0.2,
+  },
+  heading: {
+    fontWeight: "700",
+    letterSpacing: -0.4,
   },
   loadingRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
     paddingVertical: 16,
   },
-  loadingText: { fontSize: 13, color: colors.textMuted },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
+  chips: {
+    gap: 10,
+    paddingRight: 8,
+    paddingVertical: 4,
   },
-  item: { width: "23%", alignItems: "center", marginBottom: 16 },
-  iconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
+  chip: {
+    borderRadius: 999,
   },
-  text: {
-    fontSize: 11,
-    lineHeight: 15,
-    textAlign: "center",
-    color: colors.text,
-    fontWeight: "500",
-  },
-  viewAllCircle: { backgroundColor: colors.primary },
-  viewAllIcon: { fontSize: 15, fontWeight: "700", color: colors.white },
-  viewAllText: { color: colors.primary, fontWeight: "600" },
 });

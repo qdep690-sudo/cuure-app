@@ -1,11 +1,7 @@
 import React, { useMemo, useState } from "react";
-import {
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { Sun, CloudSun, Moon, ChevronUp, ChevronDown } from "lucide-react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { colors, radii } from "../styles/colors";
 
 export type TimeSlot = {
   id: string;
@@ -15,7 +11,9 @@ export type TimeSlot = {
 
 export type SlotGroup = {
   title: string;
-  Icon: React.FC<any>;
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+  accent: string;
+  accentSoft: string;
   slots: TimeSlot[];
 };
 
@@ -25,7 +23,16 @@ type Props = {
   onSelectSlot: (slot: TimeSlot | null) => void;
 };
 
-const INITIAL_VISIBLE = 3; // slots shown before "Show more"
+const INITIAL_VISIBLE = 6;
+
+const GROUP_META: Record<
+  string,
+  { icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"]; accent: string; accentSoft: string }
+> = {
+  Morning: { icon: "weather-sunny", accent: "#D97706", accentSoft: "#FFF7ED" },
+  Afternoon: { icon: "weather-partly-cloudy", accent: colors.sky, accentSoft: colors.skySoft },
+  Evening: { icon: "weather-night", accent: colors.primary, accentSoft: colors.primarySoft },
+};
 
 const parseHour = (label: string): number => {
   const match = label.match(/^(\d{1,2}):\d{2}\s?(AM|PM)$/i);
@@ -35,31 +42,29 @@ const parseHour = (label: string): number => {
   return hour + (isPM ? 12 : 0);
 };
 
-const getSlotGroup = (slot: TimeSlot): { title: string; Icon: React.FC<any> } => {
+const getGroupTitle = (slot: TimeSlot): string => {
   const hour24 = parseHour(slot.label);
-  if (hour24 < 12) return { title: "Morning", Icon: Sun };
-  if (hour24 < 17) return { title: "Afternoon", Icon: CloudSun };
-  return { title: "Evening", Icon: Moon };
+  if (hour24 < 12) return "Morning";
+  if (hour24 < 17) return "Afternoon";
+  return "Evening";
 };
-
-/* ---------- Component ---------- */
 
 const TimeSlotsGrid = ({ slots, selectedSlotId, onSelectSlot }: Props) => {
   const groups = useMemo(() => {
     const grouped: Record<string, SlotGroup> = {};
     slots.forEach((slot) => {
-      const groupMeta = getSlotGroup(slot);
-      if (!grouped[groupMeta.title]) {
-        grouped[groupMeta.title] = { ...groupMeta, slots: [] };
+      const title = getGroupTitle(slot);
+      const meta = GROUP_META[title];
+      if (!grouped[title]) {
+        grouped[title] = { title, ...meta, slots: [] };
       }
-      grouped[groupMeta.title].slots.push(slot);
+      grouped[title].slots.push(slot);
     });
     return ["Morning", "Afternoon", "Evening"]
       .map((title) => grouped[title])
       .filter(Boolean) as SlotGroup[];
   }, [slots]);
 
-  // track which groups are expanded
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const totalAvailable = useMemo(
@@ -67,15 +72,15 @@ const TimeSlotsGrid = ({ slots, selectedSlotId, onSelectSlot }: Props) => {
     [groups]
   );
 
-  const toggleGroup = (title: string) => {
-    setExpanded((prev) => ({ ...prev, [title]: !prev[title] }));
-  };
-
   return (
     <View style={styles.wrap}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>Available Slots</Text>
+        <View>
+          <Text style={styles.title}>Available slots</Text>
+          <Text style={styles.subtitle}>Tap a time to select</Text>
+        </View>
         <View style={styles.countPill}>
+          <MaterialCommunityIcons name="clock-check-outline" size={14} color={colors.successDark} />
           <Text style={styles.countTxt}>{totalAvailable} open</Text>
         </View>
       </View>
@@ -87,11 +92,13 @@ const TimeSlotsGrid = ({ slots, selectedSlotId, onSelectSlot }: Props) => {
         const hiddenCount = g.slots.length - INITIAL_VISIBLE;
 
         return (
-          <View key={g.title} style={styles.group}>
+          <View key={g.title} style={[styles.group, { backgroundColor: g.accentSoft }]}>
             <View style={styles.groupHead}>
-              <g.Icon size={14} color="#374151" />
-              <Text style={styles.groupTitle}>{g.title}</Text>
-              <Text style={styles.groupCount}>{openCount} slots</Text>
+              <View style={[styles.groupIconWrap, { backgroundColor: colors.white }]}>
+                <MaterialCommunityIcons name={g.icon} size={16} color={g.accent} />
+              </View>
+              <Text style={[styles.groupTitle, { color: g.accent }]}>{g.title}</Text>
+              <Text style={styles.groupCount}>{openCount} open</Text>
             </View>
 
             <View style={styles.slotsWrap}>
@@ -110,6 +117,14 @@ const TimeSlotsGrid = ({ slots, selectedSlotId, onSelectSlot }: Props) => {
                       isSelected && styles.slotChipSelected,
                     ]}
                   >
+                    {isSelected && (
+                      <MaterialCommunityIcons
+                        name="check"
+                        size={12}
+                        color={colors.onDark}
+                        style={{ marginRight: 4 }}
+                      />
+                    )}
                     <Text
                       style={[
                         styles.slotTxt,
@@ -126,18 +141,18 @@ const TimeSlotsGrid = ({ slots, selectedSlotId, onSelectSlot }: Props) => {
 
             {hiddenCount > 0 && (
               <TouchableOpacity
-                onPress={() => toggleGroup(g.title)}
+                onPress={() => setExpanded((prev) => ({ ...prev, [g.title]: !prev[g.title] }))}
                 activeOpacity={0.7}
                 style={styles.showMoreBtn}
               >
                 <Text style={styles.showMoreTxt}>
                   {isExpanded ? "Show less" : `Show more (+${hiddenCount})`}
                 </Text>
-                {isExpanded ? (
-                  <ChevronUp size={12} color="#2563EB" />
-                ) : (
-                  <ChevronDown size={12} color="#2563EB" />
-                )}
+                <MaterialCommunityIcons
+                  name={isExpanded ? "chevron-up" : "chevron-down"}
+                  size={14}
+                  color={colors.secondary}
+                />
               </TouchableOpacity>
             )}
           </View>
@@ -153,38 +168,50 @@ const styles = StyleSheet.create({
   wrap: {
     marginTop: 14,
     marginHorizontal: 16,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: colors.card,
+    borderRadius: radii.xl,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: colors.border,
     padding: 14,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 6,
+    marginBottom: 12,
   },
-  title: { fontSize: 15, fontWeight: "700", color: "#111827" },
+  title: { fontSize: 16, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
+  subtitle: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
   countPill: {
-    backgroundColor: "#EFF6FF",
-    borderRadius: 999,
+    backgroundColor: colors.successSoft,
+    borderRadius: radii.pill,
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
-  countTxt: { color: "#2563EB", fontWeight: "700", fontSize: 11 },
-
-  group: { marginTop: 12 },
+  countTxt: { color: colors.successDark, fontWeight: "700", fontSize: 11 },
+  group: {
+    marginTop: 10,
+    borderRadius: radii.lg,
+    padding: 12,
+  },
   groupHead: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 8,
-    gap: 6,
+    marginBottom: 10,
+    gap: 8,
   },
-  groupIcon: { fontSize: 14 },
-  groupTitle: { fontSize: 13, fontWeight: "700", color: "#374151", flex: 1 },
-  groupCount: { fontSize: 11, color: "#6B7280" },
-
+  groupIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  groupTitle: { fontSize: 13, fontWeight: "700", flex: 1 },
+  groupCount: { fontSize: 11, color: colors.textMuted, fontWeight: "600" },
   slotsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -192,26 +219,28 @@ const styles = StyleSheet.create({
   },
   slotChip: {
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
-    backgroundColor: "#FFFFFF",
-    minWidth: 84,
+    paddingVertical: 10,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+    minWidth: 92,
     alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
   },
   slotChipSelected: {
-    backgroundColor: "#2563EB",
-    borderColor: "#2563EB",
+    backgroundColor: colors.secondary,
+    borderColor: colors.secondary,
   },
   slotChipDisabled: {
-    backgroundColor: "#F3F4F6",
-    borderColor: "#E5E7EB",
+    backgroundColor: colors.lightGray,
+    borderColor: "transparent",
+    opacity: 0.7,
   },
-  slotTxt: { fontSize: 13, color: "#111827", fontWeight: "600" },
-  slotTxtSelected: { color: "#FFFFFF" },
-  slotTxtDisabled: { color: "#9CA3AF", textDecorationLine: "line-through" },
-
+  slotTxt: { fontSize: 13, color: colors.text, fontWeight: "700" },
+  slotTxtSelected: { color: colors.onDark },
+  slotTxtDisabled: { color: colors.gray, textDecorationLine: "line-through", fontWeight: "500" },
   showMoreBtn: {
     marginTop: 10,
     alignSelf: "flex-start",
@@ -219,10 +248,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: "#EFF6FF",
-    gap: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.white,
+    gap: 4,
   },
-  showMoreTxt: { color: "#2563EB", fontSize: 12, fontWeight: "700" },
-  showMoreChevron: { color: "#2563EB", fontSize: 10, fontWeight: "700" },
+  showMoreTxt: { color: colors.secondary, fontSize: 12, fontWeight: "700" },
 });

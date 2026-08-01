@@ -1,10 +1,10 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet } from "react-native";
+import { Button, Surface, Text, useTheme } from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { colors } from "../../styles/colors";
-import { radii, spacing } from "../../styles/spacing";
 
 type TabParamList = {
   Home: undefined;
@@ -13,24 +13,39 @@ type TabParamList = {
 };
 
 const ConsultBanner = () => {
+  const theme = useTheme();
   const navigation = useNavigation();
   const tabNavigation =
     navigation.getParent<BottomTabNavigationProp<TabParamList>>();
 
   return (
-    <TouchableOpacity
-      style={styles.container}
-      activeOpacity={0.85}
-      onPress={() => tabNavigation?.navigate("Doctor")}
-    >
+    <Surface style={styles.container} elevation={2}>
+      <View style={[styles.blob, { backgroundColor: theme.colors.primary }]} />
+      <View style={styles.vectorRing} />
       <View style={styles.textWrap}>
-        <Text style={styles.title}>Need a doctor?</Text>
-        <Text style={styles.subtitle}>Book a visit in minutes</Text>
+        <View style={styles.iconBadge}>
+          <MaterialCommunityIcons name="doctor" size={22} color={colors.primary} />
+        </View>
+        <Text variant="labelMedium" style={styles.kicker}>
+          Ready when you are
+        </Text>
+        <Text variant="headlineSmall" style={styles.title}>
+          Find a doctor
+        </Text>
+        <Text variant="bodyMedium" style={styles.subtitle}>
+          Video, clinic, or at-home — book in a few taps
+        </Text>
+        <Button
+          mode="contained"
+          onPress={() => tabNavigation?.navigate("Doctor")}
+          style={styles.cta}
+          contentStyle={styles.ctaContent}
+          icon="arrow-right"
+        >
+          Browse doctors
+        </Button>
       </View>
-      <View style={styles.cta}>
-        <Ionicons name="arrow-forward" size={18} color={colors.white} />
-      </View>
-    </TouchableOpacity>
+    </Surface>
   );
 };
 
@@ -38,36 +53,63 @@ export default ConsultBanner;
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.white,
-    borderRadius: radii.md,
-    marginTop: spacing.md,
-    paddingVertical: 18,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  textWrap: { flex: 1 },
-  title: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: "700",
-    letterSpacing: -0.2,
-  },
-  subtitle: {
-    marginTop: 3,
-    color: colors.textMuted,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  cta: {
-    width: 40,
-    height: 40,
+    marginTop: 28,
     borderRadius: 20,
-    backgroundColor: colors.primary,
+    backgroundColor: "#0B1220",
+    padding: 22,
+    overflow: "hidden",
+  },
+  blob: {
+    position: "absolute",
+    right: -28,
+    top: -28,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    opacity: 0.35,
+  },
+  vectorRing: {
+    position: "absolute",
+    right: 24,
+    bottom: 24,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2,
+    borderColor: "rgba(47, 107, 255, 0.4)",
+  },
+  iconBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 8,
+  },
+  textWrap: {
+    gap: 6,
+  },
+  kicker: {
+    color: colors.onDarkFaint,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  title: {
+    color: colors.onDark,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+  },
+  subtitle: {
+    color: colors.onDarkMuted,
+    marginBottom: 8,
+  },
+  cta: {
+    alignSelf: "flex-start",
+    borderRadius: 12,
+    marginTop: 8,
+  },
+  ctaContent: {
+    paddingHorizontal: 4,
   },
 });

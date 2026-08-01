@@ -1,13 +1,11 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet } from "react-native";
+import { Text, IconButton, useTheme } from "react-native-paper";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import Card from "../common/Card";
-import { colors } from "../../styles/colors";
-import { radii } from "../../styles/spacing";
 
 type TabParamList = {
   Home: undefined;
@@ -15,17 +13,14 @@ type TabParamList = {
   Profile: undefined;
 };
 
-const actions: {
-  id: string;
-  icon: React.ComponentProps<typeof Ionicons>["name"];
-  label: string;
-}[] = [
-  { id: "prescriptions", icon: "document-text-outline", label: "Reports" },
-  { id: "appointments", icon: "calendar-outline", label: "Book" },
-  { id: "health", icon: "heart-outline", label: "Health" },
-];
+const actions = [
+  { id: "prescriptions", icon: "file-document-outline", label: "Reports", hint: "Rx & labs" },
+  { id: "appointments", icon: "calendar-month-outline", label: "Book", hint: "Find a slot" },
+  { id: "health", icon: "heart-outline", label: "Health", hint: "Your profile" },
+] as const;
 
 const QuickActions = () => {
+  const theme = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<HomeStackParamList, "HomeMain">>();
   const tabNavigation =
@@ -37,6 +32,7 @@ const QuickActions = () => {
         <Card
           key={action.id}
           style={styles.card}
+          contentStyle={styles.cardContent}
           onPress={() => {
             if (action.id === "prescriptions") {
               navigation.navigate("PrescriptionsReports");
@@ -47,10 +43,25 @@ const QuickActions = () => {
             }
           }}
         >
-          <View style={styles.iconCircle}>
-            <Ionicons name={action.icon} size={20} color={colors.primary} />
+          <View
+            style={[
+              styles.iconWrap,
+              { backgroundColor: theme.colors.primaryContainer },
+            ]}
+          >
+            <IconButton
+              icon={action.icon}
+              size={20}
+              iconColor={theme.colors.primary}
+              style={styles.iconBtn}
+            />
           </View>
-          <Text style={styles.label}>{action.label}</Text>
+          <Text variant="titleSmall" style={styles.label}>
+            {action.label}
+          </Text>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            {action.hint}
+          </Text>
         </Card>
       ))}
     </View>
@@ -62,31 +73,27 @@ export default QuickActions;
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: -20,
+    gap: 12,
+    marginTop: -28,
     marginBottom: 8,
-    gap: 10,
   },
   card: {
     flex: 1,
-    alignItems: "center",
-    borderRadius: radii.md,
-    paddingVertical: 16,
-    paddingHorizontal: 8,
   },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 10,
+  cardContent: {
+    alignItems: "flex-start",
+    paddingVertical: 12,
+  },
+  iconWrap: {
+    borderRadius: 14,
+    marginBottom: 8,
+    overflow: "hidden",
+  },
+  iconBtn: {
+    margin: 0,
   },
   label: {
-    textAlign: "center",
-    fontSize: 13,
-    color: colors.text,
-    fontWeight: "600",
+    fontWeight: "700",
+    marginBottom: 2,
   },
 });

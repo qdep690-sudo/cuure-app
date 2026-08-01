@@ -141,7 +141,7 @@ export const doctorApi = {
     logger.info("doctors", `Filtering by specialization=${specialization}`);
     const { data } = await api.get("/doctors");
     const rows = Array.isArray(data) ? data : data?.doctors ?? data?.results ?? [];
-    return rows.map(normalizeDoctor).filter((d) => d.specialization === specialization);
+    return rows.map(normalizeDoctor).filter((d: Doctor) => d.specialization === specialization);
   },
 };
 

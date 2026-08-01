@@ -15,6 +15,7 @@ import {
   Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { FAB } from "react-native-paper";
 import { colors } from "../../styles/colors";
 import DoctorSearchModal from "../../screens/Doctorsearchmodal";
  
@@ -160,18 +161,19 @@ const HealthStoryBot: React.FC = () => {
     <>
       {/* ── Floating Action Button ── */}
       <Animated.View style={[styles.fab, { transform: [{ scale: pulse }] }]}>
-        <TouchableOpacity
+        <FAB
+          icon={() => (
+            <Image
+              source={require("../../../assets/bot-icon.png")}
+              style={styles.fabImage}
+              resizeMode="contain"
+            />
+          )}
           onPress={handleOpen}
           style={styles.fabInner}
-          activeOpacity={0.85}
+          color="#FFFFFF"
           accessibilityLabel="Open AI health bot"
-        >
-          <Image
-            source={require("../../../assets/bot-icon.png")}
-            style={styles.fabImage}
-            resizeMode="contain"
-          />
-        </TouchableOpacity>
+        />
       </Animated.View>
  
       {/* ── Bot Modal ── */}
@@ -382,27 +384,17 @@ const styles = StyleSheet.create({
   // FAB
   fab: {
     position: "absolute",
-    bottom: 90,
+    bottom: 110,
     right: 20,
     zIndex: 999,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 6,
   },
   fabInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
     backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
+    borderRadius: 20,
   },
   fabImage: {
-    width: 58,
-    height: 58,
+    width: 28,
+    height: 28,
   },
  
   // Modal container

@@ -1,25 +1,41 @@
 import React, { useMemo, useState } from "react";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { RouteProp } from "@react-navigation/native";
 import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  SafeAreaView,
-  StyleSheet,
+  Avatar,
+  Button,
+  IconButton,
+  Surface,
   Text,
   TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { ChevronDown } from "lucide-react-native";
-import { RouteProp } from "@react-navigation/native";
+} from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { Doctor } from "../data/doctors";
 import { createBooking, getBookingApiBaseUrl } from "../services/bookingApi";
+import { colors, radii } from "../styles/colors";
+import IconBubble from "../components/common/IconBubble";
 
-
-const MODE_OPTIONS = ["Video", "In-Clinic", "At-Home"] as const;
+const MODE_OPTIONS = [
+  {
+    id: "Video",
+    icon: "video-outline" as const,
+    label: "Video",
+    hint: "Online consult",
+  },
+  {
+    id: "In-Clinic",
+    icon: "hospital-building" as const,
+    label: "Clinic",
+    hint: "Visit in person",
+  },
+  {
+    id: "At-Home",
+    icon: "home-outline" as const,
+    label: "Home",
+    hint: "Doctor visits you",
+  },
+];
 
 type BookingRouteParams = {
   Booking: {
@@ -44,27 +60,51 @@ type BookingScreenProps = {
 const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const { doctor, dateKey, slotLabel, mode } = route.params;
   const [selectedMode, setSelectedMode] = useState(mode);
-  const [modePickerOpen, setModePickerOpen] = useState(false);
   const [patientName, setPatientName] = useState("");
   const [patientPhone, setPatientPhone] = useState("");
   const [patientEmail, setPatientEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [touched, setTouched] = useState({
     name: false,
     phone: false,
     email: false,
   });
 
-  const summary = useMemo(() => {
+  const dateParts = useMemo(() => {
     const d = new Date(`${dateKey}T12:00:00`);
-    const day = d.toLocaleDateString("en-US", { weekday: "short" });
-    return `${doctor.name} • ${day}, ${d.getDate()} • ${slotLabel} • ${selectedMode}`;
-  }, [doctor.name, dateKey, slotLabel, selectedMode]);
+    return {
+      weekday: d.toLocaleDateString("en-US", { weekday: "long" }),
+      short: d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+    };
+  }, [dateKey]);
 
   const feeLabel = useMemo(() => {
-    const fee = doctor.fee ?? (doctor as any).consultation_fee ?? (doctor as any).consultationFee ?? (doctor as any).price;
-    return fee !== undefined && fee !== null && fee !== 0 ? `Rs ${fee}` : "Rs N/A";
+    const fee =
+      doctor.fee ??
+      (doctor as any).consultation_fee ??
+      (doctor as any).consultationFee ??
+      (doctor as any).price;
+    return fee !== undefined && fee !== null && fee !== 0 ? `₹${fee}` : "On request";
   }, [doctor]);
+
+  const specialty =
+    (doctor as any).specialization ??
+    (doctor as any).specialty ??
+    (doctor as any).speciality ??
+    "Doctor";
+
+  const initials = (doctor.name || "DR")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
+
   const nameError = touched.name && !patientName.trim() ? "Name is required" : "";
   const phoneError =
     touched.phone && !isValidPhone(patientPhone) ? "Enter a valid 10-digit phone number" : "";
@@ -86,7 +126,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     }
     try {
       setSubmitting(true);
-      const payload = await createBooking({
+      await createBooking({
         doctorId: doctor.id,
         doctorName: doctor.name,
         patientName,
@@ -96,11 +136,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
         slot: slotLabel,
         mode: selectedMode,
       });
-      notify(
-        "Booking confirmed",
-        `Appointment created successfully. A confirmation email was sent to ${patientEmail.trim()}.`
-      );
-      navigation.navigate("DoctorsProfile");
+      setConfirmed(true);
     } catch (error: any) {
       notify(
         "Booking failed",
@@ -111,225 +147,659 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     }
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.heroCard}>
-          <Text style={styles.heroTag}>BOOKING SUMMARY</Text>
-          <Text style={styles.heroTitle}>Confirm Your Appointment</Text>
-          <Text style={styles.summary}>{summary}</Text>
-          <View style={styles.metaRow}>
-            <View style={styles.metaPill}>
-              <Text style={styles.metaPillLabel}>Consultation</Text>
-              <TouchableOpacity
-                style={styles.modeDropdown}
-                onPress={() => setModePickerOpen(true)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.metaPillValue}>{selectedMode}</Text>
-                <ChevronDown size={14} color="#BFDBFE" style={{ marginTop: 1 }} />
-              </TouchableOpacity>
+  if (confirmed) {
+    return (
+      <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+        <View style={styles.successWrap}>
+          <View style={styles.successHero}>
+            <View style={styles.successGlow} />
+            <View style={styles.successIcon}>
+              <MaterialCommunityIcons name="check-circle" size={42} color={colors.success} />
             </View>
-            <View style={styles.metaPill}>
-              <Text style={styles.metaPillLabel}>Fee</Text>
-              <Text style={styles.metaPillValue}>{feeLabel}</Text>
+            <Text variant="headlineSmall" style={styles.successTitle}>
+              Booking confirmed
+            </Text>
+            <Text variant="bodyMedium" style={styles.successSubtitle}>
+              A confirmation email was sent to {patientEmail.trim()}
+            </Text>
+          </View>
+
+          <Surface style={styles.successCard} elevation={1}>
+            <Text variant="titleMedium" style={styles.doctorName}>
+              {doctor.name}
+            </Text>
+            <Text variant="bodySmall" style={styles.muted}>
+              {specialty}
+            </Text>
+            <View style={styles.successMeta}>
+              <View style={styles.successMetaRow}>
+                <MaterialCommunityIcons name="calendar" size={16} color={colors.primary} />
+                <Text variant="bodyMedium">{dateParts.short}</Text>
+              </View>
+              <View style={styles.successMetaRow}>
+                <MaterialCommunityIcons name="clock-outline" size={16} color={colors.primary} />
+                <Text variant="bodyMedium">
+                  {slotLabel} · {selectedMode}
+                </Text>
+              </View>
+            </View>
+          </Surface>
+
+          <Button
+            mode="contained"
+            icon="home"
+            buttonColor={colors.secondary}
+            style={styles.doneBtn}
+            contentStyle={{ height: 50 }}
+            labelStyle={{ fontWeight: "700" }}
+            onPress={() => navigation.navigate("DoctorsProfile")}
+          >
+            Back to doctors
+          </Button>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <View style={styles.topBar}>
+        <IconButton
+          icon="arrow-left"
+          size={22}
+          iconColor={colors.text}
+          onPress={navigation.goBack}
+          style={styles.backIcon}
+        />
+        <View style={{ flex: 1 }}>
+          <Text variant="titleLarge" style={styles.pageTitle}>
+            Confirm booking
+          </Text>
+          <Text variant="bodySmall" style={styles.muted}>
+            Step 2 of 2 · Patient details
+          </Text>
+        </View>
+      </View>
+
+      {/* Progress */}
+      <View style={styles.progressRow}>
+        <View style={[styles.progressStep, styles.progressDone]}>
+          <MaterialCommunityIcons name="check" size={14} color={colors.onDark} />
+        </View>
+        <View style={styles.progressLine} />
+        <View style={[styles.progressStep, styles.progressActive]}>
+          <Text style={styles.progressNum}>2</Text>
+        </View>
+      </View>
+      <View style={styles.progressLabels}>
+        <Text variant="labelSmall" style={styles.progressLabelDone}>
+          Slot picked
+        </Text>
+        <Text variant="labelSmall" style={styles.progressLabelActive}>
+          Confirm
+        </Text>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Navy hero summary */}
+        <Surface style={styles.hero} elevation={0}>
+          <View style={styles.heroGlow} />
+          <View style={styles.heroRing} />
+          <View style={styles.doctorRow}>
+            <Avatar.Text
+              size={56}
+              label={initials}
+              style={{ backgroundColor: colors.primarySoft }}
+              labelStyle={{ color: colors.primary, fontWeight: "700", fontSize: 18 }}
+            />
+            <View style={{ flex: 1 }}>
+              <Text variant="labelMedium" style={styles.heroKicker}>
+                YOUR APPOINTMENT
+              </Text>
+              <Text variant="titleLarge" style={styles.heroName}>
+                {doctor.name}
+              </Text>
+              <Text variant="bodyMedium" style={styles.heroSpec}>
+                {specialty}
+              </Text>
             </View>
           </View>
-        </View>
 
-        <View style={styles.formCard}>
-          <Text style={styles.formTitle}>Patient Details</Text>
+          <View style={styles.heroStats}>
+            <View style={styles.heroStat}>
+              <MaterialCommunityIcons name="calendar-month" size={18} color={colors.primary} />
+              <View>
+                <Text variant="labelSmall" style={styles.heroStatLabel}>
+                  Date
+                </Text>
+                <Text variant="titleSmall" style={styles.heroStatValue}>
+                  {dateParts.short}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.heroStatDivider} />
+            <View style={styles.heroStat}>
+              <MaterialCommunityIcons name="clock-outline" size={18} color={colors.primary} />
+              <View>
+                <Text variant="labelSmall" style={styles.heroStatLabel}>
+                  Time
+                </Text>
+                <Text variant="titleSmall" style={styles.heroStatValue}>
+                  {slotLabel}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.heroStatDivider} />
+            <View style={styles.heroStat}>
+              <MaterialCommunityIcons name="currency-inr" size={18} color={colors.success} />
+              <View>
+                <Text variant="labelSmall" style={styles.heroStatLabel}>
+                  Fee
+                </Text>
+                <Text variant="titleSmall" style={styles.heroStatValue}>
+                  {feeLabel}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </Surface>
 
-          <Text style={styles.label}>
-            Full Name <Text style={styles.requiredMark}>*</Text>
-          </Text>
+        {/* Mode cards */}
+        <Surface style={styles.sectionCard} elevation={1}>
+          <View style={styles.sectionHead}>
+            <IconBubble name="video-outline" size={18} style={styles.sectionIcon} />
+            <View style={{ flex: 1 }}>
+              <Text variant="titleMedium" style={styles.sectionTitle}>
+                Consultation mode
+              </Text>
+              <Text variant="bodySmall" style={styles.muted}>
+                How would you like to meet?
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.modeGrid}>
+            {MODE_OPTIONS.map((option) => {
+              const active = selectedMode === option.id;
+              return (
+                <Pressable
+                  key={option.id}
+                  onPress={() => setSelectedMode(option.id)}
+                  style={[styles.modeCard, active && styles.modeCardActive]}
+                >
+                  <View
+                    style={[
+                      styles.modeIconWrap,
+                      { backgroundColor: active ? colors.primary : colors.primarySoft },
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name={option.icon}
+                      size={20}
+                      color={active ? colors.onDark : colors.primary}
+                    />
+                  </View>
+                  <Text
+                    variant="titleSmall"
+                    style={[styles.modeLabel, active && { color: colors.primary }]}
+                  >
+                    {option.label}
+                  </Text>
+                  <Text variant="labelSmall" style={styles.modeHint}>
+                    {option.hint}
+                  </Text>
+                  {active && (
+                    <MaterialCommunityIcons
+                      name="check-circle"
+                      size={18}
+                      color={colors.primary}
+                      style={styles.modeCheck}
+                    />
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        </Surface>
+
+        {/* Patient form */}
+        <Surface style={styles.sectionCard} elevation={1}>
+          <View style={styles.sectionHead}>
+            <IconBubble name="account-outline" size={18} style={styles.sectionIcon} />
+            <View style={{ flex: 1 }}>
+              <Text variant="titleMedium" style={styles.sectionTitle}>
+                Patient details
+              </Text>
+              <Text variant="bodySmall" style={styles.muted}>
+                Confirmation goes to this email
+              </Text>
+            </View>
+          </View>
+
+          <View style={{ height: 14 }} />
+
           <TextInput
-            style={styles.input}
+            mode="outlined"
+            label="Full name"
             value={patientName}
             onChangeText={setPatientName}
             onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
-            placeholder="Enter patient name"
-            placeholderTextColor="#94A3B8"
-          />
-          {!!nameError && <Text style={styles.errorText}>{nameError}</Text>}
-
-          <Text style={styles.label}>
-            Phone Number <Text style={styles.requiredMark}>*</Text>
-          </Text>
-          <TextInput
+            error={!!nameError}
+            left={<TextInput.Icon icon="account-outline" />}
             style={styles.input}
+            outlineStyle={styles.inputOutline}
+            activeOutlineColor={colors.primary}
+          />
+          {!!nameError && <Text variant="bodySmall" style={styles.errorText}>{nameError}</Text>}
+
+          <TextInput
+            mode="outlined"
+            label="Phone number"
             value={patientPhone}
             onChangeText={setPatientPhone}
             onBlur={() => setTouched((prev) => ({ ...prev, phone: true }))}
-            placeholder="Enter phone number"
             keyboardType="phone-pad"
-            placeholderTextColor="#94A3B8"
-          />
-          {!!phoneError && <Text style={styles.errorText}>{phoneError}</Text>}
-
-          <Text style={styles.label}>
-            Email <Text style={styles.requiredMark}>*</Text>
-          </Text>
-          <TextInput
+            error={!!phoneError}
+            left={<TextInput.Icon icon="phone-outline" />}
             style={styles.input}
+            outlineStyle={styles.inputOutline}
+            activeOutlineColor={colors.primary}
+          />
+          {!!phoneError && <Text variant="bodySmall" style={styles.errorText}>{phoneError}</Text>}
+
+          <TextInput
+            mode="outlined"
+            label="Email"
             value={patientEmail}
             onChangeText={setPatientEmail}
             onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
-            placeholder="Enter email"
             keyboardType="email-address"
             autoCapitalize="none"
-            placeholderTextColor="#94A3B8"
+            error={!!emailError}
+            left={<TextInput.Icon icon="email-outline" />}
+            style={styles.input}
+            outlineStyle={styles.inputOutline}
+            activeOutlineColor={colors.primary}
           />
-          {!!emailError && <Text style={styles.errorText}>{emailError}</Text>}
+          {!!emailError && <Text variant="bodySmall" style={styles.errorText}>{emailError}</Text>}
+        </Surface>
 
-          <TouchableOpacity
-            style={[styles.confirmBtn, submitting && styles.disabledBtn]}
-            onPress={onConfirmBooking}
-            disabled={submitting || !isFormValid}
-          >
-            {submitting ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.confirmText}>Confirm Booking</Text>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.backBtn} onPress={navigation.goBack} disabled={submitting}>
-            <Text style={styles.backText}>Back</Text>
-          </TouchableOpacity>
+        <View style={styles.trustRow}>
+          <MaterialCommunityIcons name="shield-check-outline" size={16} color={colors.success} />
+          <Text variant="bodySmall" style={styles.muted}>
+            Your details are used only for this appointment
+          </Text>
         </View>
       </ScrollView>
 
-      <Modal
-        transparent
-        visible={modePickerOpen}
-        animationType="fade"
-        onRequestClose={() => setModePickerOpen(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setModePickerOpen(false)} />
-        <View style={styles.modalCard}>
-          <Text style={styles.modalTitle}>Select consultation mode</Text>
-          {MODE_OPTIONS.map((option) => {
-            const active = option === selectedMode;
-            return (
-              <TouchableOpacity
-                key={option}
-                style={[styles.modalOption, active && styles.modalOptionActive]}
-                onPress={() => {
-                  setSelectedMode(option);
-                  setModePickerOpen(false);
-                }}
-              >
-                <Text style={[styles.modalOptionText, active && styles.modalOptionTextActive]}>
-                  {option}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+      <Surface style={styles.stickyFooter} elevation={4}>
+        <View style={styles.stickySummary}>
+          <View>
+            <Text variant="labelMedium" style={styles.muted}>
+              {selectedMode} · {slotLabel}
+            </Text>
+            <Text variant="titleMedium" style={styles.stickyFee}>
+              {feeLabel}
+            </Text>
+          </View>
+          <View style={styles.stickyBadge}>
+            <MaterialCommunityIcons name="calendar-check" size={16} color={colors.primary} />
+            <Text variant="labelSmall" style={{ color: colors.primary, fontWeight: "700" }}>
+              Ready
+            </Text>
+          </View>
         </View>
-      </Modal>
+        <Button
+          mode="contained"
+          icon="check-bold"
+          onPress={onConfirmBooking}
+          loading={submitting}
+          disabled={submitting || !isFormValid}
+          style={styles.confirmBtn}
+          contentStyle={{ height: 52 }}
+          labelStyle={{ fontWeight: "700", letterSpacing: 0.2 }}
+          buttonColor={colors.secondary}
+          textColor={colors.onDark}
+        >
+          Confirm booking
+        </Button>
+      </Surface>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
-  scrollContent: { padding: 18, paddingBottom: 28, gap: 14 },
-  heroCard: {
-    backgroundColor: "#1E3A8A",
-    borderRadius: 16,
-    padding: 18,
-  },
-  heroTag: {
-    color: "rgba(255,255,255,0.65)",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.8,
-  },
-  heroTitle: {
-    color: "#FFFFFF",
-    fontSize: 22,
-    fontWeight: "700",
-    marginTop: 6,
-    letterSpacing: -0.3,
-  },
-  summary: { marginTop: 8, color: "rgba(255,255,255,0.8)", fontSize: 13, marginBottom: 14, lineHeight: 20 },
-  metaRow: { flexDirection: "row", gap: 10 },
-  metaPill: {
-    flex: 1,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  metaPillLabel: { color: "rgba(255,255,255,0.65)", fontSize: 11, fontWeight: "600" },
-  metaPillValue: { color: "#FFFFFF", fontSize: 14, fontWeight: "700", marginTop: 2 },
-  modeDropdown: {
-    marginTop: 2,
+  container: { flex: 1, backgroundColor: colors.background },
+  topBar: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
+    paddingHorizontal: 8,
+    paddingTop: 4,
+    gap: 4,
   },
-  modeDropdownArrow: { color: "rgba(255,255,255,0.65)", fontSize: 11, fontWeight: "700", marginTop: 1 },
-  formCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    padding: 16,
-  },
-  formTitle: { fontSize: 18, fontWeight: "700", color: "#0F172A", marginBottom: 2 },
-  label: { color: "#374151", fontWeight: "600", marginBottom: 6, marginTop: 8 },
-  requiredMark: { color: "#DC2626", fontWeight: "700" },
-  input: {
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#F8FAFC",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    color: "#0F172A",
-  },
-  confirmBtn: {
-    marginTop: 20,
-    backgroundColor: "#2563EB",
+  backIcon: {
+    margin: 0,
+    backgroundColor: colors.card,
     borderRadius: 12,
-    minHeight: 48,
+  },
+  pageTitle: {
+    fontWeight: "700",
+    letterSpacing: -0.4,
+    color: colors.text,
+  },
+  muted: {
+    color: colors.textMuted,
+  },
+  progressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 28,
+    marginTop: 10,
+  },
+  progressStep: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
   },
-  disabledBtn: { backgroundColor: "#93C5FD" },
-  confirmText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
-  errorText: { color: "#DC2626", fontSize: 12, marginTop: 4 },
-  backBtn: { marginTop: 10, alignItems: "center", justifyContent: "center", minHeight: 40 },
-  backText: { color: "#2563EB", fontWeight: "600" },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.35)",
+  progressDone: {
+    backgroundColor: colors.success,
   },
-  modalCard: {
+  progressActive: {
+    backgroundColor: colors.primary,
+  },
+  progressNum: {
+    color: colors.onDark,
+    fontWeight: "700",
+    fontSize: 12,
+  },
+  progressLine: {
+    flex: 1,
+    height: 3,
+    backgroundColor: colors.primarySoft,
+    marginHorizontal: 8,
+    borderRadius: 2,
+  },
+  progressLabels: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  progressLabelDone: {
+    color: colors.successDark,
+    fontWeight: "700",
+  },
+  progressLabelActive: {
+    color: colors.primary,
+    fontWeight: "700",
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 140,
+    gap: 14,
+  },
+  hero: {
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    padding: 18,
+    overflow: "hidden",
+  },
+  heroGlow: {
     position: "absolute",
-    left: 20,
-    right: 20,
-    top: "35%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    padding: 14,
+    right: -40,
+    top: -40,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: colors.glow,
   },
-  modalTitle: { fontSize: 16, fontWeight: "700", color: "#0F172A", marginBottom: 10 },
-  modalOption: {
-    paddingVertical: 10,
+  heroRing: {
+    position: "absolute",
+    right: 16,
+    bottom: 16,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 2,
+    borderColor: "rgba(47,107,255,0.4)",
+  },
+  doctorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 16,
+  },
+  heroKicker: {
+    color: colors.onDarkFaint,
+    letterSpacing: 0.8,
+    fontWeight: "700",
+  },
+  heroName: {
+    color: colors.onDark,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+    marginTop: 2,
+  },
+  heroSpec: {
+    color: colors.onDarkMuted,
+    marginTop: 2,
+  },
+  heroStats: {
+    flexDirection: "row",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderRadius: radii.lg,
+    paddingVertical: 12,
     paddingHorizontal: 10,
-    borderRadius: 10,
+    alignItems: "center",
   },
-  modalOptionActive: {
-    backgroundColor: "#EFF6FF",
+  heroStat: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 4,
   },
-  modalOptionText: { color: "#1F2937", fontSize: 14, fontWeight: "600" },
-  modalOptionTextActive: { color: "#2563EB" },
+  heroStatDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: "rgba(255,255,255,0.15)",
+  },
+  heroStatLabel: {
+    color: colors.onDarkFaint,
+    fontWeight: "600",
+  },
+  heroStatValue: {
+    color: colors.onDark,
+    fontWeight: "700",
+    marginTop: 1,
+  },
+  sectionCard: {
+    borderRadius: radii.xl,
+    padding: 16,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sectionHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  sectionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+  },
+  sectionTitle: {
+    fontWeight: "700",
+    letterSpacing: -0.2,
+    color: colors.text,
+  },
+  modeGrid: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 14,
+  },
+  modeCard: {
+    flex: 1,
+    backgroundColor: colors.background,
+    borderRadius: radii.md,
+    padding: 12,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    minHeight: 110,
+  },
+  modeCardActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  modeIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  modeLabel: {
+    fontWeight: "700",
+    color: colors.text,
+  },
+  modeHint: {
+    color: colors.textMuted,
+    marginTop: 2,
+  },
+  modeCheck: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+  },
+  input: {
+    marginBottom: 6,
+    backgroundColor: colors.background,
+  },
+  inputOutline: {
+    borderRadius: radii.md,
+    borderColor: colors.border,
+  },
+  errorText: {
+    color: colors.danger,
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  trustRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 8,
+  },
+  stickyFooter: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 22,
+    backgroundColor: colors.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    gap: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  stickySummary: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  stickyFee: {
+    fontWeight: "700",
+    color: colors.primary,
+    marginTop: 2,
+  },
+  stickyBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+  },
+  confirmBtn: {
+    borderRadius: radii.md,
+  },
+  successWrap: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    justifyContent: "center",
+    gap: 16,
+  },
+  successHero: {
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    padding: 28,
+    alignItems: "center",
+    overflow: "hidden",
+  },
+  successGlow: {
+    position: "absolute",
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: colors.glow,
+    top: -40,
+    right: -40,
+  },
+  successIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: colors.successSoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  successTitle: {
+    color: colors.onDark,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  successSubtitle: {
+    color: colors.onDarkMuted,
+    textAlign: "center",
+    marginTop: 8,
+  },
+  successCard: {
+    borderRadius: radii.lg,
+    padding: 18,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  doctorName: {
+    fontWeight: "700",
+    color: colors.text,
+  },
+  successMeta: {
+    marginTop: 14,
+    gap: 8,
+  },
+  successMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  doneBtn: {
+    borderRadius: radii.md,
+    marginTop: 4,
+  },
 });
 
 export default BookingScreen;
