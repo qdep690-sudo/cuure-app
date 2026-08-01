@@ -1,41 +1,36 @@
 import React from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  Image,
-  ImageSourcePropType,
-  TouchableOpacity,
-} from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { colors } from "../../styles/colors";
+import { radii, spacing } from "../../styles/spacing";
 
-interface ConsultBannerProps {
-  imageSource?: ImageSourcePropType;
-}
+type TabParamList = {
+  Home: undefined;
+  Doctor: undefined;
+  Profile: undefined;
+};
 
-const ConsultBanner: React.FC<ConsultBannerProps> = ({ imageSource }) => {
+const ConsultBanner = () => {
+  const navigation = useNavigation();
+  const tabNavigation =
+    navigation.getParent<BottomTabNavigationProp<TabParamList>>();
+
   return (
-    <View style={styles.container}>
-      <View style={styles.badge}>
-        <Text style={styles.badgeText}>In just 15 mins</Text>
+    <TouchableOpacity
+      style={styles.container}
+      activeOpacity={0.85}
+      onPress={() => tabNavigation?.navigate("Doctor")}
+    >
+      <View style={styles.textWrap}>
+        <Text style={styles.title}>Need a doctor?</Text>
+        <Text style={styles.subtitle}>Book a visit in minutes</Text>
       </View>
-
-      <Text style={styles.title}>Instant online consultation</Text>
-      <Text style={styles.subtitle}>
-        Speak to a Clinikk doctor from the convenience of your home.
-      </Text>
-
-      <TouchableOpacity style={styles.cta}>
-        <Text style={styles.ctaText}>Consult now</Text>
-      </TouchableOpacity>
-
-      <View style={styles.bottomStrip}>
-        <Text style={styles.bottomStripText}>Doctors on call 24x7</Text>
+      <View style={styles.cta}>
+        <Ionicons name="arrow-forward" size={18} color={colors.white} />
       </View>
-
-      {imageSource ? (
-        <Image source={imageSource} style={styles.image} resizeMode="contain" />
-      ) : null}
-    </View>
+    </TouchableOpacity>
   );
 };
 
@@ -43,77 +38,36 @@ export default ConsultBanner;
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#DDE7FF",
-    borderRadius: 14,
-    marginVertical: 10,
-    padding: 14,
-    paddingBottom: 38,
-    minHeight: 168,
-    overflow: "hidden",
+    backgroundColor: colors.white,
+    borderRadius: radii.md,
+    marginTop: spacing.md,
+    paddingVertical: 18,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
   },
-  badge: {
-    position: "absolute",
-    left: 10,
-    top: 0,
-    backgroundColor: "#0C6DE9",
-    borderBottomLeftRadius: 8,
-    borderBottomRightRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  badgeText: {
-    color: "#fff",
-    fontSize: 11,
-    fontWeight: "700",
-  },
+  textWrap: { flex: 1 },
   title: {
-    marginTop: 18,
-    color: "#0F172A",
-    fontSize: 18,
-    lineHeight: 24,
+    color: colors.text,
+    fontSize: 16,
     fontWeight: "700",
-    maxWidth: "58%",
+    letterSpacing: -0.2,
   },
   subtitle: {
-    marginTop: 6,
-    color: "#111827",
-    fontSize: 14,
-    lineHeight: 20,
-    maxWidth: "58%",
+    marginTop: 3,
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 18,
   },
   cta: {
-    marginTop: 10,
-    alignSelf: "flex-start",
-    backgroundColor: "#173E95",
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-  },
-  ctaText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 14,
-  },
-  image: {
-    position: "absolute",
-    right: 0,
-    bottom: 10,
-    width: 140,
-    height: 120,
-  },
-  bottomStrip: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 30,
-    backgroundColor: "#0F3277",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
-  },
-  bottomStripText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 13,
   },
 });

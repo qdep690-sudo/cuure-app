@@ -3,8 +3,9 @@
   "private": true,
   "scripts": {
     "frontend": "npm start --prefix ./frontend",
-    "backend": "cd backend && .venv\\Scripts\\python.exe -m uvicorn main:app --reload --host 0.0.0.0 --port 8000",
-    "start": "concurrently -n frontend,backend -c cyan,magenta \"npm run frontend\" \"npm run backend\""
+    "backend": "cd backend && .venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000 --log-level info",
+    "build-frontend": "cd frontend && npx expo export --platform web && cd .. && cp -r frontend/dist backend/",
+    "start": "npm run backend"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

@@ -84,14 +84,14 @@ export default function PrescriptionsReportsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  container: { flex: 1, backgroundColor: colors.background },
   scrollContent: {
     paddingHorizontal: 20,
     paddingVertical: 16,
     flexGrow: 1,
   },
-  title: { fontSize: 22, fontWeight: "700", color: "#111827" },
-  subtitle: { marginTop: 8, fontSize: 14, color: "#4B5563", marginBottom: 4 },
+  title: { fontSize: 22, fontWeight: "700", color: colors.text, letterSpacing: -0.3 },
+  subtitle: { marginTop: 6, fontSize: 14, color: colors.textMuted, marginBottom: 4 },
   centered: {
     flex: 1,
     alignItems: "center",
@@ -99,13 +99,13 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     gap: 12,
   },
-  hint: { fontSize: 14, color: colors.gray, textAlign: "center" },
-  errorText: { fontSize: 14, color: "#B91C1C", textAlign: "center" },
+  hint: { fontSize: 14, color: colors.textMuted, textAlign: "center" },
+  errorText: { fontSize: 14, color: colors.danger, textAlign: "center" },
   retryBtn: {
     backgroundColor: colors.primary,
     paddingHorizontal: 24,
-    paddingVertical: 10,
-    borderRadius: 8,
+    paddingVertical: 12,
+    borderRadius: 10,
   },
   retryText: { color: colors.white, fontWeight: "600", fontSize: 14 },
 });

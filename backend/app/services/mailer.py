@@ -1,59 +1,52 @@
-import os
 import smtplib
 from email.message import EmailMessage
 
+from app.core.config import settings
+from app.core.logging_config import get_logger
 
-# ================= SMTP CONFIG =================
-def _smtp_config():
-    host = os.getenv("SMTP_HOST", "").strip()
-    port = int(os.getenv("SMTP_PORT", "587"))
-    username = os.getenv("SMTP_USER", "").strip()
-    password = os.getenv("SMTP_PASSWORD", "").strip()
-    use_tls = os.getenv("SMTP_USE_TLS", "true").strip().lower() in {"1", "true", "yes"}
-    from_email = os.getenv("SMTP_FROM", username or "no-reply@medical-app.local").strip()
-    return host, port, username, password, use_tls, from_email
+logger = get_logger("mailer")
 
 
-# ================= PATIENT TEMPLATE =================
-def _generate_patient_html(name, doctor_name, date, slot, mode):
+def _smtp_ready() -> bool:
+    return bool(settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
+
+
+def _from_address() -> str:
+    return (settings.SMTP_FROM or settings.SMTP_USER or "no-reply@cuure.health").strip()
+
+
+def _patient_html(name: str, doctor_name: str, date: str, slot: str, mode: str) -> str:
     return f"""
     <html>
-      <body style="font-family: Arial; background:#f4f6f8;">
-        <table width="100%" align="center">
+      <body style="margin:0;padding:0;background:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFC;padding:32px 16px;">
           <tr><td align="center">
-            <table width="500" style="background:#fff; padding:20px; border-radius:10px;">
-              
+            <table width="520" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border-radius:14px;border:1px solid #E2E8F0;overflow:hidden;">
               <tr>
-                <td align="center">
-                  <h2>🏥 Cuure.health</h2>
-                  <p>Appointment Confirmed</p>
+                <td style="background:#1E3A8A;padding:24px 28px;">
+                  <div style="color:#FFFFFF;font-size:20px;font-weight:700;letter-spacing:-0.3px;">Cuure</div>
+                  <div style="color:rgba(255,255,255,0.75);font-size:13px;margin-top:4px;">Appointment confirmed</div>
                 </td>
               </tr>
-
               <tr>
-                <td>
-                  <p>Hello <b>{name}</b>,</p>
-                  <p>Your appointment is confirmed with <b>{doctor_name}</b>.</p>
-                </td>
-              </tr>
-
-              <tr>
-                <td>
-                  <table width="100%">
-                    <tr><td><b>Date:</b></td><td>{date}</td></tr>
-                    <tr><td><b>Time:</b></td><td>{slot}</td></tr>
-                    <tr><td><b>Mode:</b></td><td>{mode}</td></tr>
+                <td style="padding:28px;">
+                  <p style="margin:0 0 12px;color:#0F172A;font-size:15px;">Hi <b>{name}</b>,</p>
+                  <p style="margin:0 0 20px;color:#475569;font-size:14px;line-height:1.5;">
+                    Your appointment with <b>{doctor_name}</b> is confirmed.
+                  </p>
+                  <table width="100%" cellpadding="0" cellspacing="0" style="background:#EFF6FF;border-radius:10px;padding:4px;">
+                    <tr><td style="padding:12px 16px;color:#64748B;font-size:13px;">Date</td>
+                        <td style="padding:12px 16px;color:#0F172A;font-size:13px;font-weight:600;text-align:right;">{date}</td></tr>
+                    <tr><td style="padding:12px 16px;color:#64748B;font-size:13px;">Time</td>
+                        <td style="padding:12px 16px;color:#0F172A;font-size:13px;font-weight:600;text-align:right;">{slot}</td></tr>
+                    <tr><td style="padding:12px 16px;color:#64748B;font-size:13px;">Mode</td>
+                        <td style="padding:12px 16px;color:#0F172A;font-size:13px;font-weight:600;text-align:right;">{mode}</td></tr>
                   </table>
+                  <p style="margin:20px 0 0;color:#94A3B8;font-size:12px;line-height:1.4;">
+                    If you need to reschedule, reply to this email or contact support in the app.
+                  </p>
                 </td>
               </tr>
-
-              
-              <tr>
-                <td align="center" style="font-size:12px;color:#aaa;padding-top:20px;">
-                  © 2026 Cuure.health
-                </td>
-              </tr>
-
             </table>
           </td></tr>
         </table>
@@ -62,53 +55,37 @@ def _generate_patient_html(name, doctor_name, date, slot, mode):
     """
 
 
-# ================= DOCTOR TEMPLATE =================
-def _generate_doctor_html(doctor_name, patient_name, date, slot, mode):
+def _doctor_html(doctor_name: str, patient_name: str, date: str, slot: str, mode: str) -> str:
     return f"""
     <html>
-      <body style="font-family: Arial; background:#f4f6f8;">
-        <table width="100%" align="center">
+      <body style="margin:0;padding:0;background:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFC;padding:32px 16px;">
           <tr><td align="center">
-            <table width="520" style="background:#fff; padding:24px; border-radius:10px;">
-              
+            <table width="520" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border-radius:14px;border:1px solid #E2E8F0;overflow:hidden;">
               <tr>
-                <td align="center">
-                  <h2>🏥 Cuure.health</h2>
-                  <p>New Appointment Scheduled</p>
+                <td style="background:#1E3A8A;padding:24px 28px;">
+                  <div style="color:#FFFFFF;font-size:20px;font-weight:700;">Cuure</div>
+                  <div style="color:rgba(255,255,255,0.75);font-size:13px;margin-top:4px;">New appointment</div>
                 </td>
               </tr>
-
               <tr>
-                <td>
-                  <p>Hello<b>{doctor_name}</b>,</p>
-                  <p>A new patient appointment has been booked.</p>
-                </td>
-              </tr>
-
-              <tr>
-                <td style="background:#f9fbfd;padding:12px;border-radius:6px;">
-                  <b>Patient:</b> {patient_name}
-                </td>
-              </tr>
-
-              <tr>
-                <td>
-                  <table width="100%" style="margin-top:15px;">
-                    <tr><td><b>Date:</b></td><td>{date}</td></tr>
-                    <tr><td><b>Time:</b></td><td>{slot}</td></tr>
-                    <tr><td><b>Mode:</b></td><td>{mode}</td></tr>
+                <td style="padding:28px;">
+                  <p style="margin:0 0 12px;color:#0F172A;font-size:15px;">Hi <b>{doctor_name}</b>,</p>
+                  <p style="margin:0 0 20px;color:#475569;font-size:14px;line-height:1.5;">
+                    A new patient appointment has been booked.
+                  </p>
+                  <table width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFC;border-radius:10px;">
+                    <tr><td style="padding:12px 16px;color:#64748B;font-size:13px;">Patient</td>
+                        <td style="padding:12px 16px;color:#0F172A;font-size:13px;font-weight:600;text-align:right;">{patient_name}</td></tr>
+                    <tr><td style="padding:12px 16px;color:#64748B;font-size:13px;">Date</td>
+                        <td style="padding:12px 16px;color:#0F172A;font-size:13px;font-weight:600;text-align:right;">{date}</td></tr>
+                    <tr><td style="padding:12px 16px;color:#64748B;font-size:13px;">Time</td>
+                        <td style="padding:12px 16px;color:#0F172A;font-size:13px;font-weight:600;text-align:right;">{slot}</td></tr>
+                    <tr><td style="padding:12px 16px;color:#64748B;font-size:13px;">Mode</td>
+                        <td style="padding:12px 16px;color:#0F172A;font-size:13px;font-weight:600;text-align:right;">{mode}</td></tr>
                   </table>
                 </td>
               </tr>
-
-            
-
-              <tr>
-                <td align="center" style="font-size:12px;color:#aaa;padding-top:20px;">
-                  © 2026 Cuure.health
-                </td>
-              </tr>
-
             </table>
           </td></tr>
         </table>
@@ -117,110 +94,97 @@ def _generate_doctor_html(doctor_name, patient_name, date, slot, mode):
     """
 
 
-# ================= EMAIL SENDER =================
 def _send_email(
-    to_email,
-    subject,
-    body,
-    name,
-    doctor_name,
-    date,
-    slot,
-    mode,
-    is_doctor=False
-):
+    *,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+) -> bool:
+    to_email = (to_email or "").strip()
     if not to_email:
-        print("Email skipped: recipient is empty.")
-        return
+        logger.warning("Email skipped: recipient is empty")
+        return False
 
-    host, port, username, password, use_tls, from_email = _smtp_config()
+    if not _smtp_ready():
+        logger.warning(
+            "Email skipped: SMTP not configured. Set SMTP_HOST, SMTP_USER, and SMTP_PASSWORD in backend/.env"
+        )
+        return False
 
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = from_email
+    msg["From"] = _from_address()
     msg["To"] = to_email
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
 
-    # plain text fallback
-    msg.set_content(body)
-
-    # HTML selection
-    if is_doctor:
-        html = _generate_doctor_html(doctor_name, name, date, slot, mode)
-    else:
-        html = _generate_patient_html(name, doctor_name, date, slot, mode)
-
-    msg.add_alternative(html, subtype="html")
-
+    logger.info("Sending email to=%s subject=%s", to_email, subject)
     try:
-        with smtplib.SMTP(host, port, timeout=20) as server:
-            if use_tls:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20) as server:
+            if settings.SMTP_USE_TLS:
                 server.starttls()
-
-            if username:
-                server.login(username, password)
-
+            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
             server.send_message(msg)
+        logger.info("Confirmation email sent to %s", to_email)
+        return True
+    except Exception:
+        logger.exception("Failed to send email to %s", to_email)
+        return False
 
-        print(f"Email sent to {to_email}")
 
-    except Exception as e:
-        print("SMTP ERROR:", e)
-
-
-# ================= MAIN FUNCTION =================
 def send_booking_confirmation_emails(
     *,
-    doctor_email,
-    doctor_name,
-    patient_email,
-    patient_name,
-    date,
-    slot,
-    mode,
-):
-    subject = f"Booking Confirmed - {date} {slot}"
-
-    patient_body = f"""
-Hello {patient_name},
-
-Your appointment is confirmed with {doctor_name}.
-Date: {date}
-Time: {slot}
-Mode: {mode}
-"""
-
-    doctor_body = f"""
-Hello Dr. {doctor_name},
-
-A new appointment has been booked.
-Patient: {patient_name}
-Date: {date}
-Time: {slot}
-Mode: {mode}
-"""
-
-    # Patient email
-    _send_email(
+    doctor_email: str,
+    doctor_name: str,
+    patient_email: str,
+    patient_name: str,
+    date: str,
+    slot: str,
+    mode: str,
+) -> None:
+    logger.info(
+        "Confirmation emails started patient=%s doctor=%s date=%s slot=%s",
         patient_email,
-        subject,
-        patient_body,
-        patient_name,
-        doctor_name,
+        doctor_email or "(none)",
         date,
         slot,
-        mode,
-        is_doctor=False
+    )
+    subject = f"Booking confirmed — {date} · {slot}"
+
+    patient_text = (
+        f"Hi {patient_name},\n\n"
+        f"Your appointment with {doctor_name} is confirmed.\n"
+        f"Date: {date}\n"
+        f"Time: {slot}\n"
+        f"Mode: {mode}\n\n"
+        f"— Cuure.health\n"
+    )
+    doctor_text = (
+        f"Hi {doctor_name},\n\n"
+        f"A new appointment has been booked.\n"
+        f"Patient: {patient_name}\n"
+        f"Date: {date}\n"
+        f"Time: {slot}\n"
+        f"Mode: {mode}\n\n"
+        f"— Cuure.health\n"
     )
 
-    # Doctor email
-    _send_email(
-        doctor_email,
-        subject,
-        doctor_body,
-        patient_name,   # important
-        doctor_name,
-        date,
-        slot,
-        mode,
-        is_doctor=True
+    patient_ok = _send_email(
+        to_email=patient_email,
+        subject=subject,
+        text_body=patient_text,
+        html_body=_patient_html(patient_name, doctor_name, date, slot, mode),
+    )
+    doctor_ok = _send_email(
+        to_email=doctor_email,
+        subject=f"New appointment — {date} · {slot}",
+        text_body=doctor_text,
+        html_body=_doctor_html(doctor_name, patient_name, date, slot, mode),
+    )
+
+    logger.info(
+        "Confirmation emails finished (patient=%s, doctor=%s)",
+        "sent" if patient_ok else "failed/skipped",
+        "sent" if doctor_ok else "failed/skipped",
     )

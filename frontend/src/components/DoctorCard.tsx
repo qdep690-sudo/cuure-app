@@ -1,6 +1,8 @@
 import React from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { Doctor } from "../services/api";
+import { colors } from "../styles/colors";
+import { radii, spacing } from "../styles/spacing";
 
 type DoctorCardProps = {
   doctor: Doctor;
@@ -53,10 +55,8 @@ export default function DoctorCard({
             <Text style={[styles.name, isDesktopLike && styles.nameDesktop]}>
               {doctor.name ?? "-"}
             </Text>
-
             <Text style={styles.sub}>{specialization}</Text>
-            <Text style={styles.sub}>{experience} experience overall</Text>
-            <Text style={styles.sub}>cuure.health</Text>
+            <Text style={styles.subMuted}>{experience} experience</Text>
           </View>
 
           {isDesktopLike && showAvailabilityButton && (
@@ -64,7 +64,7 @@ export default function DoctorCard({
               style={[styles.button, styles.buttonDesktop]}
               onPress={() => onPressAvailability?.(doctor)}
             >
-              <Text style={styles.buttonText}>Check Availability →</Text>
+              <Text style={styles.buttonText}>Check availability</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -74,19 +74,18 @@ export default function DoctorCard({
             style={styles.button}
             onPress={() => onPressAvailability?.(doctor)}
           >
-            <Text style={styles.buttonText}>Check Availability →</Text>
+            <Text style={styles.buttonText}>Check availability</Text>
           </TouchableOpacity>
         )}
 
         <View style={styles.badgesRow}>
           <View style={styles.badge}>
             <Text style={styles.badgeValue}>{recommendation}</Text>
-            <Text style={styles.badgeText}>Patient Recommendation</Text>
+            <Text style={styles.badgeText}>Recommended</Text>
           </View>
-
           <View style={styles.badge}>
             <Text style={styles.badgeValue}>{rating}</Text>
-            <Text style={styles.badgeText}>Patient Rating</Text>
+            <Text style={styles.badgeText}>Rating</Text>
           </View>
         </View>
       </View>
@@ -96,18 +95,16 @@ export default function DoctorCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    padding: 14,
+    backgroundColor: colors.white,
+    borderRadius: radii.md,
+    padding: spacing.md,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    marginBottom: 16,
+    borderColor: colors.border,
+    marginBottom: 12,
   },
   cardDesktop: {
-    borderRadius: 0,
     paddingVertical: 20,
   },
-
   row: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -115,82 +112,79 @@ const styles = StyleSheet.create({
   rowDesktop: {
     alignItems: "center",
   },
-
   image: {
-    width: 100,
-    height: 110,
-    borderRadius: 12,
-    backgroundColor: "#E5E7EB",
+    width: 72,
+    height: 72,
+    borderRadius: radii.sm,
+    backgroundColor: colors.lightGray,
   },
   imageDesktop: {
-    width: 120,
-    height: 130,
+    width: 88,
+    height: 88,
   },
-
   textWrap: {
     flex: 1,
     marginLeft: 14,
   },
-
   name: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "700",
-    color: "#0F172A",
+    color: colors.text,
+    letterSpacing: -0.2,
   },
   nameDesktop: {
-    fontSize: 24,
+    fontSize: 20,
   },
-
   sub: {
     marginTop: 4,
-    fontSize: 14,
-    color: "#475569",
+    fontSize: 13,
+    color: colors.primary,
+    fontWeight: "600",
   },
-
+  subMuted: {
+    marginTop: 4,
+    fontSize: 13,
+    color: colors.textMuted,
+  },
   button: {
-    marginTop: 12,
-    backgroundColor: "#2563EB",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    marginTop: 14,
+    backgroundColor: colors.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: radii.sm,
     alignSelf: "flex-start",
   },
   buttonDesktop: {
     marginLeft: 20,
     marginTop: 0,
   },
-
   buttonText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "700",
+    color: colors.white,
+    fontSize: 13,
+    fontWeight: "600",
   },
-
   badgesRow: {
     marginTop: 14,
     flexDirection: "row",
-    gap: 12,
+    gap: 16,
   },
-
   badge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 8,
   },
-
   badgeValue: {
-    backgroundColor: "#2563EB",
-    color: "#fff",
+    backgroundColor: colors.primarySoft,
+    color: colors.primary,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 20,
+    borderRadius: radii.full,
     fontWeight: "700",
     fontSize: 12,
+    overflow: "hidden",
   },
-
   badgeText: {
     fontSize: 12,
-    color: "#475569",
+    color: colors.textMuted,
   },
 });
-

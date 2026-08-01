@@ -274,12 +274,21 @@ def seed(db: Session) -> None:
 # ---------------- Run ----------------
 
 def main() -> None:
+    from app.core.logging_config import setup_logging, get_logger
+
+    setup_logging("INFO")
+    logger = get_logger("seed")
+    logger.info("Starting database seed…")
     db = SessionLocal()
     try:
         seed(db)
-        print("✅ Seed complete: doctors + slots inserted.")
+        logger.info("Seed complete: doctors + slots inserted")
+    except Exception:
+        logger.exception("Seed failed")
+        raise
     finally:
         db.close()
+        logger.info("Seed session closed")
 
 
 if __name__ == "__main__":

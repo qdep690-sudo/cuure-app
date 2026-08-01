@@ -6,28 +6,29 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
-import { doctorApi } from "../../services/api"; // ← single import
+import { doctorApi } from "../../services/api";
 import { colors } from "../../styles/colors";
 
-const SPEC_EMOJI: Record<string, string> = {
-  Cardiologist: "❤️",
-  Dermatologist: "🧴",
-  Pediatrician: "👶",
-  "ENT Specialist": "👂",
-  Orthopedic: "🦴",
-  Neurologist: "🧠",
-  Gynecologist: "🌸",
-  Diabetologist: "🩸",
-  Psychiatrist: "🧘",
-  Ophthalmologist: "👁️",
-  Dentist: "🦷",
-  Urologist: "💊",
+const SPEC_ICON: Record<string, React.ComponentProps<typeof Ionicons>["name"]> = {
+  Cardiologist: "heart-outline",
+  Dermatologist: "body-outline",
+  Pediatrician: "happy-outline",
+  "ENT Specialist": "headset-outline",
+  Orthopedic: "walk-outline",
+  Neurologist: "pulse-outline",
+  Gynecologist: "female-outline",
+  Diabetologist: "water-outline",
+  Psychiatrist: "leaf-outline",
+  Ophthalmologist: "eye-outline",
+  Dentist: "medical-outline",
+  Urologist: "fitness-outline",
 };
 
-const getEmoji = (spec: string) => SPEC_EMOJI[spec] ?? "🩺";
+const getIcon = (spec: string) => SPEC_ICON[spec] ?? "medkit-outline";
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList>;
 
@@ -46,9 +47,7 @@ const ConsultForGrid = () => {
         const unique = [...new Set(data.map((d) => d.specialization))].sort();
         setSpecializations(unique);
       })
-      .catch(() => {
-        // ConsultForGrid silently degrades – no specializations shown if fetch fails
-      })
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
@@ -60,18 +59,18 @@ const ConsultForGrid = () => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>CONSULT FOR</Text>
+      <Text style={styles.heading}>Specialties</Text>
 
       {loading ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator color={colors.primary} size="small" />
-          <Text style={styles.loadingText}>Loading specializations...</Text>
+          <Text style={styles.loadingText}>Loading…</Text>
         </View>
       ) : (
         <View style={styles.grid}>
-          {displayed.map((spec, index) => (
+          {displayed.map((spec) => (
             <TouchableOpacity
-              key={index}
+              key={spec}
               style={styles.item}
               onPress={() =>
                 navigation.navigate("DoctorsBySpecialization", {
@@ -81,7 +80,7 @@ const ConsultForGrid = () => {
               activeOpacity={0.7}
             >
               <View style={styles.iconCircle}>
-                <Text style={styles.icon}>{getEmoji(spec)}</Text>
+                <Ionicons name={getIcon(spec)} size={22} color={colors.primary} />
               </View>
               <Text style={styles.text} numberOfLines={2}>
                 {spec}
@@ -101,7 +100,7 @@ const ConsultForGrid = () => {
                 </Text>
               </View>
               <Text style={[styles.text, styles.viewAllText]}>
-                {showAll ? "Show\nLess" : "View\nAll"}
+                {showAll ? "Less" : "More"}
               </Text>
             </TouchableOpacity>
           )}
@@ -114,39 +113,44 @@ const ConsultForGrid = () => {
 export default ConsultForGrid;
 
 const styles = StyleSheet.create({
-  container: { marginTop: 8 },
-  heading: { fontSize: 20, fontWeight: "500", color: "#111827", marginBottom: 10 },
+  container: { marginTop: 16 },
+  heading: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: colors.text,
+    marginBottom: 14,
+    letterSpacing: -0.2,
+  },
   loadingRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     paddingVertical: 16,
   },
-  loadingText: { fontSize: 13, color: colors.gray },
+  loadingText: { fontSize: 13, color: colors.textMuted },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
   },
-  item: { width: "23%", alignItems: "center", marginVertical: 8 },
+  item: { width: "23%", alignItems: "center", marginBottom: 16 },
   iconCircle: {
     width: 52,
     height: 52,
-    borderRadius: 26,
-    backgroundColor: "#EFEAFD",
+    borderRadius: 16,
+    backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 7,
+    marginBottom: 8,
   },
-  icon: { fontSize: 22 },
   text: {
     fontSize: 11,
-    lineHeight: 16,
+    lineHeight: 15,
     textAlign: "center",
-    color: "#111827",
+    color: colors.text,
     fontWeight: "500",
   },
   viewAllCircle: { backgroundColor: colors.primary },
-  viewAllIcon: { fontSize: 16, fontWeight: "700", color: "#fff" },
+  viewAllIcon: { fontSize: 15, fontWeight: "700", color: colors.white },
   viewAllText: { color: colors.primary, fontWeight: "600" },
 });

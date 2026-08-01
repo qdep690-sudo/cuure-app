@@ -8,43 +8,40 @@ import {
   Animated,
   Easing,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors } from "../../styles/colors";
 
 const data = [
   {
     id: "1",
-    title: "Start your journey",
-    subtitle: "Increase your healthspan with guided care",
+    title: "Care that fits your life",
+    subtitle: "Book trusted doctors in a few taps",
   },
   {
     id: "2",
-    title: "Track daily fitness",
-    subtitle: "Monitor your health and stay consistent",
+    title: "See a doctor today",
+    subtitle: "Video, clinic, or at-home visits",
   },
   {
     id: "3",
-    title: "Consult doctors",
-    subtitle: "Get expert advice anytime, anywhere",
+    title: "Your health, organized",
+    subtitle: "Prescriptions and reports in one place",
   },
 ];
 
 const HeroCarousel = () => {
-  const flatListRef = useRef<any>(null);
+  const flatListRef = useRef<FlatList<(typeof data)[number]> | null>(null);
   const currentIndex = useRef(0);
-
   const [index, setIndex] = useState(0);
-
   const { width } = useWindowDimensions();
-  const isSmallScreen = width < 520;
-
+  const insets = useSafeAreaInsets();
   const progress = useRef(new Animated.Value(0)).current;
 
-  // 🔥 Dot loading animation
   const startProgress = () => {
     progress.setValue(0);
-
     Animated.timing(progress, {
       toValue: 1,
-      duration: 3000,
+      duration: 3500,
       easing: Easing.linear,
       useNativeDriver: false,
     }).start(() => {
@@ -53,14 +50,11 @@ const HeroCarousel = () => {
   };
 
   const goToNextSlide = () => {
-    const nextIndex =
-      (currentIndex.current + 1) % data.length;
-
+    const nextIndex = (currentIndex.current + 1) % data.length;
     flatListRef.current?.scrollToOffset({
       offset: nextIndex * width,
       animated: true,
     });
-
     currentIndex.current = nextIndex;
     setIndex(nextIndex);
   };
@@ -70,7 +64,7 @@ const HeroCarousel = () => {
   }, [index]);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 52 }]}>
       <FlatList
         ref={flatListRef}
         data={data}
@@ -79,43 +73,39 @@ const HeroCarousel = () => {
         showsHorizontalScrollIndicator={false}
         keyExtractor={(item) => item.id}
         onMomentumScrollEnd={(e) => {
-          const newIndex = Math.round(
-            e.nativeEvent.contentOffset.x / width
-          );
+          const newIndex = Math.round(e.nativeEvent.contentOffset.x / width);
           currentIndex.current = newIndex;
           setIndex(newIndex);
         }}
         renderItem={({ item }) => (
-          <View style={[styles.slide, { width }, isSmallScreen && styles.slideMobile]}>
-            {/* TEXT */}
-            <View style={[styles.textContainer, isSmallScreen && styles.textContainerMobile]}>
-              <Text style={styles.title}>{item.title}</Text>
-              <Text style={styles.subtitle}>{item.subtitle}</Text>
-            </View>
-
+          <View style={[styles.slide, { width }]}>
+            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.subtitle}>{item.subtitle}</Text>
           </View>
         )}
       />
 
-      {/* 🔥 DOT LOADER */}
       <View style={styles.dots}>
         {data.map((_, i) => {
           const widthAnim =
             i === index
               ? progress.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [0, 20],
+                  outputRange: [8, 22],
                 })
               : i < index
-              ? 20
-              : 0;
+                ? 22
+                : 8;
 
           return (
-            <View key={i} style={styles.dotBg}>
-              <Animated.View
-                style={[styles.dotFill, { width: widthAnim }]}
-              />
-            </View>
+            <Animated.View
+              key={i}
+              style={[
+                styles.dot,
+                (i === index || i < index) && styles.dotActive,
+                { width: widthAnim },
+              ]}
+            />
           );
         })}
       </View>
@@ -126,79 +116,44 @@ const HeroCarousel = () => {
 export default HeroCarousel;
 
 const styles = StyleSheet.create({
- container: {
-  minHeight: 280,
-  borderBottomLeftRadius: 25,
-  borderBottomRightRadius: 25,
-  overflow: "hidden",
-  backgroundColor: "#1A0B3D",
-  paddingTop: 56,
-  paddingBottom: 10,
-},
-
+  container: {
+    minHeight: 220,
+    backgroundColor: colors.secondary,
+    paddingBottom: 24,
+  },
   slide: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-  },
-
-  slideMobile: {
-    flexDirection: "column",
-    alignItems: "flex-start",
-  },
-
-  textContainer: {
-    flex: 0.55,
-    paddingRight: 10,
-    minWidth: "55%",
-    alignItems: "flex-start",
+    paddingHorizontal: 24,
+    paddingTop: 4,
     justifyContent: "center",
   },
-
-  textContainerMobile: {
-    flex: 1,
-    paddingRight: 0,
-    width: "100%",
-    alignItems: "flex-start",
-  },
-
   title: {
-    color: "#fff",
-    fontSize: 22,
+    color: colors.white,
+    fontSize: 26,
     fontWeight: "700",
-    textAlign: "left",
+    letterSpacing: -0.5,
+    lineHeight: 32,
+    maxWidth: 280,
   },
-
   subtitle: {
-    color: "rgba(255,255,255,0.8)",
-    fontSize: 14,
-    marginTop: 6,
-    width: "100%",
-    textAlign: "left",
+    color: "rgba(255,255,255,0.72)",
+    fontSize: 15,
+    marginTop: 8,
+    lineHeight: 22,
+    maxWidth: 260,
   },
-
   dots: {
-    position: "absolute",
-    bottom: 50,
     flexDirection: "row",
-    alignSelf: "flex-start",
-    left: 20,
+    alignItems: "center",
+    paddingHorizontal: 24,
+    marginTop: 18,
+    gap: 6,
   },
-
-  dotBg: {
-    width: 20,
-    height: 6,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    borderRadius: 10,
-    marginHorizontal: 4,
-    overflow: "hidden",
+  dot: {
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "rgba(255,255,255,0.25)",
   },
-
-  dotFill: {
-    height: 6,
-    backgroundColor: "#fff",
+  dotActive: {
+    backgroundColor: colors.white,
   },
 });

@@ -7,6 +7,7 @@ import {
   Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -14,7 +15,8 @@ import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 import HamburgerMenu, {
   type HamburgerMenuItemId,
 } from "../common/HamburgerMenu";
-import DoctorSearchModal from "../../screens/Doctorsearchmodal";   // ← new import
+import DoctorSearchModal from "../../screens/Doctorsearchmodal";
+import { colors } from "../../styles/colors";
 
 export type MainTabParamList = {
   Home: undefined;
@@ -27,8 +29,9 @@ interface TopBarProps {
 }
 
 const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
+  const insets = useSafeAreaInsets();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);   // ← new state
+  const [searchOpen, setSearchOpen] = useState(false);
   const navigation =
     useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const tabNavigation =
@@ -65,37 +68,36 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
     [navigation, tabNavigation]
   );
 
+  const iconColor = scrolled ? colors.text : colors.white;
+
   return (
-    <View style={[styles.container, scrolled && styles.containerScrolled]}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: Math.max(insets.top, 12) },
+        scrolled && styles.containerScrolled,
+      ]}
+    >
       <TouchableOpacity
         onPress={() => setMenuOpen(true)}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         accessibilityRole="button"
         accessibilityLabel="Open menu"
+        style={styles.iconBtn}
       >
-        <Text style={[styles.menu, scrolled && styles.menuScrolled]}>☰</Text>
+        <Ionicons name="menu-outline" size={24} color={iconColor} />
       </TouchableOpacity>
 
-      <Text style={[styles.name, scrolled && styles.nameScrolled]}>Manu Amidal</Text>
+      <Text style={[styles.name, scrolled && styles.nameScrolled]}>Cuure</Text>
 
       <View style={styles.rightActions}>
-        {/* ── Search icon ── */}
         <TouchableOpacity
           onPress={() => setSearchOpen(true)}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           accessibilityLabel="Search doctors"
+          style={styles.iconBtn}
         >
-          <Ionicons
-            name="search"
-            size={20}
-            color={scrolled ? "#111827" : "#fff"}
-          />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={[styles.switch, scrolled && styles.switchScrolled]}>
-          <Text style={[styles.switchText, scrolled && styles.switchTextScrolled]}>
-            Switch profile
-          </Text>
+          <Ionicons name="search-outline" size={22} color={iconColor} />
         </TouchableOpacity>
       </View>
 
@@ -105,7 +107,6 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
         onItemPress={handleMenuItem}
       />
 
-      {/* ── Search modal ── */}
       <DoctorSearchModal
         visible={searchOpen}
         onClose={() => setSearchOpen(false)}
@@ -121,49 +122,33 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 15,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingHorizontal: 18,
+    paddingBottom: 12,
     backgroundColor: "transparent",
   },
   containerScrolled: {
-    backgroundColor: "#fff",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E5E7EB",
+    backgroundColor: colors.white,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  menu: {
-    fontSize: 20,
-    color: "#fff",
-  },
-  menuScrolled: {
-    color: "#111827",
+  iconBtn: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
   },
   name: {
-    color: "#fff",
-    fontWeight: "600",
+    color: colors.white,
+    fontWeight: "700",
+    fontSize: 18,
+    letterSpacing: 0.4,
   },
   nameScrolled: {
-    color: "#111827",
+    color: colors.text,
   },
   rightActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-  },
-  switch: {
-    backgroundColor: "#EEE8FF",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  switchScrolled: {
-    backgroundColor: "#F3F4F6",
-  },
-  switchText: {
-    color: "#5B2EFF",
-    fontSize: 12,
-  },
-  switchTextScrolled: {
-    color: "#111827",
+    minWidth: 36,
   },
 });

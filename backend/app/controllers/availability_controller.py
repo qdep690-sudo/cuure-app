@@ -1,8 +1,10 @@
 from datetime import date as date_cls, datetime, timedelta
 from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.core.logging_config import get_logger
 from ..db.database import get_db
 from ..models.doctor import Doctor
 from ..models.AppointmentRequest import AppointmentRequest
@@ -10,9 +12,8 @@ from ..schemas.doctor import DoctorsResponse
 from ..schemas.Appointment import AvailableSlotsResponse
 
 router = APIRouter(prefix="/api", tags=["doctors"])
+logger = get_logger("doctors")
 
-
-# ---------------- GET DOCTORS ----------------
 
 @router.get("/doctors", response_model=DoctorsResponse)
 def list_doctors(
@@ -20,6 +21,7 @@ def list_doctors(
     mode: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
+    logger.info("Listing doctors (date=%s, mode=%s)", date, mode)
     rows = db.query(Doctor).order_by(Doctor.name.asc()).all()
 
     def map_doctor(d: Doctor):
@@ -53,11 +55,9 @@ def list_doctors(
         }
 
     doctors = [map_doctor(d) for d in rows]
-
+    logger.info("Returning %s doctors", len(doctors))
     return {"doctors": doctors}
 
-
-# ---------------- GET AVAILABLE SLOTS ----------------
 
 @router.get("/doctors/{doctor_id}/available-slots", response_model=AvailableSlotsResponse)
 def get_available_slots(
@@ -65,9 +65,11 @@ def get_available_slots(
     date: date_cls = Query(...),
     db: Session = Depends(get_db),
 ):
+    logger.info("Fetching slots doctor_id=%s date=%s", doctor_id, date)
     doctor = db.get(Doctor, doctor_id)
 
     if not doctor:
+        logger.warning("Doctor not found: %s", doctor_id)
         raise HTTPException(status_code=404, detail="Doctor not found")
 
     booked_slots = {
@@ -89,12 +91,17 @@ def get_available_slots(
 
     while current < end_dt:
         slot_label = current.strftime("%I:%M %p")
-
         if slot_label not in booked_slots:
             slots.append(slot_label)
-
         current += timedelta(hours=1)
 
+    logger.info(
+        "Slots for %s on %s: %s free (%s booked)",
+        doctor_id,
+        date,
+        len(slots),
+        len(booked_slots),
+    )
     return {
         "doctor_id": doctor_id,
         "date": date,

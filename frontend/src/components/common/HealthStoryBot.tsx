@@ -165,7 +165,7 @@ const HealthStoryBot: React.FC = () => {
           activeOpacity={0.85}
           accessibilityLabel="Open AI health bot"
         >
-          <Text style={styles.fabEmoji}>🤖</Text>
+          <Ionicons name="sparkles" size={24} color={colors.white} />
         </TouchableOpacity>
       </Animated.View>
  
@@ -185,7 +185,7 @@ const HealthStoryBot: React.FC = () => {
             <View style={styles.header}>
               <View style={styles.headerLeft}>
                 <View style={styles.headerIcon}>
-                  <Text style={{ fontSize: 20 }}>🤖</Text>
+                  <Ionicons name="sparkles" size={20} color={colors.primary} />
                 </View>
                 <View>
                   <Text style={styles.headerTitle}>Health Story Bot</Text>
@@ -373,24 +373,23 @@ const styles = StyleSheet.create({
   // FAB
   fab: {
     position: "absolute",
-    bottom: 90,   // above bottom tab bar
+    bottom: 90,
     right: 20,
     zIndex: 999,
-    shadowColor: colors.primary,
+    shadowColor: "#0F172A",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 8,
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 6,
   },
   fabInner: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  fabEmoji: { fontSize: 28 },
  
   // Modal container
   modalContainer: {
@@ -414,7 +413,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: "#EEE8FF",
+    backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -581,7 +580,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
-    backgroundColor: "#059669",
+    backgroundColor: colors.primary,
     borderRadius: 14,
     paddingVertical: 16,
   },
