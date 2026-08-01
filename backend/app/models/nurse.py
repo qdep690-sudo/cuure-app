@@ -1,0 +1,35 @@
+from sqlalchemy import Column, Integer, String, Float, Time, Text
+from sqlalchemy.orm import relationship
+from app.db.database import Base
+
+
+class Nurse(Base):
+    __tablename__ = "nurses"
+
+    id = Column(String, primary_key=True, index=True)  # e.g. "nurse-1"
+    name = Column(String, nullable=False)
+    # Nurse | Caretaker | etc.
+    role = Column(String, nullable=False)
+    rating = Column(Float, default=0)
+    fee = Column(Float, default=0)
+    experience_years = Column(Integer, default=0)
+    experience_months = Column(Integer, default=0)
+    recommendation = Column(Integer, default=0)
+    clinic = Column(String, default="")
+    initials = Column(String, default="")
+    email = Column(String, default="")
+    available_from = Column(Time, nullable=True)
+    available_to = Column(Time, nullable=True)
+    photo = Column(String, nullable=True)
+    certificate_image = Column(String, nullable=True)
+    about = Column(Text, nullable=True)
+
+    bookings = relationship(
+        "NurseBooking",
+        back_populates="nurse",
+        cascade="all, delete-orphan",
+    )
+
+
+# Ensure NurseBooking is registered with mapper
+from app.models.nurse_booking import NurseBooking  # noqa: E402,F401

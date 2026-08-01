@@ -10,6 +10,7 @@ class AppointmentRequestCreate(BaseModel):
     date: date
     slot: str = Field(min_length=1, max_length=20)
     mode: str = Field(min_length=1, max_length=20)
+    symptoms: str = Field(default="", max_length=800)
 
 
 class AppointmentRequestOut(BaseModel):
@@ -21,6 +22,7 @@ class AppointmentRequestOut(BaseModel):
     date: date
     slot: str
     mode: str
+    symptoms: str = ""
     status: str
     created_at: datetime
 

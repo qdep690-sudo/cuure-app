@@ -9,6 +9,7 @@ import { colors } from "../../styles/colors";
 type TabParamList = {
   Home: undefined;
   Doctor: undefined;
+  Care: undefined;
   Profile: undefined;
 };
 

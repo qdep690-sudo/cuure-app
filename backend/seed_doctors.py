@@ -9,6 +9,7 @@ from app.models.doctor_slot import DoctorSlot
 from app.models.patient import Patient
 from app.models.prescription import Prescription
 from app.models.document import Document
+from app.models.nurse import Nurse
 
 
 # ---------------- Helper ----------------
@@ -271,6 +272,91 @@ def seed(db: Session) -> None:
     db.commit()
 
 
+def seed_nurses(db: Session) -> None:
+    nurses = [
+        {
+            "id": "nurse-1",
+            "name": "Ananya Reddy",
+            "role": "Nurse",
+            "rating": 4.9,
+            "fee": 450,
+            "clinic": "Cuure Home Care",
+            "initials": "AR",
+            "email": "ananya.nurse@cuure.health",
+            "available_from": "08:00",
+            "available_to": "18:00",
+            "recommendation": 97,
+            "experience_years": 6,
+            "experience_months": 0,
+            "about": "Registered nurse for post-op care, wound dressing, and injections at home.",
+        },
+        {
+            "id": "nurse-2",
+            "name": "Priya Sharma",
+            "role": "Nurse",
+            "rating": 4.7,
+            "fee": 400,
+            "clinic": "Cuure Home Care",
+            "initials": "PS",
+            "email": "priya.nurse@cuure.health",
+            "available_from": "09:00",
+            "available_to": "17:00",
+            "recommendation": 94,
+            "experience_years": 4,
+            "experience_months": 3,
+            "about": "Skilled in elderly care, vitals monitoring, and IV therapy.",
+        },
+        {
+            "id": "care-1",
+            "name": "Ravi Kumar",
+            "role": "Caretaker",
+            "rating": 4.8,
+            "fee": 350,
+            "clinic": "Cuure Home Care",
+            "initials": "RK",
+            "email": "ravi.care@cuure.health",
+            "available_from": "07:00",
+            "available_to": "19:00",
+            "recommendation": 95,
+            "experience_years": 5,
+            "experience_months": 0,
+            "about": "Trusted caretaker for daily living support, mobility help, and companionship.",
+        },
+        {
+            "id": "care-2",
+            "name": "Lakshmi Devi",
+            "role": "Caretaker",
+            "rating": 4.6,
+            "fee": 320,
+            "clinic": "Cuure Home Care",
+            "initials": "LD",
+            "email": "lakshmi.care@cuure.health",
+            "available_from": "08:00",
+            "available_to": "16:00",
+            "recommendation": 91,
+            "experience_years": 3,
+            "experience_months": 6,
+            "about": "Compassionate caretaker specializing in senior care and meal assistance.",
+        },
+    ]
+
+    for data in nurses:
+        existing = db.get(Nurse, data["id"])
+        payload = {
+            **data,
+            "available_from": parse_time(data["available_from"]),
+            "available_to": parse_time(data["available_to"]),
+        }
+        if existing:
+            for k, v in payload.items():
+                if k != "id":
+                    setattr(existing, k, v)
+        else:
+            db.add(Nurse(**payload))
+
+    db.commit()
+
+
 # ---------------- Run ----------------
 
 def main() -> None:
@@ -282,7 +368,8 @@ def main() -> None:
     db = SessionLocal()
     try:
         seed(db)
-        logger.info("Seed complete: doctors + slots inserted")
+        seed_nurses(db)
+        logger.info("Seed complete: doctors + nurses + slots inserted")
     except Exception:
         logger.exception("Seed failed")
         raise

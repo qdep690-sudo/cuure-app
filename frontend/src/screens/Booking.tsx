@@ -12,6 +12,7 @@ import {
 } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { Doctor } from "../data/doctors";
+import { SYMPTOM_OPTIONS } from "../data/symptomOptions";
 import { createBooking, getBookingApiBaseUrl } from "../services/bookingApi";
 import { colors, radii } from "../styles/colors";
 import IconBubble from "../components/common/IconBubble";
@@ -63,6 +64,8 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const [patientName, setPatientName] = useState("");
   const [patientPhone, setPatientPhone] = useState("");
   const [patientEmail, setPatientEmail] = useState("");
+  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
+  const [customSymptoms, setCustomSymptoms] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [touched, setTouched] = useState({
@@ -105,6 +108,20 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     .map((p) => p[0]!.toUpperCase())
     .join("");
 
+  const symptomsSummary = useMemo(() => {
+    const chips = SYMPTOM_OPTIONS.filter((s) => selectedSymptoms.includes(s.id)).map(
+      (s) => s.label
+    );
+    const custom = customSymptoms.trim();
+    return [...chips, ...(custom ? [custom] : [])].join(", ");
+  }, [selectedSymptoms, customSymptoms]);
+
+  const toggleSymptom = (id: string) => {
+    setSelectedSymptoms((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
   const nameError = touched.name && !patientName.trim() ? "Name is required" : "";
   const phoneError =
     touched.phone && !isValidPhone(patientPhone) ? "Enter a valid 10-digit phone number" : "";
@@ -135,6 +152,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
         date: dateKey,
         slot: slotLabel,
         mode: selectedMode,
+        symptoms: symptomsSummary,
       });
       setConfirmed(true);
     } catch (error: any) {
@@ -182,6 +200,14 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
                   {slotLabel} · {selectedMode}
                 </Text>
               </View>
+              {!!symptomsSummary && (
+                <View style={styles.successMetaRow}>
+                  <MaterialCommunityIcons name="stethoscope" size={16} color={colors.primary} />
+                  <Text variant="bodyMedium" style={{ flex: 1 }}>
+                    {symptomsSummary}
+                  </Text>
+                </View>
+              )}
             </View>
           </Surface>
 
@@ -422,6 +448,58 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
             activeOutlineColor={colors.primary}
           />
           {!!emailError && <Text variant="bodySmall" style={styles.errorText}>{emailError}</Text>}
+        </Surface>
+
+        <Surface style={styles.sectionCard} elevation={1}>
+          <View style={styles.sectionHead}>
+            <IconBubble name="stethoscope" size={18} style={styles.sectionIcon} />
+            <View style={{ flex: 1 }}>
+              <Text variant="titleMedium" style={styles.sectionTitle}>
+                Symptoms
+              </Text>
+              <Text variant="bodySmall" style={styles.muted}>
+                Select what you’re feeling, or describe in your own words
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.symptomWrap}>
+            {SYMPTOM_OPTIONS.map((opt) => {
+              const active = selectedSymptoms.includes(opt.id);
+              return (
+                <Pressable
+                  key={opt.id}
+                  onPress={() => toggleSymptom(opt.id)}
+                  style={[styles.symptomChip, active && styles.symptomChipActive]}
+                >
+                  <MaterialCommunityIcons
+                    name={opt.icon as any}
+                    size={14}
+                    color={active ? colors.onDark : colors.primary}
+                  />
+                  <Text
+                    style={[styles.symptomChipText, active && styles.symptomChipTextActive]}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <TextInput
+            mode="outlined"
+            label="Describe other symptoms"
+            value={customSymptoms}
+            onChangeText={setCustomSymptoms}
+            multiline
+            numberOfLines={3}
+            placeholder="e.g. Mild fever for 2 days, cough at night…"
+            left={<TextInput.Icon icon="pencil-outline" />}
+            style={[styles.input, styles.symptomNotes]}
+            outlineStyle={styles.inputOutline}
+            activeOutlineColor={colors.primary}
+          />
         </Surface>
 
         <View style={styles.trustRow}>
@@ -689,6 +767,41 @@ const styles = StyleSheet.create({
     color: colors.danger,
     marginBottom: 8,
     marginLeft: 4,
+  },
+  symptomWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  symptomChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.background,
+    borderRadius: radii.md,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  symptomChipActive: {
+    backgroundColor: colors.secondary,
+    borderColor: colors.secondary,
+  },
+  symptomChipText: {
+    marginLeft: 6,
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  symptomChipTextActive: {
+    color: colors.onDark,
+  },
+  symptomNotes: {
+    minHeight: 88,
+    marginTop: 4,
   },
   trustRow: {
     flexDirection: "row",

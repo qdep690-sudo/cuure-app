@@ -1,0 +1,187 @@
+from datetime import date as date_cls, datetime, timedelta
+from typing import Optional
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from app.core.logging_config import get_logger
+from app.db.database import get_db
+from app.models.nurse import Nurse
+from app.models.nurse_booking import NurseBooking
+from app.schemas.nurse import (
+    NursesResponse,
+    NurseBookingCreate,
+    NurseBookingOut,
+    NurseAvailableSlotsResponse,
+)
+from app.services.mailer import send_booking_confirmation_emails
+
+router = APIRouter(prefix="/api", tags=["nurses"])
+logger = get_logger("nurses")
+
+
+def _map_nurse(n: Nurse) -> dict:
+    years = int(n.experience_years or 0)
+    months = n.experience_months or 0
+    return {
+        "id": n.id,
+        "name": n.name,
+        "role": n.role,
+        "rating": n.rating,
+        "fee": n.fee,
+        "clinic": n.clinic,
+        "initials": n.initials,
+        "email": n.email,
+        "available_from": n.available_from,
+        "available_to": n.available_to,
+        "recommendation": n.recommendation,
+        "photo": n.photo,
+        "certificate_image": n.certificate_image,
+        "about": n.about,
+        "experience": {"years": years, "months": months},
+    }
+
+
+def _parse_slot_label(slot: str):
+    try:
+        return datetime.strptime(slot.strip().upper(), "%I:%M %p").time()
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid slot format. Expected format like '10:00 AM'.",
+        )
+
+
+@router.get("/nurses", response_model=NursesResponse)
+def list_nurses(
+    role: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    logger.info("Listing nurses (role=%s)", role)
+    q = db.query(Nurse).order_by(Nurse.name.asc())
+    if role:
+        q = q.filter(Nurse.role == role)
+    rows = q.all()
+    nurses = [_map_nurse(n) for n in rows]
+    logger.info("Returning %s nurses", len(nurses))
+    return {"nurses": nurses}
+
+
+@router.get("/nurses/{nurse_id}/available-slots", response_model=NurseAvailableSlotsResponse)
+def get_nurse_available_slots(
+    nurse_id: str,
+    date: date_cls = Query(...),
+    db: Session = Depends(get_db),
+):
+    logger.info("Fetching nurse slots nurse_id=%s date=%s", nurse_id, date)
+    nurse = db.get(Nurse, nurse_id)
+    if not nurse:
+        raise HTTPException(status_code=404, detail="Nurse not found")
+    if not nurse.available_from or not nurse.available_to:
+        raise HTTPException(status_code=400, detail="Nurse availability not configured")
+
+    booked_slots = {
+        row.slot
+        for row in db.query(NurseBooking)
+        .filter(
+            NurseBooking.nurse_id == nurse_id,
+            NurseBooking.date == date,
+            NurseBooking.status != "cancelled",
+        )
+        .all()
+    }
+
+    start_dt = datetime.combine(date, nurse.available_from)
+    end_dt = datetime.combine(date, nurse.available_to)
+    slots = []
+    current = start_dt
+    while current < end_dt:
+        slot_label = current.strftime("%I:%M %p")
+        if slot_label not in booked_slots:
+            slots.append(slot_label)
+        current += timedelta(hours=1)
+
+    logger.info("Nurse slots for %s on %s: %s free", nurse_id, date, len(slots))
+    return {"nurse_id": nurse_id, "date": date, "slots": slots}
+
+
+@router.post(
+    "/nurse-bookings",
+    response_model=NurseBookingOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_nurse_booking(
+    payload: NurseBookingCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    logger.info(
+        "Create nurse booking nurse=%s date=%s slot=%s mode=%s",
+        payload.nurse_id,
+        payload.date,
+        payload.slot,
+        payload.mode,
+    )
+
+    nurse = db.get(Nurse, payload.nurse_id)
+    if not nurse:
+        raise HTTPException(status_code=404, detail="Nurse not found")
+
+    slot_time = _parse_slot_label(payload.slot)
+    if not (nurse.available_from and nurse.available_to and nurse.available_from <= slot_time < nurse.available_to):
+        raise HTTPException(status_code=400, detail="Nurse not available at this time")
+
+    existing = (
+        db.query(NurseBooking)
+        .filter(
+            NurseBooking.nurse_id == payload.nurse_id,
+            NurseBooking.date == payload.date,
+            NurseBooking.slot == payload.slot,
+            NurseBooking.status != "cancelled",
+        )
+        .first()
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail="This slot is already booked")
+
+    patient_email = payload.patient_email.strip()
+    if not patient_email:
+        raise HTTPException(status_code=400, detail="Patient email is required for confirmation")
+
+    booking = NurseBooking(
+        nurse_id=payload.nurse_id,
+        patient_name=payload.patient_name.strip(),
+        patient_phone=payload.patient_phone.strip(),
+        patient_email=patient_email,
+        date=payload.date,
+        slot=payload.slot,
+        mode=payload.mode,
+        care_needs=(payload.care_needs or "").strip(),
+        care_package=(payload.care_package or "Single visit").strip(),
+        patient_age=(payload.patient_age or "").strip(),
+        patient_address=(payload.patient_address or "").strip(),
+        patient_notes=(payload.patient_notes or "").strip(),
+        status="confirmed",
+    )
+    db.add(booking)
+    db.commit()
+    db.refresh(booking)
+
+    package_label = (payload.care_package or "Single visit").strip()
+    notes_bit = ""
+    if payload.patient_notes:
+        notes_bit = f" · Notes: {payload.patient_notes.strip()[:120]}"
+    background_tasks.add_task(
+        send_booking_confirmation_emails,
+        doctor_email=(nurse.email or "").strip(),
+        doctor_name=f"{nurse.name} ({nurse.role})",
+        patient_email=patient_email,
+        patient_name=payload.patient_name.strip(),
+        date=str(payload.date),
+        slot=payload.slot,
+        mode=f"{payload.mode} · {package_label}"
+        + (f" · {payload.care_needs}" if payload.care_needs else "")
+        + notes_bit,
+    )
+    logger.info("Nurse booking created id=%s", booking.id)
+    return booking

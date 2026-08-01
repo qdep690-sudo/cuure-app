@@ -22,11 +22,17 @@ from app.db.database import Base, engine
 
 from app.controllers.availability_controller import router as doctors_router
 from app.controllers.bookings_controller import router as bookings_router
+from app.controllers.nurse_controller import router as nurses_router
 from app.controllers import (
     patient_controller,
     prescription_controller,
     document_controller,
 )
+
+# Import models so Base.metadata.create_all registers tables
+from app.models import doctor as _doctor_model  # noqa: F401
+from app.models import nurse as _nurse_model  # noqa: F401
+from app.models import nurse_booking as _nurse_booking_model  # noqa: F401
 
 def _ensure_required_columns():
     """Backfill new columns for existing DBs."""
@@ -77,6 +83,39 @@ def _ensure_required_columns():
                     "ALTER TABLE appointment_requests ADD COLUMN patient_email VARCHAR NOT NULL DEFAULT ''"
                 ))
                 added.append("appointment_requests.patient_email")
+            if "symptoms" not in appt_columns:
+                conn.execute(text(
+                    "ALTER TABLE appointment_requests ADD COLUMN symptoms TEXT NOT NULL DEFAULT ''"
+                ))
+                added.append("appointment_requests.symptoms")
+
+        if "nurse_bookings" in tables:
+            nurse_bk_cols = {col["name"] for col in inspector.get_columns("nurse_bookings")}
+            if "care_needs" not in nurse_bk_cols:
+                conn.execute(text(
+                    "ALTER TABLE nurse_bookings ADD COLUMN care_needs TEXT NOT NULL DEFAULT ''"
+                ))
+                added.append("nurse_bookings.care_needs")
+            if "care_package" not in nurse_bk_cols:
+                conn.execute(text(
+                    "ALTER TABLE nurse_bookings ADD COLUMN care_package VARCHAR NOT NULL DEFAULT 'Single visit'"
+                ))
+                added.append("nurse_bookings.care_package")
+            if "patient_age" not in nurse_bk_cols:
+                conn.execute(text(
+                    "ALTER TABLE nurse_bookings ADD COLUMN patient_age VARCHAR NOT NULL DEFAULT ''"
+                ))
+                added.append("nurse_bookings.patient_age")
+            if "patient_address" not in nurse_bk_cols:
+                conn.execute(text(
+                    "ALTER TABLE nurse_bookings ADD COLUMN patient_address TEXT NOT NULL DEFAULT ''"
+                ))
+                added.append("nurse_bookings.patient_address")
+            if "patient_notes" not in nurse_bk_cols:
+                conn.execute(text(
+                    "ALTER TABLE nurse_bookings ADD COLUMN patient_notes TEXT NOT NULL DEFAULT ''"
+                ))
+                added.append("nurse_bookings.patient_notes")
 
         if added:
             logger.info("Backfilled columns: %s", ", ".join(added))
@@ -123,6 +162,7 @@ app.add_middleware(RequestLoggingMiddleware)
 
 app.include_router(doctors_router)
 app.include_router(bookings_router)
+app.include_router(nurses_router)
 app.include_router(patient_controller.router, prefix="/api")
 app.include_router(prescription_controller.router, prefix="/api")
 app.include_router(document_controller.router, prefix="/api")

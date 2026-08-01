@@ -98,12 +98,15 @@ def create_booking(
         date=payload.date,
         slot=payload.slot,
         mode=payload.mode,
+        symptoms=(payload.symptoms or "").strip(),
         status="confirmed",
     )
     db.add(booking)
     db.commit()
     db.refresh(booking)
 
+    symptoms = (payload.symptoms or "").strip()
+    mode_label = payload.mode + (f" · Symptoms: {symptoms}" if symptoms else "")
     logger.info("Booking created id=%s — queueing confirmation emails", booking.id)
     background_tasks.add_task(
         send_booking_confirmation_emails,
@@ -113,7 +116,7 @@ def create_booking(
         patient_name=payload.patient_name.strip(),
         date=str(payload.date),
         slot=payload.slot,
-        mode=payload.mode,
+        mode=mode_label,
     )
     return booking
 

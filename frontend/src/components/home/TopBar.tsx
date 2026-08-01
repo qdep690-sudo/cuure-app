@@ -14,6 +14,7 @@ import DoctorSearchModal from "../../screens/Doctorsearchmodal";
 export type MainTabParamList = {
   Home: undefined;
   Doctor: undefined;
+  Care: undefined;
   Profile: undefined;
 };
 
@@ -44,7 +45,7 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
           Alert.alert("Payment", "Payment flows will be available here.");
           break;
         case "nursing":
-          Alert.alert("Nursing", "Nursing services will be available here.");
+          tabNavigation?.navigate("Care");
           break;
         case "records":
           tabNavigation?.navigate("Profile");

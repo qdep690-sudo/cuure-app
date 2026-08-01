@@ -12,6 +12,7 @@ import { UserContext } from "../context/UserContext";
 type TabParamList = {
   Home: undefined | { screen?: string };
   Doctor: undefined;
+  Care: undefined;
   Profile: undefined;
 };
 

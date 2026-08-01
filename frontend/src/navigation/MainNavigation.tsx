@@ -2,12 +2,14 @@ import React from "react";
 import { View, StyleSheet } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import { getFocusedRouteNameFromRoute } from "@react-navigation/native";
 import { Text, Surface, useTheme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TouchableOpacity } from "react-native";
 import HomeStackNavigator from "./HomeStackNavigator";
 import DoctorStackNavigator from "./DoctorStackNavigator";
+import NurseStackNavigator from "./NurseStackNavigator";
 import ProfileScreen from "../screens/ProfileScreen";
 
 const Tab = createBottomTabNavigator();
@@ -17,12 +19,27 @@ type IconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 const TAB_CONFIG: Record<string, { active: IconName; inactive: IconName; label: string }> = {
   Home: { active: "home", inactive: "home-outline", label: "Home" },
   Doctor: { active: "stethoscope", inactive: "stethoscope", label: "Doctors" },
+  Care: { active: "hand-heart", inactive: "hand-heart-outline", label: "Care" },
   Profile: { active: "account", inactive: "account-outline", label: "Profile" },
 };
+
+/** Nested stack screens where the floating tab bar would block Continue / booking CTAs */
+const HIDE_TAB_ROUTES = new Set([
+  "AvailabilityDetails",
+  "Booking",
+  "NurseAvailability",
+  "NurseBooking",
+]);
 
 function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+
+  const focusedRoute = state.routes[state.index];
+  const nestedName = getFocusedRouteNameFromRoute(focusedRoute) ?? focusedRoute.name;
+  if (HIDE_TAB_ROUTES.has(nestedName)) {
+    return null;
+  }
 
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
@@ -103,6 +120,7 @@ const MainNavigation = () => {
     >
       <Tab.Screen name="Home" component={HomeStackNavigator} />
       <Tab.Screen name="Doctor" component={DoctorStackNavigator} />
+      <Tab.Screen name="Care" component={NurseStackNavigator} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
