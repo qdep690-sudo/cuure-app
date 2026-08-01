@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -8,16 +8,22 @@ import {
   SafeAreaView,
   TextInput,
   ScrollView,
-  Image,
   ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
   Platform,
+  PanResponder,
+  useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { FAB } from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors } from "../../styles/colors";
 import DoctorSearchModal from "../../screens/Doctorsearchmodal";
+
+const FAB_SIZE = 60;
+const CLOSE_SIZE = 22;
+const EDGE = 12;
+const TAB_CLEARANCE = 100;
  
 // ─── Gemini API config ────────────────────────────────────────────────────────
 // Replace with your actual key from https://aistudio.google.com/app/apikey
@@ -95,39 +101,101 @@ Rules:
 // ─── Component ────────────────────────────────────────────────────────────────
  
 const HealthStoryBot: React.FC = () => {
-  const [botVisible, setBotVisible]       = useState(false);
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const [botVisible, setBotVisible] = useState(false);
   const [searchVisible, setSearchVisible] = useState(false);
-  const [story, setStory]                 = useState("");
-  const [loading, setLoading]             = useState(false);
-  const [analysis, setAnalysis]           = useState<GeminiAnalysis | null>(null);
-  const [error, setError]                 = useState<string | null>(null);
- 
-  // Specialization to pre-fill in DoctorSearchModal
-  const [targetSpec, setTargetSpec]       = useState<string | undefined>(undefined);
- 
-  // Pulse animation for the FAB
+  const [fabHidden, setFabHidden] = useState(false);
+  const [story, setStory] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [analysis, setAnalysis] = useState<GeminiAnalysis | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [targetSpec, setTargetSpec] = useState<string | undefined>(undefined);
+
+  const defaultX = Math.max(EDGE, screenW - FAB_SIZE - 20);
+  const defaultY = Math.max(EDGE, screenH - FAB_SIZE - TAB_CLEARANCE);
+  const pan = useRef(new Animated.ValueXY({ x: defaultX, y: defaultY })).current;
+  const lastPos = useRef({ x: defaultX, y: defaultY });
+  const dragged = useRef(false);
   const pulse = useRef(new Animated.Value(1)).current;
+
   React.useEffect(() => {
+    // Keep FAB on-screen if window size changes (e.g. web resize)
+    const nextX = Math.min(lastPos.current.x, screenW - FAB_SIZE - EDGE);
+    const nextY = Math.min(lastPos.current.y, screenH - FAB_SIZE - EDGE);
+    const clamped = {
+      x: Math.max(EDGE, nextX),
+      y: Math.max(EDGE, nextY),
+    };
+    lastPos.current = clamped;
+    pan.setValue(clamped);
+  }, [screenW, screenH, pan]);
+
+  React.useEffect(() => {
+    if (fabHidden) return;
     const anim = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.12, duration: 900, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1,    duration: 900, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1.08, duration: 900, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: true }),
       ])
     );
     anim.start();
     return () => anim.stop();
-  }, [pulse]);
- 
+  }, [pulse, fabHidden]);
+
+  const clamp = (x: number, y: number) => ({
+    x: Math.min(Math.max(EDGE, x), screenW - FAB_SIZE - EDGE),
+    y: Math.min(Math.max(EDGE, y), screenH - FAB_SIZE - EDGE),
+  });
+
   const handleOpen = () => {
     setStory("");
     setAnalysis(null);
     setError(null);
     setBotVisible(true);
   };
- 
+
   const handleClose = () => {
     setBotVisible(false);
   };
+
+  const handleHideFab = () => {
+    setFabHidden(true);
+  };
+
+  const openRef = useRef(handleOpen);
+  openRef.current = handleOpen;
+  const clampRef = useRef(clamp);
+  clampRef.current = clamp;
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4,
+      onPanResponderGrant: () => {
+        dragged.current = false;
+        pan.setOffset({ x: lastPos.current.x, y: lastPos.current.y });
+        pan.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderMove: (_, g) => {
+        if (Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6) dragged.current = true;
+        pan.setValue({ x: g.dx, y: g.dy });
+      },
+      onPanResponderRelease: (_, g) => {
+        pan.flattenOffset();
+        const rawX = lastPos.current.x + g.dx;
+        const rawY = lastPos.current.y + g.dy;
+        const next = clampRef.current(rawX, rawY);
+        lastPos.current = next;
+        Animated.spring(pan, {
+          toValue: next,
+          useNativeDriver: false,
+          friction: 7,
+          tension: 80,
+        }).start();
+        if (!dragged.current) openRef.current();
+      },
+    })
+  ).current;
  
   const handleAnalyze = async () => {
     if (story.trim().length < 15) {
@@ -159,23 +227,33 @@ const HealthStoryBot: React.FC = () => {
  
   return (
     <>
-      {/* ── Floating Action Button ── */}
-      <Animated.View style={[styles.fab, { transform: [{ scale: pulse }] }]}>
-        <FAB
-          icon={() => (
-            <Image
-              source={require("../../../assets/bot-icon.png")}
-              style={styles.fabImage}
-              resizeMode="contain"
-            />
-          )}
-          onPress={handleOpen}
-          style={styles.fabInner}
-          color="#FFFFFF"
-          accessibilityLabel="Open AI health bot"
-        />
-      </Animated.View>
- 
+      {/* ── Draggable FAB ── */}
+      {!fabHidden && (
+        <Animated.View
+          style={[
+            styles.fabWrap,
+            { transform: [{ translateX: pan.x }, { translateY: pan.y }] },
+          ]}
+        >
+          <Animated.View
+            style={{ transform: [{ scale: pulse }] }}
+            {...panResponder.panHandlers}
+          >
+            <View style={styles.fabBubble} accessibilityLabel="Open AI health bot">
+              <MaterialCommunityIcons name="robot-happy-outline" size={28} color={colors.onDark} />
+            </View>
+          </Animated.View>
+          <TouchableOpacity
+            style={styles.fabClose}
+            onPress={handleHideFab}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Hide health bot"
+          >
+            <MaterialCommunityIcons name="close" size={12} color={colors.onDark} />
+          </TouchableOpacity>
+        </Animated.View>
+      )}
+
       {/* ── Bot Modal ── */}
       <Modal
         visible={botVisible}
@@ -192,11 +270,7 @@ const HealthStoryBot: React.FC = () => {
             <View style={styles.header}>
               <View style={styles.headerLeft}>
                 <View style={styles.headerIcon}>
-                  <Image
-                    source={require("../../../assets/bot-icon.png")}
-                    style={styles.headerBotImage}
-                    resizeMode="contain"
-                  />
+                  <MaterialCommunityIcons name="robot-happy-outline" size={24} color={colors.primary} />
                 </View>
                 <View>
                   <Text style={styles.headerTitle}>Health Story Bot</Text>
@@ -381,28 +455,50 @@ export default HealthStoryBot;
 // ─── Styles ───────────────────────────────────────────────────────────────────
  
 const styles = StyleSheet.create({
-  // FAB
-  fab: {
+  fabWrap: {
     position: "absolute",
-    bottom: 110,
-    right: 20,
+    top: 0,
+    left: 0,
+    width: FAB_SIZE,
+    height: FAB_SIZE,
     zIndex: 999,
   },
-  fabInner: {
-    backgroundColor: colors.primary,
+  fabBubble: {
+    width: FAB_SIZE,
+    height: FAB_SIZE,
     borderRadius: 20,
+    backgroundColor: colors.secondary,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: colors.primary,
+    shadowColor: colors.secondary,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 14,
+    elevation: 10,
   },
-  fabImage: {
-    width: 28,
-    height: 28,
+  fabClose: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    width: CLOSE_SIZE,
+    height: CLOSE_SIZE,
+    borderRadius: CLOSE_SIZE / 2,
+    backgroundColor: colors.danger,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: colors.white,
+    zIndex: 2,
   },
- 
+
   // Modal container
   modalContainer: {
     flex: 1,
     backgroundColor: colors.background,
   },
- 
+
   // Header
   header: {
     flexDirection: "row",
@@ -424,12 +520,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  headerBotImage: {
-    width: 42,
-    height: 42,
-  },
   headerTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
-  headerSub:   { fontSize: 11, color: colors.gray, marginTop: 1 },
+  headerSub: { fontSize: 11, color: colors.gray, marginTop: 1 },
  
   // Scroll
   scrollContent: { padding: 20, paddingBottom: 12 },
