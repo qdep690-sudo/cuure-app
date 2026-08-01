@@ -97,6 +97,7 @@ def create_appointment_request(
         date=payload.date,
         slot=payload.slot,
         mode=payload.mode,
+        symptoms=(getattr(payload, "symptoms", None) or "").strip(),
         status="confirmed",
     )
     db.add(req)

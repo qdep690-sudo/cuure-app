@@ -248,6 +248,17 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
 
   const canBook = !!selectedDoctor && !!selectedSlot;
 
+  const goToBooking = (slot: TimeSlot, doctor: Doctor = selectedDoctor!) => {
+    if (!doctor || !slot) return;
+    setSelectedSlot(slot);
+    navigation.navigate("Booking", {
+      doctor,
+      dateKey: selectedDateKey,
+      slotLabel: slot.label,
+      mode,
+    });
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.hero}>
@@ -304,7 +315,13 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
               <TimeSlotsGrid
                 slots={availableSlots}
                 selectedSlotId={selectedSlot?.id ?? null}
-                onSelectSlot={setSelectedSlot}
+                onSelectSlot={(slot) => {
+                  if (!slot || !selectedDoctor) {
+                    setSelectedSlot(null);
+                    return;
+                  }
+                  goToBooking(slot, selectedDoctor);
+                }}
               />
             )}
           </>
@@ -327,12 +344,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
           disabled={!canBook}
           onPress={() => {
             if (!selectedDoctor || !selectedSlot) return;
-            navigation.navigate("Booking", {
-              doctor: selectedDoctor,
-              dateKey: selectedDateKey,
-              slotLabel: selectedSlot.label,
-              mode,
-            });
+            goToBooking(selectedSlot, selectedDoctor);
           }}
         >
           <MaterialCommunityIcons name="calendar-check" size={18} color={colors.onDark} />
@@ -447,12 +459,14 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: 18,
+    paddingBottom: 28,
     backgroundColor: colors.white,
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+    zIndex: 20,
+    elevation: 20,
   },
   selectionRow: {
     flexDirection: "row",

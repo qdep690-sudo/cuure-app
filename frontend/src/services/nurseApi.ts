@@ -1,0 +1,115 @@
+import { Platform } from "react-native";
+import { logger } from "../utils/logger";
+
+const API_BASE_URL =
+  Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://127.0.0.1:8000";
+
+export type Nurse = {
+  id: string;
+  name: string;
+  role: string;
+  rating: number;
+  fee: number;
+  clinic?: string;
+  initials?: string;
+  email?: string;
+  photo?: string;
+  certificate_image?: string;
+  about?: string;
+  experience: { years: number; months?: number };
+};
+
+export type CreateNurseBookingPayload = {
+  nurseId: string;
+  nurseName: string;
+  patientName: string;
+  patientPhone: string;
+  patientEmail: string;
+  patientAge?: string;
+  patientAddress?: string;
+  patientNotes?: string;
+  date: string;
+  slot: string;
+  mode: string;
+  careNeeds?: string;
+  carePackage?: string;
+};
+
+const normalizeNurse = (raw: any): Nurse => ({
+  id: String(raw?.id ?? ""),
+  name: String(raw?.name ?? ""),
+  role: String(raw?.role ?? ""),
+  rating: Number(raw?.rating ?? 0),
+  fee: Number(raw?.fee ?? 0),
+  clinic: raw?.clinic ?? "",
+  initials: raw?.initials ?? "",
+  email: raw?.email ?? "",
+  photo: raw?.photo,
+  certificate_image: raw?.certificate_image,
+  about: raw?.about,
+  experience: {
+    years: Number(raw?.experience?.years ?? raw?.experience_years ?? 0),
+    months: Number(raw?.experience?.months ?? raw?.experience_months ?? 0),
+  },
+});
+
+export const nurseApi = {
+  async getAll(role?: string): Promise<Nurse[]> {
+    const qs = role ? `?role=${encodeURIComponent(role)}` : "";
+    const url = `${API_BASE_URL}/api/nurses${qs}`;
+    logger.info("nurseApi", `→ GET ${url}`);
+    const res = await fetch(url);
+    const body = await res.json();
+    if (!res.ok) throw new Error(body?.detail ?? "Failed to load nurses");
+    const list = Array.isArray(body?.nurses) ? body.nurses : [];
+    return list.map(normalizeNurse);
+  },
+};
+
+export const getNurseAvailableSlots = async (
+  nurseId: string,
+  date: string
+): Promise<string[]> => {
+  const url = `${API_BASE_URL}/api/nurses/${encodeURIComponent(nurseId)}/available-slots?date=${encodeURIComponent(date)}`;
+  logger.info("nurseBooking", `→ GET slots nurse=${nurseId} date=${date}`);
+  const res = await fetch(url);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body?.detail ?? "Failed to load available slots");
+  return Array.isArray(body?.slots) ? body.slots : [];
+};
+
+export const createNurseBooking = async (payload: CreateNurseBookingPayload) => {
+  logger.info("nurseBooking", "Creating nurse booking", {
+    nurseId: payload.nurseId,
+    date: payload.date,
+    slot: payload.slot,
+    mode: payload.mode,
+    carePackage: payload.carePackage,
+  });
+
+  const res = await fetch(`${API_BASE_URL}/api/nurse-bookings`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      nurse_id: payload.nurseId,
+      patient_name: payload.patientName.trim(),
+      patient_phone: payload.patientPhone.trim(),
+      patient_email: payload.patientEmail.trim(),
+      patient_age: (payload.patientAge || "").trim(),
+      patient_address: (payload.patientAddress || "").trim(),
+      patient_notes: (payload.patientNotes || "").trim(),
+      date: payload.date,
+      slot: payload.slot,
+      mode: payload.mode,
+      care_needs: (payload.careNeeds || "").trim(),
+      care_package: (payload.carePackage || "Single visit").trim(),
+    }),
+  });
+
+  const body = await res.json();
+  if (!res.ok) throw new Error(body?.detail ?? "Booking failed");
+  logger.info("nurseBooking", `Confirmed id=${body?.id ?? "?"}`);
+  return body;
+};
+
+export const getNurseApiBaseUrl = () => API_BASE_URL;

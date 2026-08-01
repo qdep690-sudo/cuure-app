@@ -10,6 +10,7 @@ import Card from "../common/Card";
 type TabParamList = {
   Home: undefined;
   Doctor: undefined;
+  Care: undefined;
   Profile: undefined;
 };
 

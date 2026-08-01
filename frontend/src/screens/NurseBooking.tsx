@@ -1,0 +1,644 @@
+import React, { useMemo, useState } from "react";
+import {
+  Alert,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { RouteProp } from "@react-navigation/native";
+import {
+  Avatar,
+  Button,
+  IconButton,
+  Surface,
+  Text,
+  TextInput,
+} from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import type { Nurse } from "../services/nurseApi";
+import { createNurseBooking, getNurseApiBaseUrl } from "../services/nurseApi";
+import { colors, radii } from "../styles/colors";
+import IconBubble from "../components/common/IconBubble";
+import {
+  CareLocationPicker,
+  CareNeedsPicker,
+  CarePackagePicker,
+} from "../components/CareOptions";
+import {
+  CARE_NEED_OPTIONS,
+  SUGGESTED_BY_LOCATION,
+  estimatePackageFee,
+  type CareLocation,
+  type CarePackage,
+} from "../data/careOptions";
+
+type Params = {
+  NurseBooking: {
+    nurse: Nurse;
+    dateKey: string;
+    slotLabel: string;
+    careLocation: CareLocation;
+    carePackage?: CarePackage;
+  };
+};
+
+type Props = {
+  route: RouteProp<Params, "NurseBooking">;
+  navigation: { goBack: () => void; navigate: (screen: string) => void };
+};
+
+const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+const isValidPhone = (value: string) => /^[0-9]{10}$/.test(value.trim());
+
+const NurseBookingScreen = ({ route, navigation }: Props) => {
+  const {
+    nurse,
+    dateKey,
+    slotLabel,
+    careLocation: initialLocation,
+    carePackage: initialPackage,
+  } = route.params;
+
+  const [careLocation, setCareLocation] = useState<CareLocation>(
+    initialLocation || "Home Care"
+  );
+  const [careNeedIds, setCareNeedIds] = useState<string[]>(() =>
+    SUGGESTED_BY_LOCATION[initialLocation || "Home Care"].slice(0, 1)
+  );
+  const [carePackage, setCarePackage] = useState<CarePackage>(
+    initialPackage || "Weekly"
+  );
+
+  const [patientName, setPatientName] = useState("");
+  const [patientAge, setPatientAge] = useState("");
+  const [patientPhone, setPatientPhone] = useState("");
+  const [patientEmail, setPatientEmail] = useState("");
+  const [patientAddress, setPatientAddress] = useState("");
+  const [patientNotes, setPatientNotes] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [touched, setTouched] = useState({
+    name: false,
+    phone: false,
+    email: false,
+  });
+
+  const dateParts = useMemo(() => {
+    const d = new Date(`${dateKey}T12:00:00`);
+    return {
+      weekday: d.toLocaleDateString("en-US", { weekday: "long" }),
+      short: d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+    };
+  }, [dateKey]);
+
+  const careNeedLabels = useMemo(
+    () =>
+      CARE_NEED_OPTIONS.filter((o) => careNeedIds.includes(o.id)).map((o) => o.label),
+    [careNeedIds]
+  );
+
+  const packageTotal = nurse.fee ? estimatePackageFee(nurse.fee, carePackage) : 0;
+  const feeLabel = packageTotal
+    ? `₹${packageTotal}${carePackage !== "Single visit" ? " est." : ""}`
+    : "On request";
+  const initials = (nurse.name || "NC")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
+
+  const nameError = touched.name && !patientName.trim() ? "Name is required" : "";
+  const phoneError =
+    touched.phone && !isValidPhone(patientPhone)
+      ? "Enter a valid 10-digit phone number"
+      : "";
+  const emailError =
+    touched.email && !isValidEmail(patientEmail)
+      ? "Enter a valid email address"
+      : "";
+  const isFormValid =
+    !!patientName.trim() &&
+    isValidPhone(patientPhone) &&
+    isValidEmail(patientEmail) &&
+    careNeedIds.length > 0;
+
+  const notify = (title: string, message: string) => {
+    if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);
+    else Alert.alert(title, message);
+  };
+
+  const onLocationChange = (loc: CareLocation) => {
+    setCareLocation(loc);
+    const suggested = SUGGESTED_BY_LOCATION[loc];
+    setCareNeedIds((prev) => {
+      const kept = prev.filter((id) => CARE_NEED_OPTIONS.some((o) => o.id === id));
+      return kept.length ? kept : suggested.slice(0, 1);
+    });
+  };
+
+  const onConfirm = async () => {
+    if (!isFormValid) {
+      setTouched({ name: true, phone: true, email: true });
+      if (!careNeedIds.length) {
+        notify("Select care type", "Please choose at least one care option (e.g. post-operative care).");
+      } else {
+        notify("Missing details", "Please enter valid patient name, phone, and email.");
+      }
+      return;
+    }
+    try {
+      setSubmitting(true);
+      await createNurseBooking({
+        nurseId: nurse.id,
+        nurseName: nurse.name,
+        patientName,
+        patientPhone,
+        patientEmail,
+        patientAge: patientAge.trim(),
+        patientAddress: patientAddress.trim(),
+        patientNotes: patientNotes.trim(),
+        date: dateKey,
+        slot: slotLabel,
+        mode: careLocation,
+        careNeeds: careNeedLabels.join(", "),
+        carePackage,
+      });
+      setConfirmed(true);
+    } catch (error: any) {
+      notify(
+        "Booking failed",
+        `Could not complete booking.\n\nBackend: ${getNurseApiBaseUrl()}\n\nReason: ${error?.message ?? "Failed"}`
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (confirmed) {
+    return (
+      <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+        <View style={styles.successWrap}>
+          <View style={styles.successHero}>
+            <View style={styles.successGlow} />
+            <View style={styles.successIcon}>
+              <MaterialCommunityIcons name="check-circle" size={42} color={colors.success} />
+            </View>
+            <Text variant="headlineSmall" style={styles.successTitle}>
+              Care booking confirmed
+            </Text>
+            <Text variant="bodyMedium" style={styles.successSubtitle}>
+              Confirmation sent to {patientEmail.trim()}
+            </Text>
+          </View>
+          <Surface style={styles.successCard} elevation={1}>
+            <Text variant="titleMedium" style={{ fontWeight: "700" }}>
+              {nurse.name}
+            </Text>
+            <Text variant="bodySmall" style={styles.muted}>
+              {patientName}
+              {patientAge ? ` · Age ${patientAge}` : ""}
+            </Text>
+            <Text variant="bodySmall" style={[styles.muted, { marginTop: 6 }]}>
+              {careLocation} · {carePackage}
+            </Text>
+            <Text variant="bodySmall" style={[styles.muted, { marginTop: 8 }]}>
+              {careNeedLabels.join(" · ")}
+            </Text>
+            {!!patientNotes.trim() && (
+              <Text variant="bodySmall" style={[styles.muted, { marginTop: 8 }]}>
+                Notes: {patientNotes.trim()}
+              </Text>
+            )}
+            <View style={styles.successMeta}>
+              <View style={styles.successMetaRow}>
+                <MaterialCommunityIcons name="calendar" size={16} color={colors.primary} />
+                <Text variant="bodyMedium">{dateParts.short}</Text>
+              </View>
+              <View style={styles.successMetaRow}>
+                <MaterialCommunityIcons name="clock-outline" size={16} color={colors.primary} />
+                <Text variant="bodyMedium">{slotLabel}</Text>
+              </View>
+            </View>
+          </Surface>
+          <Button
+            mode="contained"
+            icon="hand-heart-outline"
+            buttonColor={colors.secondary}
+            textColor={colors.onDark}
+            style={styles.doneBtn}
+            contentStyle={{ height: 50 }}
+            labelStyle={{ fontWeight: "700" }}
+            onPress={() => navigation.navigate("NurseHome")}
+          >
+            Back to care staff
+          </Button>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <View style={styles.topBar}>
+        <IconButton
+          icon="arrow-left"
+          size={22}
+          iconColor={colors.text}
+          onPress={navigation.goBack}
+          style={styles.backIcon}
+        />
+        <View style={{ flex: 1 }}>
+          <Text variant="titleLarge" style={styles.pageTitle}>
+            Complete booking
+          </Text>
+          <Text variant="bodySmall" style={styles.muted}>
+            Care type · patient details · confirm
+          </Text>
+        </View>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Surface style={styles.hero} elevation={0}>
+          <View style={styles.heroGlow} />
+          <View style={styles.doctorRow}>
+            <Avatar.Text
+              size={56}
+              label={initials}
+              style={{ backgroundColor: colors.primarySoft }}
+              labelStyle={{ color: colors.primary, fontWeight: "700", fontSize: 18 }}
+            />
+            <View style={{ flex: 1 }}>
+              <Text variant="labelMedium" style={styles.heroKicker}>
+                YOUR CAREGIVER
+              </Text>
+              <Text variant="titleLarge" style={styles.heroName}>
+                {nurse.name}
+              </Text>
+              <Text variant="bodyMedium" style={styles.heroSpec}>
+                {dateParts.short} · {slotLabel} · {carePackage}
+              </Text>
+            </View>
+          </View>
+        </Surface>
+
+        {/* 1 — Care type options */}
+        <Surface style={styles.sectionCard} elevation={1}>
+          <View style={styles.sectionHead}>
+            <View style={styles.stepBadge}>
+              <Text style={styles.stepBadgeText}>1</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleMedium" style={styles.sectionTitle}>
+                What care is required?
+              </Text>
+              <Text variant="bodySmall" style={styles.muted}>
+                Tap options like post-operative care, wound dressing…
+              </Text>
+            </View>
+          </View>
+        </Surface>
+        <CareNeedsPicker
+          location={careLocation}
+          selected={careNeedIds}
+          onChange={setCareNeedIds}
+        />
+        {!careNeedIds.length && (
+          <Text variant="bodySmall" style={styles.needError}>
+            Select at least one care type above
+          </Text>
+        )}
+
+        {/* 2 — Patient details */}
+        <Surface style={styles.sectionCard} elevation={1}>
+          <View style={styles.sectionHead}>
+            <View style={styles.stepBadge}>
+              <Text style={styles.stepBadgeText}>2</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleMedium" style={styles.sectionTitle}>
+                Patient details
+              </Text>
+              <Text variant="bodySmall" style={styles.muted}>
+                Tell us about the patient needing care
+              </Text>
+            </View>
+          </View>
+          <View style={{ height: 14 }} />
+
+          <TextInput
+            mode="outlined"
+            label="Patient full name *"
+            value={patientName}
+            onChangeText={setPatientName}
+            onBlur={() => setTouched((p) => ({ ...p, name: true }))}
+            error={!!nameError}
+            left={<TextInput.Icon icon="account-outline" />}
+            style={styles.input}
+            outlineStyle={styles.inputOutline}
+            activeOutlineColor={colors.primary}
+          />
+          {!!nameError && (
+            <Text variant="bodySmall" style={styles.errorText}>
+              {nameError}
+            </Text>
+          )}
+
+          <View style={styles.rowInputs}>
+            <TextInput
+              mode="outlined"
+              label="Age"
+              value={patientAge}
+              onChangeText={setPatientAge}
+              keyboardType="number-pad"
+              left={<TextInput.Icon icon="cake-variant-outline" />}
+              style={[styles.input, styles.halfInput]}
+              outlineStyle={styles.inputOutline}
+              activeOutlineColor={colors.primary}
+            />
+            <TextInput
+              mode="outlined"
+              label="Phone *"
+              value={patientPhone}
+              onChangeText={setPatientPhone}
+              onBlur={() => setTouched((p) => ({ ...p, phone: true }))}
+              keyboardType="phone-pad"
+              error={!!phoneError}
+              left={<TextInput.Icon icon="phone-outline" />}
+              style={[styles.input, styles.halfInput]}
+              outlineStyle={styles.inputOutline}
+              activeOutlineColor={colors.primary}
+            />
+          </View>
+          {!!phoneError && (
+            <Text variant="bodySmall" style={styles.errorText}>
+              {phoneError}
+            </Text>
+          )}
+
+          <TextInput
+            mode="outlined"
+            label="Email for confirmation *"
+            value={patientEmail}
+            onChangeText={setPatientEmail}
+            onBlur={() => setTouched((p) => ({ ...p, email: true }))}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            error={!!emailError}
+            left={<TextInput.Icon icon="email-outline" />}
+            style={styles.input}
+            outlineStyle={styles.inputOutline}
+            activeOutlineColor={colors.primary}
+          />
+          {!!emailError && (
+            <Text variant="bodySmall" style={styles.errorText}>
+              {emailError}
+            </Text>
+          )}
+
+          <TextInput
+            mode="outlined"
+            label={
+              careLocation === "Home Care"
+                ? "Home address"
+                : "Hospital / ward / room"
+            }
+            value={patientAddress}
+            onChangeText={setPatientAddress}
+            left={<TextInput.Icon icon="map-marker-outline" />}
+            style={styles.input}
+            outlineStyle={styles.inputOutline}
+            activeOutlineColor={colors.primary}
+          />
+
+          <TextInput
+            mode="outlined"
+            label="About the patient / condition"
+            value={patientNotes}
+            onChangeText={setPatientNotes}
+            multiline
+            numberOfLines={4}
+            placeholder="e.g. Knee surgery 3 days ago, needs wound dressing twice daily…"
+            left={<TextInput.Icon icon="note-text-outline" />}
+            style={[styles.input, styles.notesInput]}
+            outlineStyle={styles.inputOutline}
+            activeOutlineColor={colors.primary}
+          />
+        </Surface>
+
+        {/* 3 — Booking options */}
+        <Surface style={[styles.sectionCard, { marginBottom: 4 }]} elevation={1}>
+          <View style={styles.sectionHead}>
+            <View style={styles.stepBadge}>
+              <Text style={styles.stepBadgeText}>3</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleMedium" style={styles.sectionTitle}>
+                Booking options
+              </Text>
+              <Text variant="bodySmall" style={styles.muted}>
+                Place of care and package plan
+              </Text>
+            </View>
+          </View>
+        </Surface>
+
+        <CareLocationPicker value={careLocation} onChange={onLocationChange} />
+        <CarePackagePicker
+          value={carePackage}
+          onChange={setCarePackage}
+          baseFee={nurse.fee || 0}
+        />
+      </ScrollView>
+
+      <Surface style={styles.stickyFooter} elevation={4}>
+        <View style={styles.stickySummary}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text variant="labelMedium" style={styles.muted} numberOfLines={2}>
+              {careNeedLabels.length
+                ? careNeedLabels.slice(0, 2).join(" · ")
+                : "Select care type"}
+              {careNeedLabels.length > 2 ? ` +${careNeedLabels.length - 2}` : ""}
+              {"\n"}
+              {carePackage} · {careLocation}
+            </Text>
+            <Text variant="titleMedium" style={styles.stickyFee}>
+              {feeLabel}
+            </Text>
+          </View>
+          <IconBubble name="hand-heart-outline" size={18} />
+        </View>
+        <Button
+          mode="contained"
+          icon="check-bold"
+          onPress={onConfirm}
+          loading={submitting}
+          disabled={submitting || !isFormValid}
+          style={styles.confirmBtn}
+          contentStyle={{ height: 52 }}
+          labelStyle={{ fontWeight: "700" }}
+          buttonColor={colors.secondary}
+          textColor={colors.onDark}
+        >
+          Confirm care booking
+        </Button>
+      </Surface>
+    </SafeAreaView>
+  );
+};
+
+export default NurseBookingScreen;
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingTop: 4,
+  },
+  backIcon: { margin: 0, backgroundColor: colors.card, borderRadius: 12 },
+  pageTitle: { fontWeight: "700", letterSpacing: -0.4, color: colors.text },
+  muted: { color: colors.textMuted },
+  scrollContent: { paddingBottom: 160 },
+  hero: {
+    marginHorizontal: 16,
+    marginTop: 4,
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    padding: 18,
+    overflow: "hidden",
+  },
+  heroGlow: {
+    position: "absolute",
+    right: -40,
+    top: -40,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: colors.glow,
+  },
+  doctorRow: { flexDirection: "row", alignItems: "center" },
+  heroKicker: { color: colors.onDarkFaint, letterSpacing: 0.8, fontWeight: "700" },
+  heroName: { color: colors.onDark, fontWeight: "700", letterSpacing: -0.3, marginTop: 2 },
+  heroSpec: { color: colors.onDarkMuted, marginTop: 2 },
+  sectionCard: {
+    marginHorizontal: 16,
+    marginTop: 14,
+    borderRadius: radii.xl,
+    padding: 16,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sectionHead: { flexDirection: "row", alignItems: "center" },
+  stepBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  stepBadgeText: {
+    color: colors.onDark,
+    fontWeight: "800",
+    fontSize: 15,
+  },
+  sectionTitle: { fontWeight: "700", letterSpacing: -0.2, color: colors.text },
+  rowInputs: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  halfInput: {
+    width: "48%",
+  },
+  input: { marginBottom: 6, backgroundColor: colors.background },
+  notesInput: { minHeight: 100 },
+  inputOutline: { borderRadius: radii.md, borderColor: colors.border },
+  errorText: { color: colors.danger, marginBottom: 8, marginLeft: 4 },
+  needError: {
+    color: colors.danger,
+    marginHorizontal: 20,
+    marginTop: 4,
+  },
+  stickyFooter: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 22,
+    backgroundColor: colors.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  stickySummary: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  stickyFee: { fontWeight: "700", color: colors.primary, marginTop: 2 },
+  confirmBtn: { borderRadius: radii.md },
+  successWrap: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    justifyContent: "center",
+  },
+  successHero: {
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    padding: 28,
+    alignItems: "center",
+    overflow: "hidden",
+    marginBottom: 16,
+  },
+  successGlow: {
+    position: "absolute",
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: colors.glow,
+    top: -40,
+    right: -40,
+  },
+  successIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: colors.successSoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  successTitle: { color: colors.onDark, fontWeight: "700", textAlign: "center" },
+  successSubtitle: { color: colors.onDarkMuted, textAlign: "center", marginTop: 8 },
+  successCard: {
+    borderRadius: radii.lg,
+    padding: 18,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 16,
+  },
+  successMeta: { marginTop: 14 },
+  successMetaRow: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
+  doneBtn: { borderRadius: radii.md, marginTop: 4 },
+});

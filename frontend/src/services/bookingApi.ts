@@ -20,6 +20,7 @@ export type CreateBookingPayload = {
   date: string;
   slot: string;
   mode: string;
+  symptoms?: string;
 };
 
 export const getAvailableSlots = async (doctorId: string, date: string): Promise<string[]> => {
@@ -76,6 +77,7 @@ export const createBooking = async (payload: CreateBookingPayload) => {
       date: payload.date,
       slot: payload.slot,
       mode: payload.mode,
+      symptoms: (payload.symptoms || "").trim(),
     }),
   });
 
