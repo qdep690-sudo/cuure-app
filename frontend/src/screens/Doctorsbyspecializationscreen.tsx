@@ -120,7 +120,16 @@ export default function DoctorsBySpecializationScreen() {
                   </Text>
                 </View>
               </View>
-              <TouchableOpacity style={styles.consultBtn} activeOpacity={0.8}>
+              <TouchableOpacity
+                style={styles.consultBtn}
+                activeOpacity={0.8}
+                onPress={() =>
+                  navigation.navigate("Doctor" as never, {
+                    screen: "AvailabilityDetails",
+                    params: { doctorId: item.id },
+                  } as never)
+                }
+              >
                 <Text style={styles.consultText}>Consult</Text>
               </TouchableOpacity>
             </View>

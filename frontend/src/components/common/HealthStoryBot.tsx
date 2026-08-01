@@ -8,6 +8,7 @@ import {
   SafeAreaView,
   TextInput,
   ScrollView,
+  Image,
   ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
@@ -165,7 +166,11 @@ const HealthStoryBot: React.FC = () => {
           activeOpacity={0.85}
           accessibilityLabel="Open AI health bot"
         >
-          <Ionicons name="sparkles" size={24} color={colors.white} />
+          <Image
+            source={require("../../../assets/bot-icon.png")}
+            style={styles.fabImage}
+            resizeMode="contain"
+          />
         </TouchableOpacity>
       </Animated.View>
  
@@ -185,7 +190,11 @@ const HealthStoryBot: React.FC = () => {
             <View style={styles.header}>
               <View style={styles.headerLeft}>
                 <View style={styles.headerIcon}>
-                  <Ionicons name="sparkles" size={20} color={colors.primary} />
+                  <Image
+                    source={require("../../../assets/bot-icon.png")}
+                    style={styles.headerBotImage}
+                    resizeMode="contain"
+                  />
                 </View>
                 <View>
                   <Text style={styles.headerTitle}>Health Story Bot</Text>
@@ -389,6 +398,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  fabImage: {
+    width: 58,
+    height: 58,
   },
  
   // Modal container
@@ -416,6 +430,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  headerBotImage: {
+    width: 42,
+    height: 42,
   },
   headerTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
   headerSub:   { fontSize: 11, color: colors.gray, marginTop: 1 },
@@ -466,7 +485,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FEF2F2",
+    backgroundColor: "#5a0572",
     borderRadius: 10,
     padding: 12,
     marginTop: 12,

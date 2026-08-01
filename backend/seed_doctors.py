@@ -39,7 +39,7 @@ def seed(db: Session) -> None:
             "fee": 500,
             "clinic": "Care Clinic",
             "initials": "DS",
-            "email": "benakackp469@gmail.com",
+            "email": "udbhavinm@gmail.com",
             "available_from": "09:00",
             "available_to": "19:00",
             "recommendation": 96,

@@ -2,10 +2,14 @@
   "name": "app-monorepo",
   "private": true,
   "scripts": {
+    "start": "node scripts/start.js",
+    "start:mac": "node scripts/start.js mac",
+    "start:win": "node scripts/start.js win",
+    "start:check": "node scripts/start.js --check",
     "frontend": "npm start --prefix ./frontend",
     "backend": "cd backend && .venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000 --log-level info",
     "build-frontend": "cd frontend && npx expo export --platform web && cd .. && cp -r frontend/dist backend/",
-    "start": "npm run backend"
+    "install:all": "npm install && npm install --prefix ./frontend"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

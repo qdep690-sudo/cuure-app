@@ -26,6 +26,7 @@ Create `backend/.env` (copy from `.env.example`):
 ```env
 DATABASE_URL=sqlite:///./hospital.db
 APP_NAME=Cuure.health API
+LOG_LEVEL=INFO
 
 # Required for booking confirmation emails
 SMTP_HOST=smtp.gmail.com
@@ -41,7 +42,7 @@ For Gmail, use an [App Password](https://myaccount.google.com/apppasswords) (not
 For PostgreSQL:
 
 ```env
-DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/medical_app
+DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/hospital_db
 ```
 
 On booking, the patient receives a confirmation email (and the doctor if they have an email on file).
@@ -56,7 +57,7 @@ Or from the repo root: `npm run backend`
 
 API docs: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-Logs print to the terminal as `TIME | LEVEL | cuure.* | message`. Set `LOG_LEVEL=DEBUG` (or `DEBUG=true`) in `.env` for more detail.
+Logs print as `TIME | LEVEL | cuure.* | message`. Set `LOG_LEVEL=DEBUG` for more detail.
 
 Seed sample doctors (optional):
 
@@ -68,7 +69,7 @@ python seed_doctors.py
 
 ```bash
 cd frontend
-npm install
+npm install --legacy-peer-deps
 ```
 
 Create `frontend/.env` if needed:
@@ -86,13 +87,21 @@ npm start
 
 Or from the repo root: `npm run frontend`
 
-Frontend logs appear in the Metro/Expo console as `[Cuure:tag] …`. Set `EXPO_PUBLIC_LOG_LEVEL=debug` for more detail.
+Frontend logs appear in Metro as `[Cuure:tag] …`. Set `EXPO_PUBLIC_LOG_LEVEL=debug` for more detail.
+
+### Run both
+
+```bash
+npm install
+npm run start:mac   # or: npm run start:win
+```
 
 ## Project layout
 
 ```
 backend/     FastAPI app, models, services
 frontend/    Expo React Native app
+scripts/     Cross-platform start helpers
 ```
 
 ## Features

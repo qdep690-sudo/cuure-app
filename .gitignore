@@ -1,0 +1,124 @@
+# ======================
+
+# ENV VARIABLES (Secrets)
+
+# ======================
+
+.env
+.env.*
+.env*.local
+!.env.example
+!backend/.env.example
+
+# ======================
+
+# NODE / FRONTEND
+
+# ======================
+
+node_modules/
+frontend/node_modules/
+
+.expo/
+frontend/.expo/
+
+dist/
+build/
+frontend/dist/
+frontend/web-build/
+
+expo-env.d.ts
+*.tsbuildinfo
+
+# ======================
+
+# PYTHON / BACKEND
+
+# ======================
+
+**pycache**/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+
+backend/**pycache**/
+backend/.venv/
+venv/
+.venv/
+env/
+ENV/
+
+# ======================
+
+# PYTHON BUILD / TEST
+
+# ======================
+
+*.egg
+*.egg-info/
+.eggs/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# ======================
+
+# LOGS
+
+# ======================
+
+*.log
+logs/
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# ======================
+
+# DATABASE
+
+# ======================
+
+*.db
+*.sqlite3
+
+# ======================
+
+# NATIVE / MOBILE
+
+# ======================
+
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+android/
+ios/
+
+# ======================
+
+# SYSTEM / EDITOR
+
+# ======================
+
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+*.pem
+
+# ======================
+
+# MISC
+
+# ======================
+
+.metro-health-check*
+*.pid

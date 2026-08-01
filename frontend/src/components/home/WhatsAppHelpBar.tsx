@@ -1,5 +1,5 @@
 import React from "react";
-import { Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../styles/colors";
 import { radii } from "../../styles/spacing";
@@ -7,16 +7,21 @@ import { radii } from "../../styles/spacing";
 const WhatsAppHelpBar = () => {
   const phone = "7483068353";
 
-  const openWhatsApp = async () => {
-    const waUrl = `whatsapp://send?phone=91${phone}`;
+  const openWhatsApp = () => {
     const webUrl = `https://wa.me/91${phone}`;
 
-    try {
-      const supported = await Linking.canOpenURL(waUrl);
-      await Linking.openURL(supported ? waUrl : webUrl);
-    } catch {
-      await Linking.openURL(webUrl);
+    if (Platform.OS === "web") {
+      // On web, must call openURL synchronously inside the tap handler
+      // or the browser treats it as a blocked popup
+      Linking.openURL(webUrl);
+      return;
     }
+
+    // Native: prefer deep link, fall back to web
+    const waUrl = `whatsapp://send?phone=91${phone}`;
+    Linking.canOpenURL(waUrl)
+      .then((supported) => Linking.openURL(supported ? waUrl : webUrl))
+      .catch(() => Linking.openURL(webUrl));
   };
 
   return (
