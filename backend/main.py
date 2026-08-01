@@ -1,42 +1,52 @@
 from dotenv import load_dotenv
+
 load_dotenv()
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 
 from app.core.config import settings
+from app.core.logging_config import setup_logging, get_logger
+
+setup_logging(settings.LOG_LEVEL if not settings.DEBUG else "DEBUG")
+logger = get_logger("main")
+
+from app.core.request_logging import RequestLoggingMiddleware
 from app.db.database import Base, engine
 
-# routers (merge both)
 from app.controllers.availability_controller import router as doctors_router
 from app.controllers.bookings_controller import router as bookings_router
-
 from app.controllers import (
-    doctor_controller,
     patient_controller,
     prescription_controller,
     document_controller,
 )
 
-
-# ---------------- DB Migration Helper ----------------
-
 def _ensure_required_columns():
     """Backfill new columns for existing DBs."""
     dialect = engine.dialect.name
+    logger.info("Ensuring required DB columns (dialect=%s)", dialect)
 
     with engine.begin() as conn:
         inspector = inspect(conn)
         tables = set(inspector.get_table_names())
 
         if "doctors" not in tables:
+            logger.warning("doctors table missing — skipping column backfill")
             return
 
         columns = {col["name"] for col in inspector.get_columns("doctors")}
+        added = []
 
         if "email" not in columns:
             conn.execute(text("ALTER TABLE doctors ADD COLUMN email VARCHAR NOT NULL DEFAULT ''"))
+            added.append("doctors.email")
 
         if "available_from" not in columns:
             if dialect == "postgresql":
@@ -47,6 +57,7 @@ def _ensure_required_columns():
                 conn.execute(text(
                     "ALTER TABLE doctors ADD COLUMN available_from TIME NOT NULL DEFAULT '09:00:00'"
                 ))
+            added.append("doctors.available_from")
 
         if "available_to" not in columns:
             if dialect == "postgresql":
@@ -57,6 +68,7 @@ def _ensure_required_columns():
                 conn.execute(text(
                     "ALTER TABLE doctors ADD COLUMN available_to TIME NOT NULL DEFAULT '18:00:00'"
                 ))
+            added.append("doctors.available_to")
 
         if "appointment_requests" in tables:
             appt_columns = {col["name"] for col in inspector.get_columns("appointment_requests")}
@@ -64,45 +76,71 @@ def _ensure_required_columns():
                 conn.execute(text(
                     "ALTER TABLE appointment_requests ADD COLUMN patient_email VARCHAR NOT NULL DEFAULT ''"
                 ))
+                added.append("appointment_requests.patient_email")
+
+        if added:
+            logger.info("Backfilled columns: %s", ", ".join(added))
+        else:
+            logger.info("DB schema columns already up to date")
 
 
-# ---------------- App Setup ----------------
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    logger.info("=" * 48)
+    logger.info("Starting %s", settings.APP_NAME)
+    logger.info("DEBUG=%s | LOG_LEVEL=%s", settings.DEBUG, settings.LOG_LEVEL)
+    logger.info("DATABASE_URL=%s", settings.DATABASE_URL)
+    smtp_ok = bool(settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
+    logger.info("SMTP configured=%s (host=%s)", smtp_ok, settings.SMTP_HOST or "—")
+    api_routes = [
+        getattr(r, "path", None)
+        for r in _app.routes
+        if getattr(r, "path", "").startswith("/api") or getattr(r, "path", "") == "/health"
+    ]
+    logger.info("API routes ready (%s): %s", len(api_routes), ", ".join(sorted(set(filter(None, api_routes)))))
+    logger.info("=" * 48)
+    yield
+    logger.info("Shutting down %s", settings.APP_NAME)
+
 
 Base.metadata.create_all(bind=engine)
 _ensure_required_columns()
 
 app = FastAPI(
-    title=settings.APP_NAME if hasattr(settings, "APP_NAME") else "Medical App API",
-    debug=getattr(settings, "DEBUG", False),
+    title=settings.APP_NAME,
+    debug=settings.DEBUG,
+    lifespan=lifespan,
 )
 
-# CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # tighten in production
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(RequestLoggingMiddleware)
 
-# ---------------- Routers ----------------
-
-# old routes
 app.include_router(doctors_router)
 app.include_router(bookings_router)
-
-# # new modular routes
-# app.include_router(doctor_controller.router, prefix="/api/v1")
 app.include_router(patient_controller.router, prefix="/api")
 app.include_router(prescription_controller.router, prefix="/api")
 app.include_router(document_controller.router, prefix="/api")
 
 
-# ---------------- Health ----------------
-
-@app.get("/")
+@app.get("/health")
 def health_check():
-    return {
-        "status": "ok",
-        "app": getattr(settings, "APP_NAME", "medical-app")
-    }
+    logger.debug("Health check")
+    return {"status": "ok", "app": settings.APP_NAME}
+
+
+dist_dir = Path(__file__).resolve().parent / "dist"
+if dist_dir.is_dir():
+    app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="static")
+    logger.info("Serving frontend static files from %s", dist_dir)
+else:
+    logger.warning("No frontend dist/ found — static mount skipped")
+
+
+# Keep a named logger reference for uvicorn
+logging.getLogger("cuure")

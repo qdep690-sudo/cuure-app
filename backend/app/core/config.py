@@ -1,14 +1,15 @@
-from pydantic_settings import BaseSettings
-from pydantic import ConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = ConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    DATABASE_URL: str = "postgresql://postgres:123456@localhost:5432/hospital_db"
-    APP_NAME: str = "Liqway Medical API"
+    DATABASE_URL: str = "sqlite:///./hospital.db"
+    APP_NAME: str = "Cuure.health API"
     DEBUG: bool = False
+    LOG_LEVEL: str = "INFO"
 
+    # SMTP — required for booking confirmation emails
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USER: str = ""

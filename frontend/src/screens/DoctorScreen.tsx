@@ -6,6 +6,7 @@ import DoctorCard from "../components/DoctorCard";
 import DoctorDetails from "../components/DoctorDetails";
 import { doctorApi, type Doctor } from "../services/api";
 import { colors } from "../styles/colors";
+import { logger } from "../utils/logger";
 
 const DoctorScreen = () => {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -18,20 +19,16 @@ const DoctorScreen = () => {
   const isDesktopLike = useMemo(() => width >= 920, [width]);
 
   const fetchDoctors = async () => {
-    console.log("DoctorScreen: Fetching doctors...");
+    logger.info("DoctorScreen", "Fetching doctors…");
     setLoading(true);
     setError(null);
     try {
       const data = await doctorApi.getAll();
-      console.log("DoctorScreen: Raw API response:", data);
-      
-      // Handle different response formats
       const doctorsArray = Array.isArray(data) ? data : (data as any)?.doctors ?? (data as any)?.results ?? [];
-      console.log("DoctorScreen: Processed doctors array:", doctorsArray.length, "doctors");
-      
+      logger.info("DoctorScreen", `Loaded ${doctorsArray.length} doctors`);
       setDoctors(doctorsArray);
     } catch (err: any) {
-      console.error("DoctorScreen: Error fetching doctors:", err);
+      logger.error("DoctorScreen", err.message ?? "Failed to fetch doctors");
       setError(err.message ?? "Failed to fetch doctors");
     } finally {
       setLoading(false);
@@ -39,12 +36,10 @@ const DoctorScreen = () => {
   };
 
   useEffect(() => {
-    console.log("DoctorScreen: useEffect called - fetching doctors");
     fetchDoctors();
   }, []);
 
   if (loading) {
-    console.log("DoctorScreen: Loading doctors...");
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centered}>
@@ -68,7 +63,6 @@ const DoctorScreen = () => {
   }
 
   if (doctors.length === 0 && !loading) {
-    console.log("DoctorScreen: No doctors found and not loading");
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centered}>
@@ -78,8 +72,6 @@ const DoctorScreen = () => {
     );
   }
 
-  console.log("DoctorScreen: Rendering with", doctors.length, "doctors");
-  
   return (
     <SafeAreaView style={styles.container}>
       <View style={[styles.pageInner, isDesktopLike && styles.pageInnerDesktop]}>
@@ -93,19 +85,20 @@ const DoctorScreen = () => {
           <FlatList
             data={doctors}
             keyExtractor={(item) => item.id}
-            renderItem={({ item }) => {
-              console.log("DoctorScreen: Rendering doctor card for", item.name);
-              return (
-                <DoctorCard
-                  doctor={item}
-                  isDesktopLike={isDesktopLike}
-                  onPress={(doc) => setSelectedDoctor(doc)}
-                  onPressAvailability={(doc) =>
-                    navigation.navigate("AvailabilityDetails", { doctorId: doc.id })
-                  }
-                />
-              );
-            }}
+            renderItem={({ item }) => (
+              <DoctorCard
+                doctor={item}
+                isDesktopLike={isDesktopLike}
+                onPress={(doc) => {
+                  logger.info("DoctorScreen", `Opened details for ${doc.name}`);
+                  setSelectedDoctor(doc);
+                }}
+                onPressAvailability={(doc) => {
+                  logger.info("DoctorScreen", `Check availability → ${doc.id}`);
+                  navigation.navigate("AvailabilityDetails", { doctorId: doc.id });
+                }}
+              />
+            )}
             contentContainerStyle={[
               styles.listContent,
               isDesktopLike && styles.listContentDesktop,
@@ -136,8 +129,8 @@ export default DoctorScreen;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
-    paddingHorizontal: 16,
+    backgroundColor: colors.background,
+    paddingHorizontal: 18,
     paddingTop: 18,
   },
   pageInner: {
@@ -149,18 +142,19 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   screenTitle: {
-    fontSize: 21,
+    fontSize: 22,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
+    letterSpacing: -0.3,
   },
   screenTitleDesktop: {
-    fontSize: 32,
+    fontSize: 28,
   },
   screenSubtitle: {
     marginTop: 4,
-    color: "#6B7280",
-    fontSize: 13,
-    marginBottom: 16,
+    color: colors.textMuted,
+    fontSize: 14,
+    marginBottom: 18,
   },
   listContent: {
     paddingBottom: 28,
@@ -174,20 +168,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 24,
   },
-  loadingText: { marginTop: 12, fontSize: 14, color: colors.gray },
+  loadingText: { marginTop: 12, fontSize: 14, color: colors.textMuted },
   errorText: {
     fontSize: 14,
-    color: "#B91C1C",
+    color: colors.danger,
     textAlign: "center",
     marginBottom: 16,
   },
   retryButton: {
     backgroundColor: colors.primary,
     paddingHorizontal: 24,
-    paddingVertical: 10,
-    borderRadius: 8,
+    paddingVertical: 12,
+    borderRadius: 10,
   },
   retryText: { color: colors.white, fontWeight: "600", fontSize: 14 },
-  emptyText: { fontSize: 14, color: colors.gray },
-  debugText: { fontSize: 12, color: "red", fontWeight: "bold", marginBottom: 10 },
+  emptyText: { fontSize: 14, color: colors.textMuted },
 });

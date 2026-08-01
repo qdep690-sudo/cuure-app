@@ -96,7 +96,10 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
         slot: slotLabel,
         mode: selectedMode,
       });
-      notify("Booking confirmed", `Appointment created successfully. Booking ID: #${payload.id}`);
+      notify(
+        "Booking confirmed",
+        `Appointment created successfully. A confirmation email was sent to ${patientEmail.trim()}.`
+      );
       navigation.navigate("DoctorsProfile");
     } catch (error: any) {
       notify(
@@ -230,35 +233,36 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#EEF3FF" },
-  scrollContent: { padding: 16, paddingBottom: 28, gap: 12 },
+  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  scrollContent: { padding: 18, paddingBottom: 28, gap: 14 },
   heroCard: {
-    backgroundColor: "#1E40AF",
+    backgroundColor: "#1E3A8A",
     borderRadius: 16,
-    padding: 16,
+    padding: 18,
   },
   heroTag: {
-    color: "#BFDBFE",
+    color: "rgba(255,255,255,0.65)",
     fontSize: 11,
     fontWeight: "700",
-    letterSpacing: 0.6,
+    letterSpacing: 0.8,
   },
   heroTitle: {
     color: "#FFFFFF",
-    fontSize: 21,
-    fontWeight: "800",
+    fontSize: 22,
+    fontWeight: "700",
     marginTop: 6,
+    letterSpacing: -0.3,
   },
-  summary: { marginTop: 8, color: "#DBEAFE", fontSize: 13, marginBottom: 14 },
+  summary: { marginTop: 8, color: "rgba(255,255,255,0.8)", fontSize: 13, marginBottom: 14, lineHeight: 20 },
   metaRow: { flexDirection: "row", gap: 10 },
   metaPill: {
     flex: 1,
-    backgroundColor: "#2563EB",
+    backgroundColor: "rgba(255,255,255,0.12)",
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
   },
-  metaPillLabel: { color: "#BFDBFE", fontSize: 11, fontWeight: "600" },
+  metaPillLabel: { color: "rgba(255,255,255,0.65)", fontSize: 11, fontWeight: "600" },
   metaPillValue: { color: "#FFFFFF", fontSize: 14, fontWeight: "700", marginTop: 2 },
   modeDropdown: {
     marginTop: 2,
@@ -267,12 +271,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-  modeDropdownArrow: { color: "#BFDBFE", fontSize: 11, fontWeight: "700", marginTop: 1 },
+  modeDropdownArrow: { color: "rgba(255,255,255,0.65)", fontSize: 11, fontWeight: "700", marginTop: 1 },
   formCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: "#E2E8F0",
     padding: 16,
   },
   formTitle: { fontSize: 18, fontWeight: "700", color: "#0F172A", marginBottom: 2 },
@@ -280,18 +284,18 @@ const styles = StyleSheet.create({
   requiredMark: { color: "#DC2626", fontWeight: "700" },
   input: {
     borderWidth: 1,
-    borderColor: "#CBD5E1",
+    borderColor: "#E2E8F0",
     backgroundColor: "#F8FAFC",
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: "#111827",
+    paddingVertical: 12,
+    color: "#0F172A",
   },
   confirmBtn: {
     marginTop: 20,
     backgroundColor: "#2563EB",
     borderRadius: 12,
-    minHeight: 46,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -312,7 +316,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: "#E2E8F0",
     padding: 14,
   },
   modalTitle: { fontSize: 16, fontWeight: "700", color: "#0F172A", marginBottom: 10 },

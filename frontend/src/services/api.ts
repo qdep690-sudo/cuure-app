@@ -1,10 +1,9 @@
 import axios, { AxiosError } from "axios";
+import { logger } from "../utils/logger";
 
 /**
  * Central API Service
  */
-
-// ─── Axios instance ─────────────────────────────────────────
 
 const api = axios.create({
   baseURL:
@@ -17,10 +16,22 @@ const api = axios.create({
   },
 });
 
-// ─── Interceptors ──────────────────────────────────────────
+logger.info("api", `Axios baseURL=${api.defaults.baseURL}`);
+
+api.interceptors.request.use((config) => {
+  const method = (config.method ?? "get").toUpperCase();
+  const url = `${config.baseURL ?? ""}${config.url ?? ""}`;
+  logger.info("api", `→ ${method} ${url}`);
+  return config;
+});
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = (response.config.method ?? "get").toUpperCase();
+    const url = `${response.config.baseURL ?? ""}${response.config.url ?? ""}`;
+    logger.info("api", `← ${method} ${url} ${response.status}`);
+    return response;
+  },
   (error: AxiosError<{ detail?: string; message?: string }>) => {
     let message: string;
 
@@ -31,23 +42,26 @@ api.interceptors.response.use(
         data?.message ??
         error.response.statusText ??
         `Server error ${error.response.status}`;
+      logger.error(
+        "api",
+        `← ${error.response.status} ${error.config?.url ?? ""} — ${message}`
+      );
     } else if (error.request) {
-      message =
-        "No response from server – check your backend or IP.";
+      message = "No response from server – check your backend or IP.";
+      logger.error("api", message, error.config?.url);
     } else {
       message = error.message ?? "Unexpected error";
+      logger.error("api", message);
     }
 
     return Promise.reject(new Error(message));
   }
 );
 
-// ─── Types ─────────────────────────────────────────────────
-
 export interface Doctor {
   id: string;
   name: string;
-  specialization: string; // ✅ FIXED
+  specialization: string;
   rating: number;
   fee: number;
   photo?: string;
@@ -107,64 +121,63 @@ export interface Prescription {
   documents: ApiDocument[];
 }
 
-// ─── Doctor API ────────────────────────────────────────────
-
 export const doctorApi = {
   getAll: async (): Promise<Doctor[]> => {
+    logger.info("doctors", "Fetching all doctors");
     const { data } = await api.get("/doctors");
     const rows = Array.isArray(data) ? data : data?.doctors ?? data?.results ?? [];
-    return rows.map(normalizeDoctor);
+    const doctors = rows.map(normalizeDoctor);
+    logger.info("doctors", `Loaded ${doctors.length} doctors`);
+    return doctors;
   },
 
   getById: async (id: string): Promise<Doctor> => {
+    logger.info("doctors", `Fetching doctor ${id}`);
     const { data } = await api.get(`/doctors/${id}`);
     return normalizeDoctor(data);
   },
 
   getBySpecialization: async (specialization: string): Promise<Doctor[]> => {
+    logger.info("doctors", `Filtering by specialization=${specialization}`);
     const { data } = await api.get("/doctors");
     const rows = Array.isArray(data) ? data : data?.doctors ?? data?.results ?? [];
     return rows.map(normalizeDoctor).filter((d) => d.specialization === specialization);
   },
 };
 
-// ─── Patient API ───────────────────────────────────────────
-
 export const patientApi = {
   getAll: async (): Promise<Patient[]> => {
+    logger.info("patients", "Fetching all patients");
     const { data } = await api.get("/patients");
     return data;
   },
 
   getById: async (id: number): Promise<Patient> => {
+    logger.info("patients", `Fetching patient ${id}`);
     const { data } = await api.get(`/patients/${id}`);
     return data;
   },
 };
 
-// ─── Prescription API ──────────────────────────────────────
-
 export const prescriptionApi = {
   getAll: async (): Promise<Prescription[]> => {
+    logger.info("prescriptions", "Fetching all prescriptions");
     const { data } = await api.get("/prescriptions");
+    logger.info("prescriptions", `Loaded ${Array.isArray(data) ? data.length : 0} prescriptions`);
     return data;
   },
 
   getByPatient: async (patientId: number) => {
-    const { data } = await api.get(
-      `/prescriptions/patient/${patientId}`
-    );
+    logger.info("prescriptions", `Fetching for patient ${patientId}`);
+    const { data } = await api.get(`/prescriptions/patient/${patientId}`);
     return data;
   },
 };
 
-// ─── Document API ──────────────────────────────────────────
-
 export const documentApi = {
   getByPrescription: async (prescriptionId: number) => {
-    const { data } = await api.get(
-      `/documents/prescription/${prescriptionId}`
-    );
+    logger.info("documents", `Fetching for prescription ${prescriptionId}`);
+    const { data } = await api.get(`/documents/prescription/${prescriptionId}`);
     return data;
   },
 };

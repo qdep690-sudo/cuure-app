@@ -15,7 +15,7 @@ export const UserContext = createContext<UserContextType | undefined>(undefined)
 
 export function UserProvider({children}: {children: ReactNode}) {
   const [user, setUser] = useState<User>({
-    name: 'Manu Amidal',
+    name: 'Cuure',
     phone: '+91 7975609828',
     membership: false,
   });

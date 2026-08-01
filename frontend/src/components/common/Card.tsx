@@ -6,6 +6,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { colors } from "../../styles/colors";
+import { radii, spacing } from "../../styles/spacing";
 
 type CardProps = {
   children: React.ReactNode;
@@ -34,9 +35,9 @@ export default Card;
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.white,
-    borderRadius: 15,
-    padding: 15,
-    elevation: 6,
-    shadowColor: "#000",
+    borderRadius: radii.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
 });
