@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Clock, ChevronRight } from "lucide-react-native";
 import dayjs, { Dayjs } from "dayjs";
+import { colors, radii } from "../styles/colors";
 
 // ─── Web-only MUI imports ─────────────────────────────────────────────────────
 let LocalizationProvider: any = null;
@@ -239,10 +240,10 @@ const CustomTimeSlotPicker = ({ onApply, disabled = false }: Props) => {
         activeOpacity={0.75}
       >
         <View style={styles.inputLeft}>
-          <Clock size={16} color="#111827" />
+          <Clock size={16} color={colors.primary} />
           <Text style={styles.inputText}>{formatTime(time)}</Text>
         </View>
-        <ChevronRight size={22} color="#9CA3AF" />
+        <ChevronRight size={22} color={colors.gray} />
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -272,11 +273,11 @@ export default CustomTimeSlotPicker;
 const drumStyles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: colors.overlay,
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: "#1C1C1E",
+    backgroundColor: colors.secondary,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingBottom: 36,
@@ -288,11 +289,11 @@ const drumStyles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#2C2C2E",
+    borderBottomColor: "rgba(255,255,255,0.1)",
   },
-  headerTitle: { fontSize: 16, fontWeight: "700", color: "#FFFFFF" },
-  cancelText: { fontSize: 15, color: "#8E8E93" },
-  doneText: { fontSize: 15, fontWeight: "700", color: "#2563EB" },
+  headerTitle: { fontSize: 16, fontWeight: "700", color: colors.onDark },
+  cancelText: { fontSize: 15, color: colors.onDarkMuted },
+  doneText: { fontSize: 15, fontWeight: "700", color: "#7BA0FF" },
   columnsRow: {
     flexDirection: "row",
     justifyContent: "center",
@@ -307,28 +308,28 @@ const drumStyles = StyleSheet.create({
   },
   itemText: {
     fontSize: 22,
-    color: "#636366",
+    color: "rgba(255,255,255,0.35)",
     fontWeight: "400",
   },
   itemTextSelected: {
     fontSize: 26,
-    color: "#FFFFFF",
+    color: colors.onDark,
     fontWeight: "700",
   },
   colon: {
     fontSize: 28,
     fontWeight: "700",
-    color: "#FFFFFF",
+    color: colors.onDark,
     marginHorizontal: 4,
     marginBottom: 4,
   },
   centerHighlight: {
     position: "absolute",
-    top: 48 * 2,             // ITEM_HEIGHT * floor(VISIBLE_ITEMS/2)
+    top: 48 * 2,
     left: 6,
     right: 6,
     height: 48,
-    backgroundColor: "rgba(37,99,235,0.15)",
+    backgroundColor: "rgba(47,107,255,0.2)",
     borderRadius: 10,
     zIndex: 1,
   },
@@ -340,7 +341,6 @@ const drumStyles = StyleSheet.create({
     height: 80,
     zIndex: 2,
     backgroundColor: "transparent",
-    // Simulated fade using opacity overlay
   },
   fadeBottom: {
     position: "absolute",
@@ -353,25 +353,24 @@ const drumStyles = StyleSheet.create({
   },
 });
 
-// ─── Main Styles ──────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   wrap: {
     marginTop: 14,
     marginHorizontal: 16,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: colors.card,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: colors.border,
     padding: 14,
   },
-  title: { fontSize: 15, fontWeight: "700", color: "#111827" },
-  hint: { marginTop: 4, color: "#6B7280", fontSize: 12 },
+  title: { fontSize: 15, fontWeight: "700", color: colors.text },
+  hint: { marginTop: 4, color: colors.textMuted, fontSize: 12 },
   input: {
     marginTop: 10,
     borderWidth: 1,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#F8FAFC",
-    borderRadius: 10,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    borderRadius: radii.md,
     paddingHorizontal: 14,
     paddingVertical: 14,
     flexDirection: "row",
@@ -380,46 +379,45 @@ const styles = StyleSheet.create({
   },
   inputLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
   clockEmoji: { fontSize: 16 },
-  inputText: { color: "#111827", fontSize: 16, fontWeight: "600" },
-  chevron: { fontSize: 22, color: "#9CA3AF", marginTop: -2 },
+  inputText: { color: colors.text, fontSize: 16, fontWeight: "600" },
+  chevron: { fontSize: 22, color: colors.gray, marginTop: -2 },
   btn: {
     marginTop: 10,
-    backgroundColor: "#2563EB",
-    borderRadius: 10,
+    backgroundColor: colors.secondary,
+    borderRadius: radii.md,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 13,
   },
-  btnDisabled: { backgroundColor: "#93C5FD" },
-  btnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 14 },
+  btnDisabled: { backgroundColor: colors.gray, opacity: 0.5 },
+  btnText: { color: colors.onDark, fontWeight: "700", fontSize: 14 },
 });
 
-// ─── Web Styles ───────────────────────────────────────────────────────────────
 const webStyles: Record<string, React.CSSProperties> = {
   wrap: {
     marginTop: 14,
     marginLeft: 16,
     marginRight: 16,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.card,
     borderRadius: 14,
-    border: "1px solid #E5E7EB",
+    border: `1px solid ${colors.border}`,
     padding: 14,
     fontFamily: "sans-serif",
   },
-  title: { fontSize: 15, fontWeight: 700, color: "#111827", margin: 0 },
-  hint: { marginTop: 4, color: "#6B7280", fontSize: 12, margin: "4px 0 0" },
+  title: { fontSize: 15, fontWeight: 700, color: colors.text, margin: 0 },
+  hint: { marginTop: 4, color: colors.textMuted, fontSize: 12, margin: "4px 0 0" },
   btn: {
     marginTop: 12,
     width: "100%",
-    backgroundColor: "#2563EB",
+    backgroundColor: colors.secondary,
     border: "none",
     borderRadius: 10,
-    color: "#FFFFFF",
+    color: colors.onDark,
     fontWeight: 700,
     fontSize: 13,
     paddingTop: 12,
     paddingBottom: 12,
     cursor: "pointer",
   },
-  btnDisabled: { backgroundColor: "#93C5FD", cursor: "not-allowed" },
+  btnDisabled: { backgroundColor: colors.gray, cursor: "not-allowed", opacity: 0.5 },
 };

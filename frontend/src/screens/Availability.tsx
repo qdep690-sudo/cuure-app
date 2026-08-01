@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { RouteProp } from "@react-navigation/native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import ConsultationModeToggle, { ConsultMode } from "../components/ConsultationMode";
 import CustomTimeSlotPicker from "../components/CustomTimeSlotPicker";
 import DateSelector from "../components/Dateselector";
@@ -20,6 +21,7 @@ import DoctorCard from "../components/DoctorCard";
 import TimeSlotsGrid, { TimeSlot } from "../components/TimeSlot";
 import type { Doctor } from "../data/doctors";
 import { getAvailableSlots } from "../services/bookingApi";
+import { colors, radii } from "../styles/colors";
 
 const API_BASE_URL =
   Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://localhost:8000";
@@ -248,13 +250,20 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Doctor Availability</Text>
-        <Text style={styles.subtitle}>Choose date and slot for selected doctor</Text>
+      <View style={styles.hero}>
+        <View style={styles.heroGlow} />
+        <View style={styles.heroIcon}>
+          <MaterialCommunityIcons name="calendar-clock" size={22} color={colors.primary} />
+        </View>
+        <Text style={styles.title}>Pick your slot</Text>
+        <Text style={styles.subtitle}>Step 1 of 2 · Date, mode & time</Text>
       </View>
 
       <ConsultationModeToggle value={mode} onChange={setMode} />
 
+      <View style={styles.dateSection}>
+        <Text style={styles.dateSectionLabel}>Select date</Text>
+      </View>
       <DateSelector
         dates={upcomingDates}
         selectedDateKey={selectedDateKey}
@@ -268,7 +277,8 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
       >
         {!selectedDoctor ? (
           <View style={styles.feedbackBox}>
-            <Text style={styles.feedbackText}>Click Check Availability from a doctor card first.</Text>
+            <MaterialCommunityIcons name="stethoscope" size={28} color={colors.primary} />
+            <Text style={styles.feedbackText}>Open a doctor card and tap Check availability first.</Text>
           </View>
         ) : (
           <>
@@ -278,7 +288,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
             <CustomTimeSlotPicker onApply={applyCustomSlot} disabled={loadingSlots} />
             {loadingSlots ? (
               <View style={styles.feedbackBox}>
-                <ActivityIndicator size="small" color="#2563EB" />
+                <ActivityIndicator size="small" color={colors.primary} />
                 <Text style={styles.feedbackText}>Loading available slots...</Text>
               </View>
             ) : slotError ? (
@@ -287,6 +297,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
               </View>
             ) : availableSlots.length === 0 ? (
               <View style={styles.feedbackBox}>
+                <MaterialCommunityIcons name="calendar-remove" size={28} color={colors.textMuted} />
                 <Text style={styles.feedbackText}>No slots available for this date.</Text>
               </View>
             ) : (
@@ -301,7 +312,16 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
       </ScrollView>
 
       <View style={styles.bottomBar}>
-        <Text style={styles.selectionText}>{selectedSummary ?? "Select a slot to continue"}</Text>
+        <View style={[styles.selectionRow, canBook && styles.selectionRowReady]}>
+          <MaterialCommunityIcons
+            name={canBook ? "check-circle" : "information-outline"}
+            size={16}
+            color={canBook ? colors.successDark : colors.textMuted}
+          />
+          <Text style={[styles.selectionText, canBook && styles.selectionTextReady]}>
+            {selectedSummary ?? "Select a slot to continue"}
+          </Text>
+        </View>
         <TouchableOpacity
           style={[styles.bookBtn, !canBook && styles.bookBtnDisabled]}
           disabled={!canBook}
@@ -315,7 +335,8 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
             });
           }}
         >
-          <Text style={styles.bookBtnText}>Book Appointment</Text>
+          <MaterialCommunityIcons name="calendar-check" size={18} color={colors.onDark} />
+          <Text style={styles.bookBtnText}>Continue to booking</Text>
         </TouchableOpacity>
       </View>
 
@@ -349,7 +370,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
                     });
                   }}
                 >
-                  <Text style={styles.bookNowText}>Book Now</Text>
+                  <Text style={styles.bookNowText}>Book now</Text>
                 </TouchableOpacity>
               </View>
             ))}
@@ -361,83 +382,140 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F7F8FC" },
-  header: { paddingHorizontal: 16, paddingTop: 10 },
-  title: { fontSize: 22, fontWeight: "700", color: "#111827" },
-  subtitle: { marginTop: 4, color: "#6B7280", fontSize: 13 },
+  container: { flex: 1, backgroundColor: colors.background },
+  hero: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    padding: 18,
+    overflow: "hidden",
+  },
+  heroGlow: {
+    position: "absolute",
+    right: -36,
+    top: -36,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: colors.glow,
+  },
+  heroIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  header: { paddingHorizontal: 20, paddingTop: 10 },
+  headerTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  title: { fontSize: 22, fontWeight: "700", color: colors.onDark, letterSpacing: -0.4 },
+  subtitle: { marginTop: 4, color: colors.onDarkMuted, fontSize: 13 },
+  dateSection: {
+    marginHorizontal: 20,
+    marginTop: 14,
+    marginBottom: -6,
+  },
+  dateSectionLabel: {
+    color: colors.textMuted,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    fontSize: 12,
+  },
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 140 },
   selectedDoctorBlock: { paddingHorizontal: 16, paddingTop: 20 },
   feedbackBox: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
+    backgroundColor: colors.card,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    padding: 12,
+    borderColor: colors.border,
+    padding: 16,
     marginHorizontal: 16,
     marginTop: 12,
     alignItems: "center",
-    gap: 6,
+    gap: 8,
   },
-  feedbackText: { color: "#6B7280", fontSize: 13, textAlign: "center" },
+  feedbackText: { color: colors.textMuted, fontSize: 13, textAlign: "center" },
   bottomBar: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
-    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 18,
+    backgroundColor: colors.white,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
     borderTopWidth: 1,
-    borderTopColor: "#E5E7EB",
+    borderTopColor: colors.border,
   },
-  selectionText: { color: "#374151", marginBottom: 10, fontSize: 13 },
+  selectionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: radii.md,
+    backgroundColor: colors.background,
+  },
+  selectionRowReady: {
+    backgroundColor: colors.successSoft,
+  },
+  selectionText: { color: colors.textMuted, fontSize: 13, flex: 1 },
+  selectionTextReady: { color: colors.successDark, fontWeight: "600" },
   bookBtn: {
-    backgroundColor: "#2563EB",
-    borderRadius: 12,
+    backgroundColor: colors.secondary,
+    borderRadius: radii.md,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 13,
-    minHeight: 48,
+    minHeight: 50,
+    flexDirection: "row",
+    gap: 8,
   },
-  bookBtnDisabled: { backgroundColor: "#93C5FD" },
-  bookBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
+  bookBtnDisabled: { backgroundColor: colors.gray, opacity: 0.45 },
+  bookBtnText: { color: colors.onDark, fontWeight: "700", fontSize: 15 },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: colors.overlay,
   },
   modalCard: {
     position: "absolute",
     left: 20,
     right: 20,
     top: "25%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: colors.white,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: colors.border,
     padding: 14,
     maxHeight: "55%",
   },
-  modalTitle: { fontSize: 16, fontWeight: "700", color: "#0F172A", marginBottom: 10 },
+  modalTitle: { fontSize: 16, fontWeight: "700", color: colors.text, marginBottom: 10 },
   modalOption: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: colors.lightGray,
   },
   modalDocInfo: { flex: 1, marginRight: 10 },
-  modalOptionText: { color: "#1F2937", fontSize: 14, fontWeight: "700" },
-  modalOptionSub: { color: "#64748B", fontSize: 12, marginTop: 2 },
+  modalOptionText: { color: colors.text, fontSize: 14, fontWeight: "700" },
+  modalOptionSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   bookNowBtn: {
-    backgroundColor: "#2563EB",
-    borderRadius: 8,
+    backgroundColor: colors.secondary,
+    borderRadius: radii.sm,
     paddingVertical: 8,
     paddingHorizontal: 14,
   },
-  bookNowText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
+  bookNowText: { color: colors.onDark, fontWeight: "700", fontSize: 13 },
 });
 
 export default DoctorAvailabilityScreen;

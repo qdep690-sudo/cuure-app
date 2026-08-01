@@ -1,87 +1,97 @@
 import React from "react";
+import { View, StyleSheet } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { Ionicons } from "@expo/vector-icons";
-import { TouchableOpacity, View, Text, StyleSheet } from "react-native";
+import { Text, Surface, useTheme } from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TouchableOpacity } from "react-native";
 import HomeStackNavigator from "./HomeStackNavigator";
 import DoctorStackNavigator from "./DoctorStackNavigator";
 import ProfileScreen from "../screens/ProfileScreen";
-import { colors } from "../styles/colors";
 
 const Tab = createBottomTabNavigator();
 
-type IoniconsName = React.ComponentProps<typeof Ionicons>["name"];
+type IconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-const TAB_CONFIG: Record<
-  string,
-  { active: IoniconsName; inactive: IoniconsName; label: string }
-> = {
+const TAB_CONFIG: Record<string, { active: IconName; inactive: IconName; label: string }> = {
   Home: { active: "home", inactive: "home-outline", label: "Home" },
-  Doctor: { active: "medical", inactive: "medical-outline", label: "Doctor" },
-  Profile: { active: "person", inactive: "person-outline", label: "Profile" },
+  Doctor: { active: "stethoscope", inactive: "stethoscope", label: "Doctors" },
+  Profile: { active: "account", inactive: "account-outline", label: "Profile" },
 };
 
 function CustomTabBar({ state, navigation }: BottomTabBarProps) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={tabStyles.bar}>
-      {state.routes.map((route, index) => {
-        const focused = state.index === index;
-        const config = TAB_CONFIG[route.name];
-        const color = focused ? colors.primary : colors.textMuted;
+    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      <Surface style={styles.bar} elevation={4}>
+        {state.routes.map((route, index) => {
+          const focused = state.index === index;
+          const config = TAB_CONFIG[route.name];
+          const color = focused ? theme.colors.primary : theme.colors.onSurfaceVariant;
 
-        const onPress = () => {
-          const event = navigation.emit({
-            type: "tabPress",
-            target: route.key,
-            canPreventDefault: true,
-          });
-          if (!focused && !event.defaultPrevented) {
-            navigation.navigate(route.name);
-          }
-        };
-
-        return (
-          <TouchableOpacity
-            key={route.key}
-            accessibilityRole="button"
-            accessibilityState={focused ? { selected: true } : {}}
-            onPress={onPress}
-            style={tabStyles.item}
-            activeOpacity={0.7}
-          >
-            <Ionicons
-              name={focused ? config.active : config.inactive}
-              size={24}
-              color={color}
-            />
-            <Text style={[tabStyles.label, { color }]}>{config.label}</Text>
-          </TouchableOpacity>
-        );
-      })}
+          return (
+            <TouchableOpacity
+              key={route.key}
+              accessibilityRole="button"
+              accessibilityState={focused ? { selected: true } : {}}
+              onPress={() => {
+                const event = navigation.emit({
+                  type: "tabPress",
+                  target: route.key,
+                  canPreventDefault: true,
+                });
+                if (!focused && !event.defaultPrevented) {
+                  navigation.navigate(route.name);
+                }
+              }}
+              style={[
+                styles.item,
+                focused && { backgroundColor: theme.colors.primaryContainer },
+              ]}
+              activeOpacity={0.85}
+            >
+              <MaterialCommunityIcons
+                name={focused ? config.active : config.inactive}
+                size={22}
+                color={color}
+              />
+              <Text
+                variant="labelSmall"
+                style={{ color, fontWeight: "700", marginTop: 2 }}
+              >
+                {config.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </Surface>
     </View>
   );
 }
 
-const tabStyles = StyleSheet.create({
+const styles = StyleSheet.create({
+  wrap: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    bottom: 0,
+  },
   bar: {
     flexDirection: "row",
-    backgroundColor: colors.white,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    height: 64,
-    paddingTop: 8,
-    paddingBottom: 10,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 28,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
   },
   item: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 0.2,
+    paddingVertical: 8,
+    borderRadius: 18,
   },
 });
 

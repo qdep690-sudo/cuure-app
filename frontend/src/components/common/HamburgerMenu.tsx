@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Modal,
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Pressable,
@@ -10,9 +9,11 @@ import {
   Animated,
   Dimensions,
 } from "react-native";
+import { Text, Divider } from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { X, ChevronRight } from "lucide-react-native";
-import { colors } from "../../styles/colors";
+import { colors, radii } from "../../styles/colors";
+import IconBubble from "./IconBubble";
 
 export type HamburgerMenuItemId =
   | "patient"
@@ -29,21 +30,33 @@ export interface HamburgerMenuProps {
   onItemPress: (id: HamburgerMenuItemId) => void;
 }
 
-const MENU_ROWS: { id: HamburgerMenuItemId; label: string }[] = [
-  { id: "patient", label: "Patient" },
-  { id: "doctor", label: "Doctor" },
-  { id: "payment", label: "Payment" },
-  { id: "nursing", label: "Nursing" },
-  { id: "records", label: "Records" },
-  { id: "reports", label: "Reports" },
-  { id: "logout", label: "Logout" },
+type MenuRow = {
+  id: HamburgerMenuItemId;
+  label: string;
+  hint: string;
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+};
+
+const PRIMARY_ROWS: MenuRow[] = [
+  { id: "patient", label: "Patient home", hint: "Book care & browse", icon: "home-heart" },
+  { id: "doctor", label: "Doctors", hint: "Find specialists", icon: "stethoscope" },
+  { id: "payment", label: "Payments", hint: "Bills & receipts", icon: "credit-card-outline" },
+  { id: "nursing", label: "Nursing", hint: "At-home support", icon: "hand-heart-outline" },
 ];
 
-function useScreenWidth() {
-  return useMemo(() => Dimensions.get("window").width, []);
-}
+const SECONDARY_ROWS: MenuRow[] = [
+  { id: "records", label: "Health records", hint: "Your profile & history", icon: "folder-account-outline" },
+  { id: "reports", label: "Reports", hint: "Rx & lab results", icon: "file-document-outline" },
+];
 
-const CLOSE_HIT = 44;
+const DRAWER_MAX = 340;
+
+function useDrawerWidth() {
+  return useMemo(() => {
+    const w = Dimensions.get("window").width;
+    return Math.min(DRAWER_MAX, Math.round(w * 0.86));
+  }, []);
+}
 
 const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
   visible,
@@ -51,41 +64,84 @@ const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
   onItemPress,
 }) => {
   const insets = useSafeAreaInsets();
-  const screenW = useScreenWidth();
-  const slideAnim = useRef(new Animated.Value(-screenW)).current;
+  const drawerW = useDrawerWidth();
+  const slideAnim = useRef(new Animated.Value(-drawerW)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
   const [modalShown, setModalShown] = useState(visible);
 
   useEffect(() => {
-    if (visible) {
-      setModalShown(true);
-    }
+    if (visible) setModalShown(true);
   }, [visible]);
 
   useEffect(() => {
     if (!modalShown) return;
 
     if (visible) {
-      slideAnim.setValue(-screenW);
+      slideAnim.setValue(-drawerW);
+      fadeAnim.setValue(0);
       const id = requestAnimationFrame(() => {
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 260,
-          useNativeDriver: true,
-        }).start();
+        Animated.parallel([
+          Animated.spring(slideAnim, {
+            toValue: 0,
+            useNativeDriver: true,
+            damping: 22,
+            stiffness: 220,
+            mass: 0.9,
+          }),
+          Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 220,
+            useNativeDriver: true,
+          }),
+        ]).start();
       });
       return () => cancelAnimationFrame(id);
     }
 
-    const anim = Animated.timing(slideAnim, {
-      toValue: -screenW,
-      duration: 220,
-      useNativeDriver: true,
-    });
+    const anim = Animated.parallel([
+      Animated.timing(slideAnim, {
+        toValue: -drawerW,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+    ]);
     anim.start(({ finished }) => {
       if (finished) setModalShown(false);
     });
     return () => anim.stop();
-  }, [visible, modalShown, screenW, slideAnim]);
+  }, [visible, modalShown, drawerW, slideAnim, fadeAnim]);
+
+  const select = (id: HamburgerMenuItemId) => {
+    onItemPress(id);
+    onClose();
+  };
+
+  const renderRow = (row: MenuRow) => (
+    <TouchableOpacity
+      key={row.id}
+      style={styles.row}
+      activeOpacity={0.75}
+      onPress={() => select(row.id)}
+      accessibilityRole="button"
+      accessibilityLabel={row.label}
+    >
+      <IconBubble name={row.icon} size={20} style={styles.rowIcon} />
+      <View style={styles.rowText}>
+        <Text variant="titleSmall" style={styles.rowLabel}>
+          {row.label}
+        </Text>
+        <Text variant="bodySmall" style={styles.rowHint}>
+          {row.hint}
+        </Text>
+      </View>
+      <MaterialCommunityIcons name="chevron-right" size={20} color={colors.gray} />
+    </TouchableOpacity>
+  );
 
   return (
     <Modal
@@ -95,64 +151,76 @@ const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
       onRequestClose={onClose}
     >
       <View style={styles.root}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
+        <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        </Animated.View>
 
         <Animated.View
           style={[
             styles.panel,
             {
-              width: screenW,
-              paddingTop: Math.max(insets.top, 12),
-              paddingBottom: Math.max(insets.bottom, 16),
+              width: drawerW,
+              paddingTop: Math.max(insets.top, 16),
+              paddingBottom: Math.max(insets.bottom, 20),
               transform: [{ translateX: slideAnim }],
             },
           ]}
         >
-          <View style={styles.sheetHeader}>
-            <View style={[styles.headerSide, { minWidth: CLOSE_HIT }]}>
+          {/* Brand header */}
+          <View style={styles.brandBlock}>
+            <View style={styles.brandGlow} />
+            <View style={styles.brandTop}>
+              <View style={styles.logoMark}>
+                <MaterialCommunityIcons name="heart-pulse" size={22} color={colors.primary} />
+              </View>
               <TouchableOpacity
                 onPress={onClose}
-                style={styles.closeButton}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={styles.closeBtn}
                 accessibilityRole="button"
                 accessibilityLabel="Close menu"
               >
-                <X size={32} color={colors.text} />
+                <MaterialCommunityIcons name="close" size={20} color={colors.text} />
               </TouchableOpacity>
             </View>
-            <Text style={styles.panelTitle}>Menu</Text>
-            <View style={[styles.headerSide, { minWidth: CLOSE_HIT }]} />
+            <Text variant="headlineSmall" style={styles.brandTitle}>
+              Cuure
+            </Text>
+            <Text variant="bodyMedium" style={styles.brandSubtitle}>
+              Care, without the hassle
+            </Text>
           </View>
 
           <ScrollView
             style={styles.list}
+            contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             bounces={false}
           >
-            {MENU_ROWS.map((row) => (
-              <TouchableOpacity
-                key={row.id}
-                style={styles.row}
-                activeOpacity={0.7}
-                onPress={() => {
-                  onItemPress(row.id);
-                  onClose();
-                }}
-              >
-                <Text
-                  style={[
-                    styles.rowLabel,
-                    row.id === "logout" && styles.rowLabelLogout,
-                  ]}
-                >
-                  {row.label}
-                </Text>
-                <ChevronRight
-                  size={18}
-                  color={row.id === "logout" ? "#B91C1C" : colors.gray}
-                />
-              </TouchableOpacity>
-            ))}
+            <Text variant="labelLarge" style={styles.sectionLabel}>
+              Explore
+            </Text>
+            <View style={styles.card}>{PRIMARY_ROWS.map(renderRow)}</View>
+
+            <Text variant="labelLarge" style={[styles.sectionLabel, { marginTop: 18 }]}>
+              Account
+            </Text>
+            <View style={styles.card}>{SECONDARY_ROWS.map(renderRow)}</View>
+
+            <TouchableOpacity
+              style={styles.logoutBtn}
+              activeOpacity={0.8}
+              onPress={() => select("logout")}
+            >
+              <MaterialCommunityIcons name="logout" size={18} color={colors.danger} />
+              <Text variant="titleSmall" style={styles.logoutText}>
+                Log out
+              </Text>
+            </TouchableOpacity>
+
+            <Divider style={styles.footerDivider} />
+            <Text variant="bodySmall" style={styles.footerMeta}>
+              Cuure Health · v1.0
+            </Text>
           </ScrollView>
         </Animated.View>
       </View>
@@ -168,68 +236,142 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: colors.overlay,
   },
   panel: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.white,
-    paddingHorizontal: 20,
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: colors.background,
     zIndex: 1,
+    shadowColor: colors.secondary,
+    shadowOffset: { width: 8, height: 0 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 16,
   },
-  sheetHeader: {
+  brandBlock: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    padding: 18,
+    overflow: "hidden",
+  },
+  brandGlow: {
+    position: "absolute",
+    right: -30,
+    top: -30,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: colors.glow,
+  },
+  brandTop: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 16,
+    justifyContent: "space-between",
+    marginBottom: 14,
   },
-  headerSide: {
-    width: "25%",
-  },
-  closeButton: {
-    width: CLOSE_HIT,
-    height: CLOSE_HIT,
+  logoMark: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
     justifyContent: "center",
-    alignItems: "flex-start",
   },
-  closeSymbol: {
-    fontSize: 32,
-    lineHeight: 36,
-    color: colors.text,
-    fontWeight: "300",
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  panelTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 18,
+  brandTitle: {
+    color: colors.onDark,
     fontWeight: "700",
-    color: colors.text,
+    letterSpacing: -0.6,
+  },
+  brandSubtitle: {
+    color: colors.onDarkMuted,
+    marginTop: 2,
   },
   list: {
     flex: 1,
   },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
+  sectionLabel: {
+    color: colors.textMuted,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radii.lg,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    gap: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.lightGray,
+    borderBottomColor: colors.border,
+  },
+  rowIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+  },
+  rowText: {
+    flex: 1,
+    gap: 1,
   },
   rowLabel: {
-    fontSize: 16,
+    fontWeight: "700",
     color: colors.text,
-    flex: 1,
+    letterSpacing: -0.2,
   },
-  rowLabelLogout: {
-    color: "#B91C1C",
-    fontWeight: "600",
+  rowHint: {
+    color: colors.textMuted,
   },
-  rowChevron: {
-    fontSize: 18,
+  logoutBtn: {
+    marginTop: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#FEF2F2",
+    borderRadius: radii.md,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  logoutText: {
+    color: colors.danger,
+    fontWeight: "700",
+  },
+  footerDivider: {
+    marginTop: 20,
+    marginBottom: 10,
+    backgroundColor: colors.border,
+  },
+  footerMeta: {
+    textAlign: "center",
     color: colors.gray,
-    marginLeft: 12,
-    fontWeight: "400",
-  },
-  rowChevronLogout: {
-    color: "#B91C1C",
+    marginBottom: 4,
   },
 });

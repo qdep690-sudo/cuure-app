@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ScrollView, View, StyleSheet } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import TopBar from "../components/home/TopBar";
 import HeroCarousel from "../components/home/HeroCarousel";
@@ -8,13 +9,13 @@ import ConsultBanner from "../components/home/ConsultBanner";
 import ConsultForGrid from "../components/home/ConsultForGrid";
 import WhatsAppHelpBar from "../components/home/WhatsAppHelpBar";
 import HealthStoryBot from "../components/common/HealthStoryBot";
-import { colors } from "../styles/colors";
 
 const HomeScreen = () => {
+  const theme = useTheme();
   const [isScrolled, setIsScrolled] = useState(false);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.fixedTopBar}>
         <TopBar scrolled={isScrolled} />
       </View>
@@ -48,7 +49,6 @@ export default HomeScreen;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   fixedTopBar: {
     position: "absolute",
@@ -58,9 +58,10 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   scrollContent: {
-    paddingBottom: 32,
+    paddingBottom: 120,
   },
   bodyContent: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
+    paddingTop: 4,
   },
 });

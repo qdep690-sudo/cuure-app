@@ -1,12 +1,6 @@
 import React, { useCallback, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Alert,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet, Alert } from "react-native";
+import { Appbar, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
@@ -16,7 +10,6 @@ import HamburgerMenu, {
   type HamburgerMenuItemId,
 } from "../common/HamburgerMenu";
 import DoctorSearchModal from "../../screens/Doctorsearchmodal";
-import { colors } from "../../styles/colors";
 
 export type MainTabParamList = {
   Home: undefined;
@@ -29,6 +22,7 @@ interface TopBarProps {
 }
 
 const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
+  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -68,38 +62,48 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
     [navigation, tabNavigation]
   );
 
-  const iconColor = scrolled ? colors.text : colors.white;
+  const fg = scrolled ? theme.colors.onSurface : "#FFFFFF";
 
   return (
     <View
       style={[
-        styles.container,
-        { paddingTop: Math.max(insets.top, 12) },
-        scrolled && styles.containerScrolled,
+        styles.wrap,
+        { paddingTop: Math.max(insets.top, 8) },
+        scrolled && {
+          backgroundColor: theme.colors.background,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.outline,
+        },
       ]}
     >
-      <TouchableOpacity
-        onPress={() => setMenuOpen(true)}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        accessibilityRole="button"
-        accessibilityLabel="Open menu"
-        style={styles.iconBtn}
+      <Appbar.Header
+        style={styles.header}
+        statusBarHeight={0}
+        mode="center-aligned"
       >
-        <Ionicons name="menu-outline" size={24} color={iconColor} />
-      </TouchableOpacity>
-
-      <Text style={[styles.name, scrolled && styles.nameScrolled]}>Cuure</Text>
-
-      <View style={styles.rightActions}>
-        <TouchableOpacity
+        <Appbar.Action
+          icon="menu"
+          iconColor={fg}
+          onPress={() => setMenuOpen(true)}
+          accessibilityLabel="Open menu"
+        />
+        <Appbar.Content
+          title={
+            <Text
+              variant="titleLarge"
+              style={{ color: fg, fontWeight: "700", letterSpacing: -0.5 }}
+            >
+              Cuure
+            </Text>
+          }
+        />
+        <Appbar.Action
+          icon="magnify"
+          iconColor={fg}
           onPress={() => setSearchOpen(true)}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           accessibilityLabel="Search doctors"
-          style={styles.iconBtn}
-        >
-          <Ionicons name="search-outline" size={22} color={iconColor} />
-        </TouchableOpacity>
-      </View>
+        />
+      </Appbar.Header>
 
       <HamburgerMenu
         visible={menuOpen}
@@ -118,37 +122,11 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
 export default TopBar;
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 18,
-    paddingBottom: 12,
+  wrap: {
     backgroundColor: "transparent",
   },
-  containerScrolled: {
-    backgroundColor: colors.white,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  name: {
-    color: colors.white,
-    fontWeight: "700",
-    fontSize: 18,
-    letterSpacing: 0.4,
-  },
-  nameScrolled: {
-    color: colors.text,
-  },
-  rightActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    minWidth: 36,
+  header: {
+    backgroundColor: "transparent",
+    elevation: 0,
   },
 });

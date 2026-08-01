@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import { X, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react-native";
+import { colors, radii } from "../styles/colors";
 
 export type DateItem = {
   day: string;
@@ -158,9 +159,9 @@ const DateSelector = ({
           accessibilityLabel={calendarOpen ? "Close calendar" : "Open calendar"}
         >
           {calendarOpen ? (
-            <X size={22} color={calendarOpen ? "#FFFFFF" : "#111827"} />
+            <X size={22} color={colors.onDark} />
           ) : (
-            <ArrowRight size={22} color="#111827" />
+            <ArrowRight size={22} color={colors.text} />
           )}
         </TouchableOpacity>
       </View>
@@ -170,13 +171,13 @@ const DateSelector = ({
         <View style={styles.calendarWrap}>
           <View style={styles.calendarHeader}>
             <TouchableOpacity onPress={goPrevMonth} style={styles.navBtn}>
-              <ChevronLeft size={20} color="#111827" />
+              <ChevronLeft size={20} color={colors.text} />
             </TouchableOpacity>
             <Text style={styles.monthLabel}>
               {MONTHS[viewMonth]} {viewYear}
             </Text>
             <TouchableOpacity onPress={goNextMonth} style={styles.navBtn}>
-              <ChevronRight size={20} color="#111827" />
+              <ChevronRight size={20} color={colors.text} />
             </TouchableOpacity>
           </View>
 
@@ -237,48 +238,47 @@ const styles = StyleSheet.create({
     marginTop: 15,
   },
   dateScroll: { flex: 1, height: 76 },
-  dateRow: { paddingHorizontal: 10, gap: 10 },
+  dateRow: { paddingHorizontal: 16, gap: 10 },
   dateChip: {
     width: 64,
     height: 76,
-    borderRadius: 12,
+    borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: "#D1D5DB",
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.white,
   },
-  dateChipSelected: { backgroundColor: "#2563EB", borderColor: "#2563EB" },
-  dateChipDay: { fontSize: 12, color: "#6B7280" },
-  dateChipNum: { fontSize: 20, fontWeight: "700", color: "#111827" },
-  dateChipTextSelected: { color: "#FFFFFF" },
+  dateChipSelected: { backgroundColor: colors.secondary, borderColor: colors.secondary },
+  dateChipDay: { fontSize: 12, color: colors.textMuted },
+  dateChipNum: { fontSize: 20, fontWeight: "700", color: colors.text },
+  dateChipTextSelected: { color: colors.onDark },
 
   arrowBtn: {
     width: 52,
     height: 76,
     marginLeft: 6,
-    borderRadius: 12,
+    marginRight: 16,
+    borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: "#D1D5DB",
-    backgroundColor: "#FFFFFF",
+    borderColor: colors.border,
+    backgroundColor: colors.white,
     alignItems: "center",
     justifyContent: "center",
   },
-  arrowBtnActive: { backgroundColor: "#2563EB", borderColor: "#2563EB" },
-  arrowIcon: { fontSize: 22, color: "#111827" },
-  arrowIconActive: { color: "#FFFFFF" },
+  arrowBtnActive: { backgroundColor: colors.secondary, borderColor: colors.secondary },
+  arrowIcon: { fontSize: 22, color: colors.text },
+  arrowIconActive: { color: colors.onDark },
 
-  /* ==== inline calendar ==== */
   calendarWrap: {
     marginTop: 12,
-    marginHorizontal: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    marginHorizontal: 16,
+    backgroundColor: colors.white,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: colors.border,
     padding: 12,
-    // soft elevation
-    shadowColor: "#000",
+    shadowColor: colors.secondary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
     shadowRadius: 12,
@@ -296,10 +296,10 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F3F4F6",
+    backgroundColor: colors.primarySoft,
   },
-  navTxt: { fontSize: 20, color: "#111827", lineHeight: 22 },
-  monthLabel: { fontSize: 15, fontWeight: "700", color: "#111827" },
+  navTxt: { fontSize: 20, color: colors.text, lineHeight: 22 },
+  monthLabel: { fontSize: 15, fontWeight: "700", color: colors.text },
   weekRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -309,12 +309,12 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: "center",
     fontSize: 11,
-    color: "#6B7280",
+    color: colors.textMuted,
     fontWeight: "600",
   },
   grid: { flexDirection: "row", flexWrap: "wrap" },
   cell: {
-    width: `${100 / 7}%`,
+    width: "14.2857%",
     aspectRatio: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -326,8 +326,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  dayPillSelected: { backgroundColor: "#2563EB" },
-  dayPillToday: { borderWidth: 1, borderColor: "#2563EB" },
-  cellTxt: { fontSize: 14, color: "#111827" },
-  cellTxtSelected: { color: "#FFFFFF", fontWeight: "700" },
+  dayPillSelected: { backgroundColor: colors.secondary },
+  dayPillToday: { borderWidth: 1.5, borderColor: colors.primary },
+  cellTxt: { fontSize: 14, color: colors.text },
+  cellTxtSelected: { color: colors.onDark, fontWeight: "700" },
 });

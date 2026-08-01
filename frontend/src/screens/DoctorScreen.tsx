@@ -1,18 +1,29 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { FlatList, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { FlatList, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
+import {
+  ActivityIndicator,
+  Button,
+  Chip,
+  Searchbar,
+  Surface,
+  Text,
+} from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import DoctorCard from "../components/DoctorCard";
 import DoctorDetails from "../components/DoctorDetails";
 import { doctorApi, type Doctor } from "../services/api";
-import { colors } from "../styles/colors";
 import { logger } from "../utils/logger";
+import { colors, radii } from "../styles/colors";
 
 const DoctorScreen = () => {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
+  const [query, setQuery] = useState("");
+  const [activeSpec, setActiveSpec] = useState<string | null>(null);
 
   const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
@@ -24,7 +35,9 @@ const DoctorScreen = () => {
     setError(null);
     try {
       const data = await doctorApi.getAll();
-      const doctorsArray = Array.isArray(data) ? data : (data as any)?.doctors ?? (data as any)?.results ?? [];
+      const doctorsArray = Array.isArray(data)
+        ? data
+        : (data as any)?.doctors ?? (data as any)?.results ?? [];
       logger.info("DoctorScreen", `Loaded ${doctorsArray.length} doctors`);
       setDoctors(doctorsArray);
     } catch (err: any) {
@@ -39,11 +52,32 @@ const DoctorScreen = () => {
     fetchDoctors();
   }, []);
 
+  const specializations = useMemo(() => {
+    const unique = [...new Set(doctors.map((d) => d.specialization).filter(Boolean))];
+    return unique.sort();
+  }, [doctors]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return doctors.filter((d) => {
+      const matchesSpec = !activeSpec || d.specialization === activeSpec;
+      if (!matchesSpec) return false;
+      if (!q) return true;
+      return (
+        d.name?.toLowerCase().includes(q) ||
+        d.specialization?.toLowerCase().includes(q)
+      );
+    });
+  }, [doctors, query, activeSpec]);
+
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centered}>
-          <Text style={styles.loadingText}>Loading doctors...</Text>
+          <ActivityIndicator color={colors.primary} />
+          <Text variant="bodyMedium" style={styles.muted}>
+            Loading doctors…
+          </Text>
         </View>
       </SafeAreaView>
     );
@@ -53,37 +87,82 @@ const DoctorScreen = () => {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centered}>
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={fetchDoctors}>
-            <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (doctors.length === 0 && !loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.centered}>
-          <Text style={styles.emptyText}>No doctors found.</Text>
+          <MaterialCommunityIcons name="wifi-off" size={36} color={colors.danger} />
+          <Text variant="bodyMedium" style={[styles.muted, { color: colors.danger, textAlign: "center" }]}>
+            {error}
+          </Text>
+          <Button mode="contained" onPress={fetchDoctors} style={{ marginTop: 16, borderRadius: 12 }}>
+            Retry
+          </Button>
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={[styles.pageInner, isDesktopLike && styles.pageInnerDesktop]}>
-        <Text style={[styles.screenTitle, isDesktopLike && styles.screenTitleDesktop]}>
-          {doctors.length} doctors available
+        <Surface style={styles.hero} elevation={0}>
+          <View style={styles.heroGlow} />
+          <View style={styles.heroRing} />
+          <View style={styles.heroIcon}>
+            <MaterialCommunityIcons name="stethoscope" size={24} color={colors.primary} />
+          </View>
+          <Text variant="headlineSmall" style={styles.heroTitle}>
+            Doctors
+          </Text>
+          <Text variant="bodyMedium" style={styles.heroSubtitle}>
+            {doctors.length} trusted specialists ready to book
+          </Text>
+        </Surface>
+
+        <Searchbar
+          placeholder="Search name or specialty"
+          value={query}
+          onChangeText={setQuery}
+          style={styles.search}
+          inputStyle={{ minHeight: 0 }}
+          iconColor={colors.primary}
+          placeholderTextColor={colors.gray}
+        />
+
+        {specializations.length > 0 && (
+          <FlatList
+            horizontal
+            data={[{ id: "__all", label: "All" }, ...specializations.map((s) => ({ id: s, label: s }))]}
+            keyExtractor={(item) => item.id}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+            renderItem={({ item }) => {
+              const selected = item.id === "__all" ? !activeSpec : activeSpec === item.id;
+              return (
+                <Chip
+                  selected={selected}
+                  showSelectedCheck={false}
+                  onPress={() => setActiveSpec(item.id === "__all" ? null : item.id)}
+                  style={[
+                    styles.chip,
+                    { backgroundColor: selected ? colors.primary : colors.primarySoft },
+                  ]}
+                  textStyle={{
+                    color: selected ? colors.onDark : colors.primary,
+                    fontWeight: "700",
+                  }}
+                >
+                  {item.label}
+                </Chip>
+              );
+            }}
+          />
+        )}
+
+        <Text variant="labelLarge" style={styles.countLabel}>
+          {filtered.length} result{filtered.length === 1 ? "" : "s"}
         </Text>
 
-        <Text style={styles.screenSubtitle}>Book appointments with experienced doctors</Text>
-
-        {doctors.length > 0 ? (
+        {filtered.length > 0 ? (
           <FlatList
-            data={doctors}
+            data={filtered}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <DoctorCard
@@ -99,15 +178,15 @@ const DoctorScreen = () => {
                 }}
               />
             )}
-            contentContainerStyle={[
-              styles.listContent,
-              isDesktopLike && styles.listContentDesktop,
-            ]}
+            contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
           />
         ) : (
           <View style={styles.centered}>
-            <Text style={styles.emptyText}>No doctors found</Text>
+            <MaterialCommunityIcons name="account-search-outline" size={40} color={colors.gray} />
+            <Text variant="bodyMedium" style={styles.muted}>
+              No doctors match your filters
+            </Text>
           </View>
         )}
 
@@ -130,8 +209,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-    paddingHorizontal: 18,
-    paddingTop: 18,
+    paddingHorizontal: 20,
+    paddingBottom: 100,
   },
   pageInner: {
     flex: 1,
@@ -141,46 +220,84 @@ const styles = StyleSheet.create({
     width: "100%",
     alignSelf: "center",
   },
-  screenTitle: {
-    fontSize: 22,
+  hero: {
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    padding: 18,
+    marginTop: 8,
+    marginBottom: 14,
+    overflow: "hidden",
+  },
+  heroGlow: {
+    position: "absolute",
+    right: -36,
+    top: -36,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: colors.glow,
+  },
+  heroRing: {
+    position: "absolute",
+    right: 18,
+    bottom: 14,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 2,
+    borderColor: "rgba(47,107,255,0.4)",
+  },
+  heroIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  heroTitle: {
+    color: colors.onDark,
     fontWeight: "700",
-    color: colors.text,
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
   },
-  screenTitleDesktop: {
-    fontSize: 28,
-  },
-  screenSubtitle: {
+  heroSubtitle: {
+    color: colors.onDarkMuted,
     marginTop: 4,
+  },
+  search: {
+    borderRadius: radii.md,
+    backgroundColor: colors.card,
+    marginBottom: 12,
+    elevation: 0,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipRow: {
+    gap: 8,
+    paddingBottom: 10,
+  },
+  chip: {
+    borderRadius: radii.pill,
+  },
+  countLabel: {
     color: colors.textMuted,
-    fontSize: 14,
-    marginBottom: 18,
+    fontWeight: "700",
+    marginBottom: 10,
+    letterSpacing: 0.2,
   },
   listContent: {
     paddingBottom: 28,
-  },
-  listContentDesktop: {
-    paddingBottom: 26,
   },
   centered: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 24,
+    gap: 10,
   },
-  loadingText: { marginTop: 12, fontSize: 14, color: colors.textMuted },
-  errorText: {
-    fontSize: 14,
-    color: colors.danger,
-    textAlign: "center",
-    marginBottom: 16,
+  muted: {
+    color: colors.textMuted,
+    marginTop: 4,
   },
-  retryButton: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-  retryText: { color: colors.white, fontWeight: "600", fontSize: 14 },
-  emptyText: { fontSize: 14, color: colors.textMuted },
 });

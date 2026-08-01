@@ -80,7 +80,7 @@ const DoctorsProfile = ({ navigation }: DoctorsProfileProps) => {
   if (loading) {
     return (
       <SafeAreaView style={styles.centered}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color="#2F6BFF" />
         <Text style={styles.loadingText}>Loading doctors...</Text>
       </SafeAreaView>
     );
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   retryButton: {
-    backgroundColor: "#2563EB",
+    backgroundColor: "#2F6BFF",
     borderRadius: 22,
     paddingHorizontal: 32,
     paddingVertical: 12,
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   screenTitle: {
     fontSize: 21,
     fontWeight: "700",
-    color: "#111827",
+    color: "#0A0A0B",
   },
   screenTitleDesktop: {
     fontSize: 32,
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   searchButton: {
-    backgroundColor: "#2563EB",
+    backgroundColor: "#2F6BFF",
     borderRadius: 22,
     minWidth: 100,
     alignItems: "center",
