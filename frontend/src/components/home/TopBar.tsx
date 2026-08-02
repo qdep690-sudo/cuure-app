@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { View, StyleSheet, Alert } from "react-native";
+import { View, StyleSheet, Alert, Platform } from "react-native";
 import { Appbar, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -10,6 +10,7 @@ import HamburgerMenu, {
   type HamburgerMenuItemId,
 } from "../common/HamburgerMenu";
 import DoctorSearchModal from "../../screens/Doctorsearchmodal";
+import { useSession } from "../../context/SessionContext";
 
 export type MainTabParamList = {
   Home: undefined;
@@ -27,10 +28,25 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
   const insets = useSafeAreaInsets();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const { switchAccount } = useSession();
   const navigation =
     useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const tabNavigation =
     navigation.getParent<BottomTabNavigationProp<MainTabParamList>>();
+
+  const requestSwitchAccount = useCallback(() => {
+    if (Platform.OS === "web") {
+      const ok =
+        typeof window === "undefined" ||
+        window.confirm("Switch account and return to Continue as?");
+      if (ok) switchAccount();
+      return;
+    }
+    Alert.alert("Switch account", "Return to Continue as?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Switch", style: "destructive", onPress: () => switchAccount() },
+    ]);
+  }, [switchAccount]);
 
   const handleMenuItem = useCallback(
     (id: HamburgerMenuItemId) => {
@@ -54,13 +70,13 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
           navigation.navigate("PrescriptionsReports");
           break;
         case "logout":
-          Alert.alert("Logout", "You have been logged out.");
+          requestSwitchAccount();
           break;
         default:
           break;
       }
     },
-    [navigation, tabNavigation]
+    [navigation, tabNavigation, requestSwitchAccount]
   );
 
   const fg = scrolled ? theme.colors.onSurface : "#FFFFFF";

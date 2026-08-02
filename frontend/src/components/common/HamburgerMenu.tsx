@@ -213,7 +213,7 @@ const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
             >
               <MaterialCommunityIcons name="logout" size={18} color={colors.danger} />
               <Text variant="titleSmall" style={styles.logoutText}>
-                Log out
+                Switch account
               </Text>
             </TouchableOpacity>
 

@@ -1,5 +1,5 @@
 import React, { useContext } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Divider, Surface, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -122,6 +122,27 @@ const ProfileScreen = () => {
         Alert.alert(row.alertTitle ?? row.label, row.alertBody ?? "");
         break;
     }
+  };
+
+  const handleSwitchAccount = () => {
+    // Alert.alert button callbacks are unreliable on web — confirm then switch.
+    if (Platform.OS === "web") {
+      const ok =
+        typeof window === "undefined" ||
+        window.confirm(
+          "Switch account?\n\nReturn to Continue as to open patient, doctor, or care staff home."
+        );
+      if (ok) switchAccount();
+      return;
+    }
+    Alert.alert(
+      "Switch account",
+      "Return to Continue as to open patient, doctor, or care staff home?",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Switch", style: "destructive", onPress: () => switchAccount() },
+      ]
+    );
   };
 
   const renderRow = (row: MenuRow, isLast: boolean) => (
@@ -255,19 +276,7 @@ const ProfileScreen = () => {
           {ACCOUNT_ROWS.map((row, i) => renderRow(row, i === ACCOUNT_ROWS.length - 1))}
         </Surface>
 
-        <Pressable
-          style={styles.logoutBtn}
-          onPress={() =>
-            Alert.alert(
-              "Switch account",
-              "Return to Continue as to open patient, doctor, or care staff home?",
-              [
-                { text: "Cancel", style: "cancel" },
-                { text: "Switch", style: "destructive", onPress: switchAccount },
-              ]
-            )
-          }
-        >
+        <Pressable style={styles.logoutBtn} onPress={handleSwitchAccount}>
           <MaterialCommunityIcons name="account-switch-outline" size={18} color={colors.danger} />
           <Text variant="titleSmall" style={styles.logoutText}>
             Switch account

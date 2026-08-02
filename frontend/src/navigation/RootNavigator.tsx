@@ -30,7 +30,7 @@ export default function RootNavigator() {
     );
   }
 
-  if (!session) return <ContinueAsScreen />;
-  if (session.role === "patient") return <MainNavigation />;
-  return <ProviderNavigation />;
+  if (!session) return <ContinueAsScreen key="continue" />;
+  if (session.role === "patient") return <MainNavigation key="patient" />;
+  return <ProviderNavigation key={`provider-${session.id}`} />;
 }

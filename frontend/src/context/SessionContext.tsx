@@ -96,6 +96,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const switchAccount = useCallback(() => {
     writeStored(null);
     setSession(null);
+    // Ensure UI resets even if a stale stored value was read somehow
+    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
+    }
   }, []);
 
   const value = useMemo(

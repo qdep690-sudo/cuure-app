@@ -28,7 +28,7 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
     Account: {
       active: "account",
       inactive: "account-outline",
-      label: "Account",
+      label: "Profile",
     },
   };
 
