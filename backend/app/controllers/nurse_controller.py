@@ -1,5 +1,5 @@
 from datetime import date as date_cls, datetime, timedelta
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -185,3 +185,21 @@ def create_nurse_booking(
     )
     logger.info("Nurse booking created id=%s", booking.id)
     return booking
+
+
+@router.get(
+    "/nurse-bookings/nurse/{nurse_id}",
+    response_model=List[NurseBookingOut],
+)
+def list_bookings_for_nurse(nurse_id: str, db: Session = Depends(get_db)):
+    logger.info("Listing nurse bookings nurse=%s", nurse_id)
+    if not db.get(Nurse, nurse_id):
+        raise HTTPException(status_code=404, detail="Nurse not found")
+    rows = (
+        db.query(NurseBooking)
+        .filter(NurseBooking.nurse_id == nurse_id)
+        .order_by(NurseBooking.date.desc(), NurseBooking.created_at.desc())
+        .all()
+    )
+    logger.info("Found %s bookings for nurse=%s", len(rows), nurse_id)
+    return rows
