@@ -1,0 +1,178 @@
+import { Platform } from "react-native";
+import { logger } from "../utils/logger";
+
+const API_BASE_URL =
+  Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://127.0.0.1:8000";
+
+export type ProviderRole = "doctor" | "care";
+
+export type ProviderIdentity = {
+  role: ProviderRole;
+  id: string;
+  name: string;
+  email: string;
+  title: string;
+};
+
+export type DoctorBooking = {
+  id: number;
+  doctor_id: string;
+  patient_name: string;
+  patient_phone: string;
+  patient_email: string;
+  date: string;
+  slot: string;
+  mode: string;
+  symptoms: string;
+  status: string;
+  created_at: string;
+};
+
+export type CareBooking = {
+  id: number;
+  nurse_id: string;
+  patient_name: string;
+  patient_phone: string;
+  patient_email: string;
+  date: string;
+  slot: string;
+  mode: string;
+  care_needs: string;
+  care_package: string;
+  patient_age: string;
+  patient_address: string;
+  patient_notes: string;
+  status: string;
+  created_at: string;
+};
+
+export type ProviderProfile = {
+  role: ProviderRole;
+  id: string;
+  name: string;
+  email: string;
+  title: string;
+  rating: number;
+  fee: number;
+  clinic: string;
+  about: string;
+  experienceYears: number;
+  experienceMonths: number;
+  recommendation: number;
+  availableFrom: string;
+  availableTo: string;
+  photo?: string;
+  initials: string;
+};
+
+const formatTime = (raw: unknown): string => {
+  if (!raw) return "";
+  if (typeof raw === "string") {
+    const m = raw.match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return raw;
+    const h = Number(m[1]);
+    const min = m[2];
+    const ampm = h >= 12 ? "PM" : "AM";
+    const h12 = ((h + 11) % 12) + 1;
+    return `${h12}:${min} ${ampm}`;
+  }
+  return String(raw);
+};
+
+export const resolveIdentity = async (
+  q?: string
+): Promise<{
+  match: ProviderIdentity | null;
+  doctors: ProviderIdentity[];
+  careStaff: ProviderIdentity[];
+}> => {
+  const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+  const url = `${API_BASE_URL}/api/identity/resolve${qs}`;
+  logger.info("identity", `→ GET ${url}`);
+  const res = await fetch(url);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body?.detail ?? "Could not resolve identity");
+  return {
+    match: body?.match ?? null,
+    doctors: Array.isArray(body?.doctors) ? body.doctors : [],
+    careStaff: Array.isArray(body?.care_staff) ? body.care_staff : [],
+  };
+};
+
+export const getDoctorProfile = async (doctorId: string): Promise<ProviderProfile | null> => {
+  const url = `${API_BASE_URL}/api/doctors`;
+  logger.info("provider", `→ GET doctors for profile ${doctorId}`);
+  const res = await fetch(url);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body?.detail ?? "Failed to load doctor profile");
+  const list = Array.isArray(body?.doctors) ? body.doctors : Array.isArray(body) ? body : [];
+  const d = list.find((x: any) => String(x?.id) === doctorId);
+  if (!d) return null;
+  return {
+    role: "doctor",
+    id: String(d.id),
+    name: String(d.name ?? ""),
+    email: String(d.email ?? ""),
+    title: String(d.specialization ?? d.specialty ?? "Doctor"),
+    rating: Number(d.rating ?? 0),
+    fee: Number(d.fee ?? 0),
+    clinic: String(d.clinic ?? ""),
+    about: String(d.about ?? ""),
+    experienceYears: Number(d.experience?.years ?? d.experience_years ?? 0),
+    experienceMonths: Number(d.experience?.months ?? d.experience_months ?? 0),
+    recommendation: Number(d.recommendation ?? 0),
+    availableFrom: formatTime(d.available_from),
+    availableTo: formatTime(d.available_to),
+    photo: d.photo,
+    initials: String(d.initials ?? ""),
+  };
+};
+
+export const getCareProfile = async (nurseId: string): Promise<ProviderProfile | null> => {
+  const url = `${API_BASE_URL}/api/nurses`;
+  logger.info("provider", `→ GET nurses for profile ${nurseId}`);
+  const res = await fetch(url);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body?.detail ?? "Failed to load care profile");
+  const list = Array.isArray(body?.nurses) ? body.nurses : Array.isArray(body) ? body : [];
+  const n = list.find((x: any) => String(x?.id) === nurseId);
+  if (!n) return null;
+  return {
+    role: "care",
+    id: String(n.id),
+    name: String(n.name ?? ""),
+    email: String(n.email ?? ""),
+    title: String(n.role ?? "Care staff"),
+    rating: Number(n.rating ?? 0),
+    fee: Number(n.fee ?? 0),
+    clinic: String(n.clinic ?? ""),
+    about: String(n.about ?? ""),
+    experienceYears: Number(n.experience?.years ?? n.experience_years ?? 0),
+    experienceMonths: Number(n.experience?.months ?? n.experience_months ?? 0),
+    recommendation: Number(n.recommendation ?? 0),
+    availableFrom: formatTime(n.available_from),
+    availableTo: formatTime(n.available_to),
+    photo: n.photo,
+    initials: String(n.initials ?? ""),
+  };
+};
+
+export const getDoctorBookings = async (doctorId: string): Promise<DoctorBooking[]> => {
+  const url = `${API_BASE_URL}/api/bookings/doctor/${encodeURIComponent(doctorId)}`;
+  logger.info("provider", `→ GET doctor bookings ${doctorId}`);
+  const res = await fetch(url);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body?.detail ?? "Failed to load bookings");
+  return Array.isArray(body) ? body : [];
+};
+
+export const getCareBookings = async (nurseId: string): Promise<CareBooking[]> => {
+  const url = `${API_BASE_URL}/api/nurse-bookings/nurse/${encodeURIComponent(nurseId)}`;
+  logger.info("provider", `→ GET care bookings ${nurseId}`);
+  const res = await fetch(url);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body?.detail ?? "Failed to load care bookings");
+  return Array.isArray(body) ? body : [];
+};
+
+export const getProviderApiBaseUrl = () => API_BASE_URL;

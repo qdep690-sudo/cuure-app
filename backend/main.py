@@ -23,6 +23,7 @@ from app.db.database import Base, engine
 from app.controllers.availability_controller import router as doctors_router
 from app.controllers.bookings_controller import router as bookings_router
 from app.controllers.nurse_controller import router as nurses_router
+from app.controllers.identity_controller import router as identity_router
 from app.controllers import (
     patient_controller,
     prescription_controller,
@@ -163,6 +164,7 @@ app.add_middleware(RequestLoggingMiddleware)
 app.include_router(doctors_router)
 app.include_router(bookings_router)
 app.include_router(nurses_router)
+app.include_router(identity_router)
 app.include_router(patient_controller.router, prefix="/api")
 app.include_router(prescription_controller.router, prefix="/api")
 app.include_router(document_controller.router, prefix="/api")
