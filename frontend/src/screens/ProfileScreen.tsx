@@ -7,6 +7,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { colors, radii } from "../styles/colors";
 import IconBubble from "../components/common/IconBubble";
+import FloatingCallFab from "../components/common/FloatingCallFab";
 import { UserContext } from "../context/UserContext";
 import { useSession } from "../context/SessionContext";
 
@@ -22,7 +23,7 @@ type MenuRow = {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
   label: string;
   hint: string;
-  action: "doctors" | "reports" | "home" | "alert";
+  action: "doctors" | "reports" | "home" | "alert" | "appointments";
   alertTitle?: string;
   alertBody?: string;
 };
@@ -33,7 +34,7 @@ const CARE_ROWS: MenuRow[] = [
     icon: "calendar-month-outline",
     label: "Appointments",
     hint: "Upcoming visits & history",
-    action: "doctors",
+    action: "appointments",
   },
   {
     id: "records",
@@ -109,6 +110,9 @@ const ProfileScreen = () => {
 
   const handleRow = (row: MenuRow) => {
     switch (row.action) {
+      case "appointments":
+        navigation.navigate("Home", { screen: "AppointmentsHistory" });
+        break;
       case "doctors":
         navigation.navigate("Doctor");
         break;
@@ -288,6 +292,7 @@ const ProfileScreen = () => {
           Cuure Health · Profile
         </Text>
       </ScrollView>
+      <FloatingCallFab mode="emergency" side="right" />
     </SafeAreaView>
   );
 };

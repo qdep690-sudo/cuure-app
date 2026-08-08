@@ -17,6 +17,7 @@ export type ProviderIdentity = {
 export type DoctorBooking = {
   id: number;
   doctor_id: string;
+  doctor_name?: string;
   patient_name: string;
   patient_phone: string;
   patient_email: string;
@@ -26,6 +27,12 @@ export type DoctorBooking = {
   symptoms: string;
   status: string;
   created_at: string;
+  outcome?: string;
+  outcome_note?: string;
+  outcome_marked_by?: string;
+  doctor_note?: string;
+  doctor_media_url?: string;
+  doctor_media_name?: string;
 };
 
 export type CareBooking = {

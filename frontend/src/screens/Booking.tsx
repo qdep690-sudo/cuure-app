@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { RouteProp } from "@react-navigation/native";
+import { CommonActions, RouteProp } from "@react-navigation/native";
 import {
   Avatar,
   Button,
@@ -218,9 +218,16 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
             style={styles.doneBtn}
             contentStyle={{ height: 50 }}
             labelStyle={{ fontWeight: "700" }}
-            onPress={() => navigation.navigate("DoctorsProfile")}
+            onPress={() => {
+              navigation.dispatch(
+                CommonActions.navigate({
+                  name: "Home",
+                  params: { screen: "HomeMain" },
+                })
+              );
+            }}
           >
-            Back to doctors
+            Back to Home Page
           </Button>
         </View>
       </SafeAreaView>

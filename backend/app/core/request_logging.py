@@ -25,14 +25,14 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 
         request_id = uuid.uuid4().hex[:8]
         start = time.perf_counter()
-        logger.info("[%s] → %s %s", request_id, request.method, path)
+        logger.info("[%s] -> %s %s", request_id, request.method, path)
 
         try:
             response = await call_next(request)
         except Exception:
             elapsed_ms = (time.perf_counter() - start) * 1000
             logger.exception(
-                "[%s] ✖ %s %s failed after %.0fms",
+                "[%s] FAIL %s %s failed after %.0fms",
                 request_id,
                 request.method,
                 path,
@@ -42,7 +42,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 
         elapsed_ms = (time.perf_counter() - start) * 1000
         logger.info(
-            "[%s] ← %s %s %s (%.0fms)",
+            "[%s] <- %s %s %s (%.0fms)",
             request_id,
             request.method,
             path,

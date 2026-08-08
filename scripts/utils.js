@@ -55,8 +55,55 @@ function checkPortAvailable(port) {
       server.close();
       resolve(true);
     });
-    server.listen(port, '127.0.0.1');
+    // Bind 0.0.0.0 — Expo/uvicorn listen on all interfaces; 127.0.0.1
+    // checks can false-positive as free on Windows.
+    server.listen(port, '0.0.0.0');
   });
+}
+
+/** Kill whatever is listening on a TCP port (dev convenience). */
+function freePort(port) {
+  const os = detectOS();
+  try {
+    if (os === 'win') {
+      const out = execSync(`netstat -ano | findstr :${port}`, {
+        encoding: 'utf-8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      const pids = new Set();
+      out.split(/\r?\n/).forEach((line) => {
+        if (!/LISTENING/i.test(line)) return;
+        const parts = line.trim().split(/\s+/);
+        const pid = parts[parts.length - 1];
+        if (pid && /^\d+$/.test(pid) && pid !== '0') pids.add(pid);
+      });
+      pids.forEach((pid) => {
+        try {
+          execSync(`taskkill /PID ${pid} /T /F`, { stdio: 'pipe' });
+        } catch {
+          // already gone
+        }
+      });
+      return pids.size;
+    }
+
+    const out = execSync(`lsof -ti:${port}`, {
+      encoding: 'utf-8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    }).trim();
+    if (!out) return 0;
+    const pids = out.split(/\s+/).filter(Boolean);
+    pids.forEach((pid) => {
+      try {
+        execSync(`kill -9 ${pid}`, { stdio: 'pipe' });
+      } catch {
+        // already gone
+      }
+    });
+    return pids.length;
+  } catch {
+    return 0;
+  }
 }
 
 // ==================== File Existence Check ====================
@@ -182,7 +229,8 @@ function buildBackendCommand(pythonExe) {
 }
 
 function buildFrontendCommand() {
-  return 'npm start --prefix ./frontend';
+  // Fixed port avoids Expo's interactive "use another port?" prompt.
+  return 'npm start --prefix ./frontend -- --port 8081';
 }
 
 // ==================== Exports ====================
@@ -190,6 +238,7 @@ module.exports = {
   detectOS,
   resolvePythonExecutable,
   checkPortAvailable,
+  freePort,
   checkFileExists,
   getNodeVersion,
   getPythonVersion,

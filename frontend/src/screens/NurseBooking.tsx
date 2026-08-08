@@ -7,7 +7,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { RouteProp } from "@react-navigation/native";
+import { CommonActions, RouteProp } from "@react-navigation/native";
 import {
   Avatar,
   Button,
@@ -230,15 +230,22 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
           </Surface>
           <Button
             mode="contained"
-            icon="hand-heart-outline"
+            icon="home"
             buttonColor={colors.secondary}
             textColor={colors.onDark}
             style={styles.doneBtn}
             contentStyle={{ height: 50 }}
             labelStyle={{ fontWeight: "700" }}
-            onPress={() => navigation.navigate("NurseHome")}
+            onPress={() => {
+              navigation.dispatch(
+                CommonActions.navigate({
+                  name: "Home",
+                  params: { screen: "HomeMain" },
+                })
+              );
+            }}
           >
-            Back to care staff
+            Back to Home Page
           </Button>
         </View>
       </SafeAreaView>

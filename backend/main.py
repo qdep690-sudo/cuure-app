@@ -45,15 +45,45 @@ def _ensure_required_columns():
         tables = set(inspector.get_table_names())
 
         if "doctors" not in tables:
-            logger.warning("doctors table missing — skipping column backfill")
+            logger.warning("doctors table missing - skipping column backfill")
             return
 
         columns = {col["name"] for col in inspector.get_columns("doctors")}
         added = []
 
+        # Older DBs used "specialty"; models expect "specialization"
+        if "specialization" not in columns and "specialty" in columns:
+            if dialect == "postgresql":
+                conn.execute(text("ALTER TABLE doctors RENAME COLUMN specialty TO specialization"))
+            else:
+                conn.execute(text("ALTER TABLE doctors RENAME COLUMN specialty TO specialization"))
+            columns.discard("specialty")
+            columns.add("specialization")
+            added.append("doctors.specialty->specialization")
+        elif "specialization" not in columns:
+            conn.execute(text(
+                "ALTER TABLE doctors ADD COLUMN specialization VARCHAR NOT NULL DEFAULT ''"
+            ))
+            columns.add("specialization")
+            added.append("doctors.specialization")
+
         if "email" not in columns:
             conn.execute(text("ALTER TABLE doctors ADD COLUMN email VARCHAR NOT NULL DEFAULT ''"))
             added.append("doctors.email")
+
+        if "recommendation" not in columns:
+            conn.execute(text(
+                "ALTER TABLE doctors ADD COLUMN recommendation INTEGER NOT NULL DEFAULT 0"
+            ))
+            added.append("doctors.recommendation")
+
+        if "clinic" not in columns:
+            conn.execute(text("ALTER TABLE doctors ADD COLUMN clinic VARCHAR NOT NULL DEFAULT ''"))
+            added.append("doctors.clinic")
+
+        if "initials" not in columns:
+            conn.execute(text("ALTER TABLE doctors ADD COLUMN initials VARCHAR NOT NULL DEFAULT ''"))
+            added.append("doctors.initials")
 
         if "available_from" not in columns:
             if dialect == "postgresql":
@@ -77,6 +107,20 @@ def _ensure_required_columns():
                 ))
             added.append("doctors.available_to")
 
+        if "patients" in tables:
+            patient_cols = {col["name"] for col in inspector.get_columns("patients")}
+            if "phone_no" not in patient_cols and "phone" in patient_cols:
+                if dialect == "postgresql":
+                    conn.execute(text("ALTER TABLE patients RENAME COLUMN phone TO phone_no"))
+                else:
+                    conn.execute(text("ALTER TABLE patients RENAME COLUMN phone TO phone_no"))
+                added.append("patients.phone->phone_no")
+            elif "phone_no" not in patient_cols:
+                conn.execute(text(
+                    "ALTER TABLE patients ADD COLUMN phone_no VARCHAR NOT NULL DEFAULT ''"
+                ))
+                added.append("patients.phone_no")
+
         if "appointment_requests" in tables:
             appt_columns = {col["name"] for col in inspector.get_columns("appointment_requests")}
             if "patient_email" not in appt_columns:
@@ -89,6 +133,18 @@ def _ensure_required_columns():
                     "ALTER TABLE appointment_requests ADD COLUMN symptoms TEXT NOT NULL DEFAULT ''"
                 ))
                 added.append("appointment_requests.symptoms")
+            for col_name, col_sql in (
+                ("outcome", "ALTER TABLE appointment_requests ADD COLUMN outcome VARCHAR NOT NULL DEFAULT ''"),
+                ("outcome_note", "ALTER TABLE appointment_requests ADD COLUMN outcome_note TEXT NOT NULL DEFAULT ''"),
+                ("outcome_marked_by", "ALTER TABLE appointment_requests ADD COLUMN outcome_marked_by VARCHAR NOT NULL DEFAULT ''"),
+                ("doctor_note", "ALTER TABLE appointment_requests ADD COLUMN doctor_note TEXT NOT NULL DEFAULT ''"),
+                ("doctor_media_url", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_url VARCHAR NOT NULL DEFAULT ''"),
+                ("doctor_media_name", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_name VARCHAR NOT NULL DEFAULT ''"),
+            ):
+                if col_name not in appt_columns:
+                    conn.execute(text(col_sql))
+                    added.append(f"appointment_requests.{col_name}")
+                    appt_columns.add(col_name)
 
         if "nurse_bookings" in tables:
             nurse_bk_cols = {col["name"] for col in inspector.get_columns("nurse_bookings")}
@@ -131,7 +187,7 @@ async def lifespan(_app: FastAPI):
     logger.info("DEBUG=%s | LOG_LEVEL=%s", settings.DEBUG, settings.LOG_LEVEL)
     logger.info("DATABASE_URL=%s", settings.DATABASE_URL)
     smtp_ok = bool(settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
-    logger.info("SMTP configured=%s (host=%s)", smtp_ok, settings.SMTP_HOST or "—")
+    logger.info("SMTP configured=%s (host=%s)", smtp_ok, settings.SMTP_HOST or "-")
     api_routes = [
         getattr(r, "path", None)
         for r in _app.routes
@@ -176,12 +232,17 @@ def health_check():
     return {"status": "ok", "app": settings.APP_NAME}
 
 
+uploads_dir = Path(__file__).resolve().parent / "uploads"
+uploads_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
+logger.info("Serving booking uploads from %s", uploads_dir)
+
 dist_dir = Path(__file__).resolve().parent / "dist"
 if dist_dir.is_dir():
     app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="static")
     logger.info("Serving frontend static files from %s", dist_dir)
 else:
-    logger.warning("No frontend dist/ found — static mount skipped")
+    logger.warning("No frontend dist/ found - static mount skipped")
 
 
 # Keep a named logger reference for uvicorn

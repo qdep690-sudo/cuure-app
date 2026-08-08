@@ -1,6 +1,15 @@
 from datetime import date, datetime, time
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
+
+ALLOWED_OUTCOMES = (
+    "",
+    "completed",
+    "doctor_unavailable",
+    "patient_no_show",
+    "not_consulted",
+)
+
 
 class AppointmentRequestCreate(BaseModel):
     doctor_id: str
@@ -25,8 +34,26 @@ class AppointmentRequestOut(BaseModel):
     symptoms: str = ""
     status: str
     created_at: datetime
+    doctor_name: str = ""
+    outcome: str = ""
+    outcome_note: str = ""
+    outcome_marked_by: str = ""
+    doctor_note: str = ""
+    doctor_media_url: str = ""
+    doctor_media_name: str = ""
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AppointmentUpdate(BaseModel):
+    """Patient or doctor can mark outcome; doctor can also add notes/media URL."""
+    outcome: Optional[str] = None
+    outcome_note: Optional[str] = Field(default=None, max_length=800)
+    marked_by: Optional[Literal["patient", "doctor"]] = None
+    doctor_note: Optional[str] = Field(default=None, max_length=2000)
+    doctor_media_url: Optional[str] = Field(default=None, max_length=1000)
+    doctor_media_name: Optional[str] = Field(default=None, max_length=255)
+    status: Optional[str] = None
 
 
 class AvailabilityCheck(BaseModel):
