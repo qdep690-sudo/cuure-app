@@ -110,31 +110,30 @@ async function runPreflightChecks() {
     utils.success('Root dependencies installed');
   }
 
-  // 7. Port availability
-  const backendPortAvailable = await utils.checkPortAvailable(8000);
-  if (!backendPortAvailable) {
-    utils.error('Port 8000 is already in use (backend)');
-    if (utils.detectOS() === 'win') {
-      utils.info('To fix: netstat -ano | findstr :8000 (then taskkill /PID <pid> /F)');
+  // 7. Port availability — free leftover backend/Expo processes automatically
+  for (const port of [8000, 8081]) {
+    const label = port === 8000 ? 'backend' : 'Expo Metro';
+    let available = await utils.checkPortAvailable(port);
+    if (!available) {
+      utils.warn(`Port ${port} in use (${label}) — freeing it…`);
+      const killed = utils.freePort(port);
+      // Give Windows a moment to release the socket
+      await new Promise((r) => setTimeout(r, 800));
+      available = await utils.checkPortAvailable(port);
+      if (!available) {
+        utils.error(`Port ${port} is still in use after freeing (${killed} process(es) targeted)`);
+        if (utils.detectOS() === 'win') {
+          utils.info(`To fix: netstat -ano | findstr :${port} (then taskkill /PID <pid> /F)`);
+        } else {
+          utils.info(`To fix: lsof -ti:${port} | xargs kill -9`);
+        }
+        hasErrors = true;
+      } else {
+        utils.success(`Port ${port} freed and available`);
+      }
     } else {
-      utils.info('To fix: lsof -ti:8000 | xargs kill -9');
+      utils.success(`Port ${port} available`);
     }
-    hasErrors = true;
-  } else {
-    utils.success('Port 8000 available');
-  }
-
-  const frontendPortAvailable = await utils.checkPortAvailable(3000);
-  if (!frontendPortAvailable) {
-    utils.error('Port 3000 is already in use (frontend)');
-    if (utils.detectOS() === 'win') {
-      utils.info('To fix: netstat -ano | findstr :3000 (then taskkill /PID <pid> /F)');
-    } else {
-      utils.info('To fix: lsof -ti:3000 | xargs kill -9');
-    }
-    hasErrors = true;
-  } else {
-    utils.success('Port 3000 available');
   }
 
   // 8. Backend .env file

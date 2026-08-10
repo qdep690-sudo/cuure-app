@@ -29,6 +29,7 @@ const HIDE_TAB_ROUTES = new Set([
   "Booking",
   "NurseAvailability",
   "NurseBooking",
+  "Reschedule",
 ]);
 
 function CustomTabBar({ state, navigation }: BottomTabBarProps) {

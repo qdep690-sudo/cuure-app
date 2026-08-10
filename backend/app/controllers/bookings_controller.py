@@ -1,18 +1,69 @@
 from datetime import datetime
-from typing import List
+from pathlib import Path
+from typing import List, Optional
+from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.logging_config import get_logger
 from ..db.database import get_db
 from ..models.doctor import Doctor
 from ..models.AppointmentRequest import AppointmentRequest
-from ..schemas.Appointment import AppointmentRequestCreate, AppointmentRequestOut
+from ..schemas.Appointment import (
+    ALLOWED_OUTCOMES,
+    AppointmentRequestCreate,
+    AppointmentRequestOut,
+    AppointmentUpdate,
+)
 from ..services.mailer import send_booking_confirmation_emails
 
 router = APIRouter(prefix="/api", tags=["bookings"])
 logger = get_logger("bookings")
+
+UPLOADS_DIR = Path(__file__).resolve().parents[2] / "uploads"
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
+MISSED_OUTCOMES = ("doctor_unavailable", "patient_no_show", "not_consulted")
+
+
+def _to_booking_out(row: AppointmentRequest) -> AppointmentRequestOut:
+    doctor_name = ""
+    if getattr(row, "doctor", None) is not None:
+        doctor_name = row.doctor.name or ""
+    return AppointmentRequestOut(
+        id=row.id,
+        doctor_id=row.doctor_id,
+        patient_name=row.patient_name,
+        patient_phone=row.patient_phone,
+        patient_email=row.patient_email,
+        date=row.date,
+        slot=row.slot,
+        mode=row.mode,
+        symptoms=row.symptoms or "",
+        status=row.status,
+        created_at=row.created_at,
+        doctor_name=doctor_name,
+        outcome=getattr(row, "outcome", "") or "",
+        outcome_note=getattr(row, "outcome_note", "") or "",
+        outcome_marked_by=getattr(row, "outcome_marked_by", "") or "",
+        doctor_note=getattr(row, "doctor_note", "") or "",
+        doctor_media_url=getattr(row, "doctor_media_url", "") or "",
+        doctor_media_name=getattr(row, "doctor_media_name", "") or "",
+        reschedule_notice=getattr(row, "reschedule_notice", "") or "",
+    )
+
+
+def _load_booking(db: Session, booking_id: int) -> AppointmentRequest:
+    row = (
+        db.query(AppointmentRequest)
+        .options(joinedload(AppointmentRequest.doctor))
+        .filter(AppointmentRequest.id == booking_id)
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    return row
 
 
 def _parse_slot_label(slot: str):
@@ -30,17 +81,22 @@ def _slot_within_doctor_availability(doctor: Doctor, slot: str) -> bool:
     return doctor.available_from <= slot_time < doctor.available_to
 
 
-def _slot_is_free(db: Session, doctor_id: str, d, slot: str) -> bool:
-    existing = (
-        db.query(AppointmentRequest)
-        .filter(
-            AppointmentRequest.doctor_id == doctor_id,
-            AppointmentRequest.date == d,
-            AppointmentRequest.slot == slot,
-            AppointmentRequest.status != "cancelled",
-        )
-        .first()
+def _slot_is_free(
+    db: Session,
+    doctor_id: str,
+    d,
+    slot: str,
+    exclude_booking_id: Optional[int] = None,
+) -> bool:
+    q = db.query(AppointmentRequest).filter(
+        AppointmentRequest.doctor_id == doctor_id,
+        AppointmentRequest.date == d,
+        AppointmentRequest.slot == slot,
+        AppointmentRequest.status != "cancelled",
     )
+    if exclude_booking_id is not None:
+        q = q.filter(AppointmentRequest.id != exclude_booking_id)
+    existing = q.first()
     return existing is None
 
 
@@ -65,12 +121,12 @@ def create_booking(
 
     doctor = db.get(Doctor, payload.doctor_id)
     if not doctor:
-        logger.warning("Booking failed — doctor not found: %s", payload.doctor_id)
+        logger.warning("Booking failed - doctor not found: %s", payload.doctor_id)
         raise HTTPException(status_code=404, detail="Doctor not found")
 
     if not _slot_within_doctor_availability(doctor, payload.slot):
         logger.warning(
-            "Booking failed — slot outside availability doctor=%s slot=%s",
+            "Booking failed - slot outside availability doctor=%s slot=%s",
             payload.doctor_id,
             payload.slot,
         )
@@ -78,7 +134,7 @@ def create_booking(
 
     if not _slot_is_free(db, payload.doctor_id, payload.date, payload.slot):
         logger.warning(
-            "Booking failed — slot already taken doctor=%s date=%s slot=%s",
+            "Booking failed - slot already taken doctor=%s date=%s slot=%s",
             payload.doctor_id,
             payload.date,
             payload.slot,
@@ -87,7 +143,7 @@ def create_booking(
 
     patient_email = payload.patient_email.strip()
     if not patient_email:
-        logger.warning("Booking failed — missing patient email")
+        logger.warning("Booking failed - missing patient email")
         raise HTTPException(status_code=400, detail="Patient email is required for confirmation")
 
     booking = AppointmentRequest(
@@ -103,11 +159,11 @@ def create_booking(
     )
     db.add(booking)
     db.commit()
-    db.refresh(booking)
+    booking = _load_booking(db, booking.id)
 
     symptoms = (payload.symptoms or "").strip()
     mode_label = payload.mode + (f" · Symptoms: {symptoms}" if symptoms else "")
-    logger.info("Booking created id=%s — queueing confirmation emails", booking.id)
+    logger.info("Booking created id=%s - queueing confirmation emails", booking.id)
     background_tasks.add_task(
         send_booking_confirmation_emails,
         doctor_email=(doctor.email or "").strip(),
@@ -118,7 +174,25 @@ def create_booking(
         slot=payload.slot,
         mode=mode_label,
     )
-    return booking
+    return _to_booking_out(booking)
+
+
+@router.get("/bookings", response_model=List[AppointmentRequestOut])
+def list_bookings(
+    phone: Optional[str] = Query(None, description="Filter by patient phone"),
+    email: Optional[str] = Query(None, description="Filter by patient email"),
+    db: Session = Depends(get_db),
+):
+    """List appointments (past + upcoming). Optional phone/email filters for a patient."""
+    logger.info("Listing bookings phone=%s email=%s", phone or "-", email or "-")
+    q = db.query(AppointmentRequest).options(joinedload(AppointmentRequest.doctor))
+    if phone and phone.strip():
+        q = q.filter(AppointmentRequest.patient_phone == phone.strip())
+    if email and email.strip():
+        q = q.filter(AppointmentRequest.patient_email.ilike(email.strip()))
+    rows = q.order_by(AppointmentRequest.date.desc(), AppointmentRequest.created_at.desc()).all()
+    logger.info("Found %s bookings", len(rows))
+    return [_to_booking_out(r) for r in rows]
 
 
 @router.get("/bookings/doctor/{doctor_id}", response_model=List[AppointmentRequestOut])
@@ -129,9 +203,169 @@ def list_bookings_for_doctor(doctor_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Doctor not found")
     rows = (
         db.query(AppointmentRequest)
+        .options(joinedload(AppointmentRequest.doctor))
         .filter(AppointmentRequest.doctor_id == doctor_id)
         .order_by(AppointmentRequest.created_at.desc())
         .all()
     )
     logger.info("Found %s bookings for doctor=%s", len(rows), doctor_id)
-    return rows
+    return [_to_booking_out(r) for r in rows]
+
+
+@router.patch("/bookings/{booking_id}", response_model=AppointmentRequestOut)
+def update_booking(
+    booking_id: int,
+    payload: AppointmentUpdate,
+    db: Session = Depends(get_db),
+):
+    """Mark visit outcome and/or add doctor notes - visible on patient and doctor sides."""
+    booking = _load_booking(db, booking_id)
+    logger.info(
+        "Update booking id=%s outcome=%s marked_by=%s",
+        booking_id,
+        payload.outcome,
+        payload.marked_by,
+    )
+
+    if payload.outcome is not None:
+        if payload.outcome not in ALLOWED_OUTCOMES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid outcome. Allowed: {', '.join(o for o in ALLOWED_OUTCOMES if o)}",
+            )
+        # Cancel always allowed; Consulted may be set via note/upload on any date.
+        booking.outcome = payload.outcome
+        if payload.marked_by:
+            booking.outcome_marked_by = payload.marked_by
+        if payload.outcome_note is not None:
+            booking.outcome_note = payload.outcome_note.strip()
+
+    if payload.outcome_note is not None and payload.outcome is None:
+        booking.outcome_note = payload.outcome_note.strip()
+
+    if payload.doctor_note is not None:
+        if (booking.outcome or "") in MISSED_OUTCOMES:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot add notes after a cancelled visit",
+            )
+        booking.doctor_note = payload.doctor_note.strip()
+        # Clinical note auto-marks Consulted for both sides (any appointment date).
+        if booking.doctor_note:
+            booking.outcome = "completed"
+            booking.outcome_marked_by = payload.marked_by or "doctor"
+
+    if payload.doctor_media_url is not None:
+        if (booking.outcome or "") in MISSED_OUTCOMES:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot attach files after a cancelled visit",
+            )
+        booking.doctor_media_url = payload.doctor_media_url.strip()
+        if booking.doctor_media_url:
+            booking.outcome = "completed"
+            booking.outcome_marked_by = payload.marked_by or "doctor"
+
+    if payload.doctor_media_name is not None:
+        booking.doctor_media_name = payload.doctor_media_name.strip()
+
+    if payload.status is not None:
+        booking.status = payload.status.strip()
+
+    # Reschedule / edit core appointment fields
+    schedule_changing = any(
+        getattr(payload, field) is not None
+        for field in ("doctor_id", "date", "slot", "mode", "symptoms", "patient_name", "patient_phone", "patient_email")
+    )
+    if schedule_changing:
+        if (booking.outcome or "") in MISSED_OUTCOMES or (booking.outcome or "") == "completed":
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot reschedule a cancelled or consulted visit",
+            )
+
+        new_doctor_id = payload.doctor_id or booking.doctor_id
+        new_date = payload.date if payload.date is not None else booking.date
+        new_slot = payload.slot.strip() if payload.slot is not None else booking.slot
+        new_mode = payload.mode.strip() if payload.mode is not None else booking.mode
+
+        doctor = db.get(Doctor, new_doctor_id)
+        if not doctor:
+            raise HTTPException(status_code=404, detail="Doctor not found")
+
+        if not _slot_within_doctor_availability(doctor, new_slot):
+            raise HTTPException(status_code=400, detail="Doctor not available at this time")
+
+        if not _slot_is_free(db, new_doctor_id, new_date, new_slot, exclude_booking_id=booking.id):
+            raise HTTPException(status_code=400, detail="That slot is already booked")
+
+        old_summary = f"{booking.date} | {booking.slot} | {booking.mode}"
+        if booking.doctor_id != new_doctor_id and booking.doctor:
+            old_summary = f"{booking.doctor.name} | {old_summary}"
+
+        booking.doctor_id = new_doctor_id
+        booking.date = new_date
+        booking.slot = new_slot
+        booking.mode = new_mode
+        if payload.symptoms is not None:
+            booking.symptoms = payload.symptoms.strip()
+        if payload.patient_name is not None:
+            booking.patient_name = payload.patient_name.strip()
+        if payload.patient_phone is not None:
+            booking.patient_phone = payload.patient_phone.strip()
+        if payload.patient_email is not None:
+            booking.patient_email = payload.patient_email.strip()
+        booking.status = "confirmed"
+        booking.reschedule_notice = (
+            f"Patient rescheduled | was {old_summary} | now {new_date} | {new_slot} | {new_mode}"
+        )
+        logger.info(
+            "Rescheduled booking id=%s doctor=%s date=%s slot=%s",
+            booking_id,
+            new_doctor_id,
+            new_date,
+            new_slot,
+        )
+
+    if payload.reschedule_notice is not None:
+        booking.reschedule_notice = payload.reschedule_notice.strip()
+
+    db.commit()
+    booking = _load_booking(db, booking_id)
+    return _to_booking_out(booking)
+
+
+@router.post("/bookings/{booking_id}/media", response_model=AppointmentRequestOut)
+async def upload_booking_media(
+    booking_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Doctor uploads image/PDF for an appointment - reflects on patient side."""
+    booking = _load_booking(db, booking_id)
+    if (booking.outcome or "") in MISSED_OUTCOMES:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot upload files after a cancelled visit",
+        )
+    original = (file.filename or "attachment").replace("\\", "/").split("/")[-1]
+    safe_name = "".join(c if c.isalnum() or c in "._-" else "_" for c in original) or "attachment"
+    stored = f"{booking_id}_{uuid4().hex[:10]}_{safe_name}"
+    dest = UPLOADS_DIR / stored
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Empty file")
+    if len(content) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large (max 8MB)")
+
+    dest.write_bytes(content)
+    booking.doctor_media_url = f"/uploads/{stored}"
+    booking.doctor_media_name = original
+    # Upload auto-marks visit as consulted for patient + doctor.
+    booking.outcome = "completed"
+    booking.outcome_marked_by = "doctor"
+    db.commit()
+    booking = _load_booking(db, booking_id)
+    logger.info("Media uploaded for booking=%s file=%s (marked completed)", booking_id, stored)
+    return _to_booking_out(booking)

@@ -364,7 +364,7 @@ def main() -> None:
 
     setup_logging("INFO")
     logger = get_logger("seed")
-    logger.info("Starting database seed…")
+    logger.info("Starting database seed...")
     db = SessionLocal()
     try:
         seed(db)

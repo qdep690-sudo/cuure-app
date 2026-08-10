@@ -27,6 +27,17 @@ class AppointmentRequest(Base):
     mode = Column(String, nullable=False)  # Video | In-Clinic | At-Home
     symptoms = Column(Text, nullable=False, default="")
     status = Column(String, default="pending")  # pending | confirmed | cancelled
+    # Shared visit outcome visible on patient + doctor sides
+    # confirmed | completed | doctor_unavailable | patient_no_show | not_consulted
+    outcome = Column(String, nullable=False, default="")
+    outcome_note = Column(Text, nullable=False, default="")
+    outcome_marked_by = Column(String, nullable=False, default="")  # patient | doctor
+    # Doctor clinical note + attachment (reflects on patient side)
+    doctor_note = Column(Text, nullable=False, default="")
+    doctor_media_url = Column(String, nullable=False, default="")
+    doctor_media_name = Column(String, nullable=False, default="")
+    # Shown on doctor inbox when patient reschedules
+    reschedule_notice = Column(String, nullable=False, default="")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     doctor = relationship("Doctor", back_populates="requests")

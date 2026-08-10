@@ -8,6 +8,14 @@ def setup_logging(level: Optional[str] = None) -> logging.Logger:
     log_level_name = (level or "INFO").upper()
     log_level = getattr(logging, log_level_name, logging.INFO)
 
+    # Windows consoles often default to cp1252; avoid UnicodeEncodeError on logs.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
     root = logging.getLogger()
     root.setLevel(log_level)
 

@@ -16,6 +16,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { useSession } from "../context/SessionContext";
 import IconBubble from "../components/common/IconBubble";
+import FloatingCallFab from "../components/common/FloatingCallFab";
 import {
   getCareBookings,
   getCareProfile,
@@ -440,6 +441,7 @@ const ProviderProfileScreen = () => {
           </Text>
         </ScrollView>
       )}
+      <FloatingCallFab mode="support" stackIndex={0} />
     </SafeAreaView>
   );
 };
