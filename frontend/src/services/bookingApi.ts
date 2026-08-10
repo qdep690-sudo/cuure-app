@@ -23,8 +23,16 @@ export type CreateBookingPayload = {
   symptoms?: string;
 };
 
-export const getAvailableSlots = async (doctorId: string, date: string): Promise<string[]> => {
-  const url = `${API_BASE_URL}/api/doctors/${encodeURIComponent(doctorId)}/available-slots?date=${encodeURIComponent(date)}`;
+export const getAvailableSlots = async (
+  doctorId: string,
+  date: string,
+  opts?: { excludeBookingId?: number }
+): Promise<string[]> => {
+  const params = new URLSearchParams({ date });
+  if (opts?.excludeBookingId != null) {
+    params.set("exclude_booking_id", String(opts.excludeBookingId));
+  }
+  const url = `${API_BASE_URL}/api/doctors/${encodeURIComponent(doctorId)}/available-slots?${params}`;
   logger.info("booking", `→ GET slots doctor=${doctorId} date=${date}`);
   const res = await fetch(url);
   const body = await res.json();
@@ -112,6 +120,7 @@ export type PatientBooking = {
   doctor_note: string;
   doctor_media_url: string;
   doctor_media_name: string;
+  reschedule_notice: string;
 };
 
 export type VisitOutcome =
@@ -140,6 +149,7 @@ const mapBooking = (b: any): PatientBooking => ({
   doctor_note: String(b.doctor_note ?? ""),
   doctor_media_url: String(b.doctor_media_url ?? ""),
   doctor_media_name: String(b.doctor_media_name ?? ""),
+  reschedule_notice: String(b.reschedule_notice ?? ""),
 });
 
 export const getPatientBookings = async (opts?: {
@@ -173,6 +183,15 @@ export const updateBooking = async (
     doctor_media_url?: string;
     doctor_media_name?: string;
     status?: string;
+    doctor_id?: string;
+    patient_name?: string;
+    patient_phone?: string;
+    patient_email?: string;
+    date?: string;
+    slot?: string;
+    mode?: string;
+    symptoms?: string;
+    reschedule_notice?: string;
   }
 ): Promise<PatientBooking> => {
   const url = `${API_BASE_URL}/api/bookings/${bookingId}`;
@@ -186,7 +205,12 @@ export const updateBooking = async (
   if (!res.ok) {
     const detail = body?.detail;
     const message = Array.isArray(detail)
-      ? detail.map((d: any) => d?.msg ?? String(d)).join("; ")
+      ? detail
+          .map((d: any) => {
+            const loc = Array.isArray(d?.loc) ? d.loc.filter((x: any) => x !== "body").join(".") : "";
+            return `${loc ? loc + ": " : ""}${d?.msg ?? String(d)}`;
+          })
+          .join("; ")
       : detail ?? "Failed to update appointment";
     throw new Error(message);
   }

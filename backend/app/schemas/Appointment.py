@@ -1,6 +1,6 @@
-from datetime import date, datetime, time
+﻿from datetime import date as DateType, datetime, time
 from typing import List, Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ALLOWED_OUTCOMES = (
     "",
@@ -16,7 +16,7 @@ class AppointmentRequestCreate(BaseModel):
     patient_name: str = Field(min_length=1, max_length=80)
     patient_phone: str = Field(min_length=6, max_length=20)
     patient_email: str = Field(min_length=5, max_length=120)
-    date: date
+    date: DateType
     slot: str = Field(min_length=1, max_length=20)
     mode: str = Field(min_length=1, max_length=20)
     symptoms: str = Field(default="", max_length=800)
@@ -28,7 +28,7 @@ class AppointmentRequestOut(BaseModel):
     patient_name: str
     patient_phone: str
     patient_email: str
-    date: date
+    date: DateType
     slot: str
     mode: str
     symptoms: str = ""
@@ -41,12 +41,13 @@ class AppointmentRequestOut(BaseModel):
     doctor_note: str = ""
     doctor_media_url: str = ""
     doctor_media_name: str = ""
+    reschedule_notice: str = ""
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class AppointmentUpdate(BaseModel):
-    """Patient or doctor can mark outcome; doctor can also add notes/media URL."""
+    """Patient/doctor outcome marks, doctor notes, or patient reschedule fields."""
     outcome: Optional[str] = None
     outcome_note: Optional[str] = Field(default=None, max_length=800)
     marked_by: Optional[Literal["patient", "doctor"]] = None
@@ -54,16 +55,47 @@ class AppointmentUpdate(BaseModel):
     doctor_media_url: Optional[str] = Field(default=None, max_length=1000)
     doctor_media_name: Optional[str] = Field(default=None, max_length=255)
     status: Optional[str] = None
+    doctor_id: Optional[str] = None
+    patient_name: Optional[str] = Field(default=None, max_length=80)
+    patient_phone: Optional[str] = Field(default=None, max_length=20)
+    patient_email: Optional[str] = Field(default=None, max_length=120)
+    date: Optional[DateType] = None
+    slot: Optional[str] = Field(default=None, max_length=20)
+    mode: Optional[str] = Field(default=None, max_length=20)
+    symptoms: Optional[str] = Field(default=None, max_length=800)
+    reschedule_notice: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator(
+        "doctor_id",
+        "patient_name",
+        "patient_phone",
+        "patient_email",
+        "slot",
+        "mode",
+        "symptoms",
+        "outcome",
+        "outcome_note",
+        "doctor_note",
+        "doctor_media_url",
+        "doctor_media_name",
+        "status",
+        mode="before",
+    )
+    @classmethod
+    def blank_to_none(cls, v):
+        if isinstance(v, str) and v.strip() == "":
+            return None
+        return v
 
 
 class AvailabilityCheck(BaseModel):
     doctor_id: str
-    date: date
+    date: DateType
     slot: str
     available: bool
 
 
 class AvailableSlotsResponse(BaseModel):
     doctor_id: str
-    date: date
+    date: DateType
     slots: List[str]

@@ -7,6 +7,7 @@ import HeroCarousel from "../components/home/HeroCarousel";
 import QuickActions from "../components/home/QuickActions";
 import ConsultBanner from "../components/home/ConsultBanner";
 import AppointmentsBanner from "../components/home/AppointmentsBanner";
+import UpcomingAppointmentCard from "../components/home/UpcomingAppointmentCard";
 import ConsultForGrid from "../components/home/ConsultForGrid";
 import WhatsAppHelpBar from "../components/home/WhatsAppHelpBar";
 import HealthStoryBot from "../components/common/HealthStoryBot";
@@ -35,6 +36,7 @@ const HomeScreen = () => {
 
         <View style={styles.bodyContent}>
           <QuickActions />
+          <UpcomingAppointmentCard />
           <ConsultForGrid />
           <AppointmentsBanner />
           <ConsultBanner />
@@ -42,7 +44,7 @@ const HomeScreen = () => {
         </View>
       </ScrollView>
 
-      <FloatingCallFab mode="emergency" side="left" />
+      <FloatingCallFab mode="emergency" stackIndex={1} />
       <HealthStoryBot />
     </View>
   );

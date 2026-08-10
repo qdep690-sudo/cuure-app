@@ -20,10 +20,10 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors } from "../../styles/colors";
 import DoctorSearchModal from "../../screens/Doctorsearchmodal";
 
-const FAB_SIZE = 60;
+const FAB_SIZE = 56;
 const CLOSE_SIZE = 22;
-const EDGE = 12;
-const TAB_CLEARANCE = 100;
+const EDGE = 16;
+const TAB_CLEARANCE = 96;
  
 // ─── Gemini API config ────────────────────────────────────────────────────────
 // Replace with your actual key from https://aistudio.google.com/app/apikey
@@ -111,7 +111,7 @@ const HealthStoryBot: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [targetSpec, setTargetSpec] = useState<string | undefined>(undefined);
 
-  const defaultX = Math.max(EDGE, screenW - FAB_SIZE - 20);
+  const defaultX = Math.max(EDGE, screenW - FAB_SIZE - EDGE);
   const defaultY = Math.max(EDGE, screenH - FAB_SIZE - TAB_CLEARANCE);
   const pan = useRef(new Animated.ValueXY({ x: defaultX, y: defaultY })).current;
   const lastPos = useRef({ x: defaultX, y: defaultY });
@@ -466,16 +466,15 @@ const styles = StyleSheet.create({
   fabBubble: {
     width: FAB_SIZE,
     height: FAB_SIZE,
-    borderRadius: 20,
+    borderRadius: FAB_SIZE / 2,
     backgroundColor: colors.secondary,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 2,
-    borderColor: colors.primary,
+    borderWidth: 0,
     shadowColor: colors.secondary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
     elevation: 10,
   },
   fabClose: {

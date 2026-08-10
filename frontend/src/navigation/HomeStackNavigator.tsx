@@ -4,12 +4,15 @@ import HomeScreen from "../screens/HomeScreen";
 import PrescriptionsReportsScreen from "../screens/PrescriptionsReportsScreen";
 import AppointmentsHistoryScreen from "../screens/AppointmentsHistoryScreen";
 import DoctorsBySpecializationScreen from "../screens/Doctorsbyspecializationscreen";
+import RescheduleScreen from "../screens/RescheduleScreen";
+import type { PatientBooking } from "../services/bookingApi";
 
 export type HomeStackParamList = {
   HomeMain: undefined;
   PrescriptionsReports: undefined;
   AppointmentsHistory: undefined;
   DoctorsBySpecialization: { specialization: string };
+  Reschedule: { booking: PatientBooking };
 };
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -42,6 +45,14 @@ const HomeStackNavigator = () => {
         name="DoctorsBySpecialization"
         component={DoctorsBySpecializationScreen}
         options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Reschedule"
+        component={RescheduleScreen}
+        options={{
+          title: "Reschedule",
+          headerShown: true,
+        }}
       />
     </Stack.Navigator>
   );

@@ -2,10 +2,9 @@ import React, { useRef } from "react";
 import {
   Animated,
   Linking,
-  PanResponder,
   Platform,
+  Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -14,20 +13,29 @@ import { colors } from "../../styles/colors";
 
 export const SUPPORT_PHONE = "7483068353";
 
-const FAB_SIZE = 60;
-const EDGE = 12;
-const TAB_CLEARANCE = 100;
+const FAB_SIZE = 56;
+const EDGE = 16;
+/** Space above tab bar for the lower (chat) FAB */
+export const FAB_STACK_BOTTOM = 96;
+/** Gap between stacked FABs */
+export const FAB_STACK_GAP = 12;
 
-type Mode = "emergency" | "support";
+type Mode = "emergency" | "support" | "whatsapp";
 
 type Props = {
-  /** Patient: emergency. Doctor / caretaker: support. */
+  /**
+   * emergency / whatsapp = patient (green, above chatbot)
+   * support = doctor/care (green/help, bottom-right alone or above nothing)
+   */
   mode?: Mode;
-  /** Prefer left so it doesn't cover the health-story bot on the right. */
-  side?: "left" | "right";
+  /**
+   * 0 = bottom of stack (same row as chatbot default)
+   * 1 = one slot above chatbot (phone on website layout)
+   */
+  stackIndex?: number;
 };
 
-async function dial(phone: string) {
+async function openTel(phone: string) {
   const tel = `tel:${phone}`;
   try {
     if (Platform.OS === "web") {
@@ -36,52 +44,40 @@ async function dial(phone: string) {
     }
     await Linking.openURL(tel);
   } catch {
-    if (Platform.OS === "web") {
-      window.alert(`Call ${phone}`);
-    }
+    if (Platform.OS === "web") window.alert(`Call ${phone}`);
+  }
+}
+
+async function openWhatsApp(phone: string) {
+  const waUrl = `whatsapp://send?phone=91${phone}`;
+  const webUrl = `https://wa.me/91${phone}`;
+  try {
+    const supported = await Linking.canOpenURL(waUrl);
+    await Linking.openURL(supported ? waUrl : webUrl);
+  } catch {
+    await Linking.openURL(webUrl);
   }
 }
 
 /**
- * Floating call button (draggable), same idea as the health-story cat bot.
+ * Fixed bottom-right floating call / WhatsApp button.
+ * Stacks above the health chatbot when stackIndex=1 (website layout).
  */
 export default function FloatingCallFab({
-  mode = "emergency",
-  side = "left",
+  mode = "whatsapp",
+  stackIndex = 1,
 }: Props) {
-  const { width: screenW, height: screenH } = useWindowDimensions();
-  const isEmergency = mode === "emergency";
-
-  const defaultX =
-    side === "left"
-      ? EDGE + 8
-      : Math.max(EDGE, screenW - FAB_SIZE - 20);
-  const defaultY = Math.max(EDGE, screenH - FAB_SIZE - TAB_CLEARANCE);
-
-  const pan = useRef(new Animated.ValueXY({ x: defaultX, y: defaultY })).current;
-  const lastPos = useRef({ x: defaultX, y: defaultY });
-  const dragged = useRef(false);
+  const { height: screenH } = useWindowDimensions();
   const pulse = useRef(new Animated.Value(1)).current;
 
-  React.useEffect(() => {
-    const nextX =
-      side === "left"
-        ? Math.min(lastPos.current.x, screenW / 2)
-        : Math.min(lastPos.current.x, screenW - FAB_SIZE - EDGE);
-    const nextY = Math.min(lastPos.current.y, screenH - FAB_SIZE - EDGE);
-    const clamped = {
-      x: Math.max(EDGE, nextX),
-      y: Math.max(EDGE, nextY),
-    };
-    lastPos.current = clamped;
-    pan.setValue(clamped);
-  }, [screenW, screenH, pan, side]);
+  const bottom =
+    FAB_STACK_BOTTOM + stackIndex * (FAB_SIZE + FAB_STACK_GAP);
 
   React.useEffect(() => {
     const anim = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, {
-          toValue: 1.06,
+          toValue: 1.05,
           duration: 900,
           useNativeDriver: true,
         }),
@@ -96,82 +92,55 @@ export default function FloatingCallFab({
     return () => anim.stop();
   }, [pulse]);
 
-  const clamp = (x: number, y: number) => ({
-    x: Math.min(Math.max(EDGE, x), screenW - FAB_SIZE - EDGE),
-    y: Math.min(Math.max(EDGE, y), screenH - FAB_SIZE - EDGE),
-  });
+  const onPress = () => {
+    if (mode === "whatsapp") {
+      openWhatsApp(SUPPORT_PHONE);
+      return;
+    }
+    openTel(SUPPORT_PHONE);
+  };
 
-  const dialRef = useRef(() => dial(SUPPORT_PHONE));
-  dialRef.current = () => dial(SUPPORT_PHONE);
-  const clampRef = useRef(clamp);
-  clampRef.current = clamp;
+  const icon =
+    mode === "support"
+      ? ("headset" as const)
+      : mode === "emergency"
+        ? ("phone-alert" as const)
+        : ("whatsapp" as const);
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, g) =>
-        Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4,
-      onPanResponderGrant: () => {
-        dragged.current = false;
-        pan.setOffset({ x: lastPos.current.x, y: lastPos.current.y });
-        pan.setValue({ x: 0, y: 0 });
-      },
-      onPanResponderMove: (_, g) => {
-        if (Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6) dragged.current = true;
-        pan.setValue({ x: g.dx, y: g.dy });
-      },
-      onPanResponderRelease: (_, g) => {
-        pan.flattenOffset();
-        const next = clampRef.current(
-          lastPos.current.x + g.dx,
-          lastPos.current.y + g.dy
-        );
-        lastPos.current = next;
-        Animated.spring(pan, {
-          toValue: next,
-          useNativeDriver: false,
-          friction: 7,
-          tension: 80,
-        }).start();
-        if (!dragged.current) dialRef.current();
-      },
-    })
-  ).current;
-
-  const label = isEmergency ? "SOS" : "Help";
-  const a11y = isEmergency
-    ? `Emergency call ${SUPPORT_PHONE}`
-    : `Support call ${SUPPORT_PHONE}`;
+  const a11y =
+    mode === "support"
+      ? `Support call ${SUPPORT_PHONE}`
+      : mode === "emergency"
+        ? `Emergency call ${SUPPORT_PHONE}`
+        : `WhatsApp ${SUPPORT_PHONE}`;
 
   return (
     <Animated.View
+      pointerEvents="box-none"
       style={[
         styles.fabWrap,
         {
-          transform: [
-            { translateX: pan.x },
-            { translateY: pan.y },
-            { scale: pulse },
-          ],
+          right: EDGE,
+          bottom: Math.min(bottom, Math.max(EDGE, screenH - FAB_SIZE - EDGE)),
+          transform: [{ scale: pulse }],
         },
       ]}
-      {...panResponder.panHandlers}
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
     >
-      <View
+      <Pressable
+        onPress={onPress}
         style={[
           styles.fabBubble,
-          isEmergency ? styles.emergencyBubble : styles.supportBubble,
+          mode === "support"
+            ? styles.supportBubble
+            : mode === "emergency"
+              ? styles.emergencyBubble
+              : styles.phoneBubble,
         ]}
+        accessibilityRole="button"
+        accessibilityLabel={a11y}
       >
-        <MaterialCommunityIcons
-          name={isEmergency ? "phone-alert" : "headset"}
-          size={26}
-          color="#fff"
-        />
-        <Text style={styles.fabLabel}>{label}</Text>
-      </View>
+        <MaterialCommunityIcons name={icon} size={28} color="#fff" />
+      </Pressable>
     </Animated.View>
   );
 }
@@ -179,8 +148,6 @@ export default function FloatingCallFab({
 const styles = StyleSheet.create({
   fabWrap: {
     position: "absolute",
-    top: 0,
-    left: 0,
     width: FAB_SIZE,
     height: FAB_SIZE,
     zIndex: 998,
@@ -188,15 +155,17 @@ const styles = StyleSheet.create({
   fabBubble: {
     width: FAB_SIZE,
     height: FAB_SIZE,
-    borderRadius: 20,
+    borderRadius: FAB_SIZE / 2,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "#fff",
-    shadowOffset: { width: 0, height: 8 },
+    shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.28,
-    shadowRadius: 14,
+    shadowRadius: 12,
     elevation: 10,
+  },
+  phoneBubble: {
+    backgroundColor: "#25D366",
+    shadowColor: "#25D366",
   },
   emergencyBubble: {
     backgroundColor: "#EF4444",
@@ -205,12 +174,5 @@ const styles = StyleSheet.create({
   supportBubble: {
     backgroundColor: colors.secondary,
     shadowColor: colors.secondary,
-  },
-  fabLabel: {
-    marginTop: 1,
-    fontSize: 9,
-    fontWeight: "800",
-    color: "#fff",
-    letterSpacing: 0.3,
   },
 });

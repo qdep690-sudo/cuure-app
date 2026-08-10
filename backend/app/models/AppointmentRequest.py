@@ -36,6 +36,8 @@ class AppointmentRequest(Base):
     doctor_note = Column(Text, nullable=False, default="")
     doctor_media_url = Column(String, nullable=False, default="")
     doctor_media_name = Column(String, nullable=False, default="")
+    # Shown on doctor inbox when patient reschedules
+    reschedule_notice = Column(String, nullable=False, default="")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     doctor = relationship("Doctor", back_populates="requests")

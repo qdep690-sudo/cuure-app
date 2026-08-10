@@ -50,6 +50,7 @@ def _to_booking_out(row: AppointmentRequest) -> AppointmentRequestOut:
         doctor_note=getattr(row, "doctor_note", "") or "",
         doctor_media_url=getattr(row, "doctor_media_url", "") or "",
         doctor_media_name=getattr(row, "doctor_media_name", "") or "",
+        reschedule_notice=getattr(row, "reschedule_notice", "") or "",
     )
 
 
@@ -80,17 +81,22 @@ def _slot_within_doctor_availability(doctor: Doctor, slot: str) -> bool:
     return doctor.available_from <= slot_time < doctor.available_to
 
 
-def _slot_is_free(db: Session, doctor_id: str, d, slot: str) -> bool:
-    existing = (
-        db.query(AppointmentRequest)
-        .filter(
-            AppointmentRequest.doctor_id == doctor_id,
-            AppointmentRequest.date == d,
-            AppointmentRequest.slot == slot,
-            AppointmentRequest.status != "cancelled",
-        )
-        .first()
+def _slot_is_free(
+    db: Session,
+    doctor_id: str,
+    d,
+    slot: str,
+    exclude_booking_id: Optional[int] = None,
+) -> bool:
+    q = db.query(AppointmentRequest).filter(
+        AppointmentRequest.doctor_id == doctor_id,
+        AppointmentRequest.date == d,
+        AppointmentRequest.slot == slot,
+        AppointmentRequest.status != "cancelled",
     )
+    if exclude_booking_id is not None:
+        q = q.filter(AppointmentRequest.id != exclude_booking_id)
+    existing = q.first()
     return existing is None
 
 
@@ -265,6 +271,64 @@ def update_booking(
 
     if payload.status is not None:
         booking.status = payload.status.strip()
+
+    # Reschedule / edit core appointment fields
+    schedule_changing = any(
+        getattr(payload, field) is not None
+        for field in ("doctor_id", "date", "slot", "mode", "symptoms", "patient_name", "patient_phone", "patient_email")
+    )
+    if schedule_changing:
+        if (booking.outcome or "") in MISSED_OUTCOMES or (booking.outcome or "") == "completed":
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot reschedule a cancelled or consulted visit",
+            )
+
+        new_doctor_id = payload.doctor_id or booking.doctor_id
+        new_date = payload.date if payload.date is not None else booking.date
+        new_slot = payload.slot.strip() if payload.slot is not None else booking.slot
+        new_mode = payload.mode.strip() if payload.mode is not None else booking.mode
+
+        doctor = db.get(Doctor, new_doctor_id)
+        if not doctor:
+            raise HTTPException(status_code=404, detail="Doctor not found")
+
+        if not _slot_within_doctor_availability(doctor, new_slot):
+            raise HTTPException(status_code=400, detail="Doctor not available at this time")
+
+        if not _slot_is_free(db, new_doctor_id, new_date, new_slot, exclude_booking_id=booking.id):
+            raise HTTPException(status_code=400, detail="That slot is already booked")
+
+        old_summary = f"{booking.date} | {booking.slot} | {booking.mode}"
+        if booking.doctor_id != new_doctor_id and booking.doctor:
+            old_summary = f"{booking.doctor.name} | {old_summary}"
+
+        booking.doctor_id = new_doctor_id
+        booking.date = new_date
+        booking.slot = new_slot
+        booking.mode = new_mode
+        if payload.symptoms is not None:
+            booking.symptoms = payload.symptoms.strip()
+        if payload.patient_name is not None:
+            booking.patient_name = payload.patient_name.strip()
+        if payload.patient_phone is not None:
+            booking.patient_phone = payload.patient_phone.strip()
+        if payload.patient_email is not None:
+            booking.patient_email = payload.patient_email.strip()
+        booking.status = "confirmed"
+        booking.reschedule_notice = (
+            f"Patient rescheduled | was {old_summary} | now {new_date} | {new_slot} | {new_mode}"
+        )
+        logger.info(
+            "Rescheduled booking id=%s doctor=%s date=%s slot=%s",
+            booking_id,
+            new_doctor_id,
+            new_date,
+            new_slot,
+        )
+
+    if payload.reschedule_notice is not None:
+        booking.reschedule_notice = payload.reschedule_notice.strip()
 
     db.commit()
     booking = _load_booking(db, booking_id)

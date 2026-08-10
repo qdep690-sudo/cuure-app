@@ -63,25 +63,29 @@ def list_doctors(
 def get_available_slots(
     doctor_id: str,
     date: date_cls = Query(...),
+    exclude_booking_id: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
-    logger.info("Fetching slots doctor_id=%s date=%s", doctor_id, date)
+    logger.info(
+        "Fetching slots doctor_id=%s date=%s exclude=%s",
+        doctor_id,
+        date,
+        exclude_booking_id,
+    )
     doctor = db.get(Doctor, doctor_id)
 
     if not doctor:
         logger.warning("Doctor not found: %s", doctor_id)
         raise HTTPException(status_code=404, detail="Doctor not found")
 
-    booked_slots = {
-        row.slot
-        for row in db.query(AppointmentRequest)
-        .filter(
-            AppointmentRequest.doctor_id == doctor_id,
-            AppointmentRequest.date == date,
-            AppointmentRequest.status != "cancelled",
-        )
-        .all()
-    }
+    booked_q = db.query(AppointmentRequest).filter(
+        AppointmentRequest.doctor_id == doctor_id,
+        AppointmentRequest.date == date,
+        AppointmentRequest.status != "cancelled",
+    )
+    if exclude_booking_id is not None:
+        booked_q = booked_q.filter(AppointmentRequest.id != exclude_booking_id)
+    booked_slots = {row.slot for row in booked_q.all()}
 
     start_dt = datetime.combine(date, doctor.available_from)
     end_dt = datetime.combine(date, doctor.available_to)

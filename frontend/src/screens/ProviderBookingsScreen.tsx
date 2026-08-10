@@ -52,6 +52,7 @@ type UnifiedBooking = {
   doctorNote: string;
   doctorMediaUrl: string;
   doctorMediaName: string;
+  rescheduleNotice: string;
   isDoctorBooking: boolean;
 };
 
@@ -91,6 +92,7 @@ const mapDoctorRow = (b: DoctorBooking): UnifiedBooking => ({
   doctorNote: b.doctor_note || "",
   doctorMediaUrl: b.doctor_media_url || "",
   doctorMediaName: b.doctor_media_name || "",
+  rescheduleNotice: b.reschedule_notice || "",
   isDoctorBooking: true,
 });
 
@@ -160,6 +162,7 @@ const ProviderBookingsScreen = () => {
       doctorNote: "",
       doctorMediaUrl: "",
       doctorMediaName: "",
+      rescheduleNotice: "",
       isDoctorBooking: false,
     }));
   }, [isDoctor, doctorRows, careRows]);
@@ -375,8 +378,46 @@ const ProviderBookingsScreen = () => {
                       {formatDate(b.date)} · {b.slot}
                     </Text>
                   </View>
-                  <View style={styles.statusPill}>
-                    <Text style={styles.statusText}>{status.label}</Text>
+                  <View style={styles.statusActions}>
+                    <Pressable
+                      style={styles.iconBtn}
+                      onPress={() => {
+                        if (!b.patientPhone) {
+                          Alert.alert("No phone", "Patient phone not available");
+                          return;
+                        }
+                        Linking.openURL(`tel:${b.patientPhone}`);
+                      }}
+                      accessibilityLabel="Call patient"
+                    >
+                      <MaterialCommunityIcons
+                        name="phone"
+                        size={16}
+                        color={colors.primary}
+                      />
+                    </Pressable>
+                    <Pressable
+                      style={styles.iconBtn}
+                      onPress={() => {
+                        if (!b.patientPhone) {
+                          Alert.alert("No phone", "Patient phone not available");
+                          return;
+                        }
+                        const digits = b.patientPhone.replace(/\D/g, "");
+                        const wa = `https://wa.me/91${digits.replace(/^91/, "")}`;
+                        Linking.openURL(wa);
+                      }}
+                      accessibilityLabel="Message patient"
+                    >
+                      <MaterialCommunityIcons
+                        name="message-text-outline"
+                        size={16}
+                        color={colors.primary}
+                      />
+                    </Pressable>
+                    <View style={styles.statusPill}>
+                      <Text style={styles.statusText}>{status.label}</Text>
+                    </View>
                   </View>
                 </Pressable>
 
@@ -404,6 +445,34 @@ const ProviderBookingsScreen = () => {
                       color={colors.primary}
                     />
                     <Text style={styles.rowText}>{b.extra}</Text>
+                  </View>
+                )}
+                {!!b.rescheduleNotice && (
+                  <View style={styles.rescheduleBanner}>
+                    <MaterialCommunityIcons
+                      name="calendar-alert"
+                      size={16}
+                      color="#B45309"
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rescheduleTitle}>Patient rescheduled</Text>
+                      <Text style={styles.rescheduleText}>{b.rescheduleNotice}</Text>
+                    </View>
+                    <Pressable
+                      onPress={async () => {
+                        try {
+                          const updated = await updateBooking(b.rawId, {
+                            reschedule_notice: "",
+                          });
+                          applyDoctorUpdate(updated);
+                        } catch (e: any) {
+                          notifyUser("Update failed", e?.message ?? "Try again");
+                        }
+                      }}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.rescheduleDismiss}>Got it</Text>
+                    </Pressable>
                   </View>
                 )}
                 {!!b.doctorNote && (
@@ -564,7 +633,7 @@ const ProviderBookingsScreen = () => {
           })}
         </ScrollView>
       )}
-      <FloatingCallFab mode="support" side="right" />
+      <FloatingCallFab mode="support" stackIndex={0} />
     </SafeAreaView>
   );
 };
@@ -665,12 +734,26 @@ const styles = StyleSheet.create({
   patientInitials: { color: colors.primary, fontWeight: "800", fontSize: 13 },
   patientName: { fontWeight: "700", color: colors.text, fontSize: 15 },
   meta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  statusActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 0,
+  },
+  iconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   statusPill: {
     backgroundColor: colors.successSoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
-    maxWidth: 140,
+    maxWidth: 120,
   },
   statusText: {
     color: colors.successDark,
@@ -696,6 +779,33 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   notePreview: { marginTop: 4, fontSize: 12, color: colors.textMuted },
+  rescheduleBanner: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    backgroundColor: "#FFFBEB",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+    borderRadius: 10,
+    padding: 10,
+  },
+  rescheduleTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#B45309",
+  },
+  rescheduleText: {
+    marginTop: 2,
+    fontSize: 12,
+    color: "#92400E",
+    lineHeight: 16,
+  },
+  rescheduleDismiss: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.primary,
+  },
   mediaLink: {
     marginTop: 4,
     fontSize: 12,

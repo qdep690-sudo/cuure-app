@@ -33,6 +33,7 @@ export type DoctorBooking = {
   doctor_note?: string;
   doctor_media_url?: string;
   doctor_media_name?: string;
+  reschedule_notice?: string;
 };
 
 export type CareBooking = {

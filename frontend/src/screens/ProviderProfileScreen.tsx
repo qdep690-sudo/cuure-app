@@ -441,7 +441,7 @@ const ProviderProfileScreen = () => {
           </Text>
         </ScrollView>
       )}
-      <FloatingCallFab mode="support" side="right" />
+      <FloatingCallFab mode="support" stackIndex={0} />
     </SafeAreaView>
   );
 };

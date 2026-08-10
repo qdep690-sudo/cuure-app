@@ -292,7 +292,7 @@ const ProfileScreen = () => {
           Cuure Health · Profile
         </Text>
       </ScrollView>
-      <FloatingCallFab mode="emergency" side="right" />
+      <FloatingCallFab mode="emergency" stackIndex={0} />
     </SafeAreaView>
   );
 };
