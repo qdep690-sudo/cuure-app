@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CommonActions, RouteProp } from "@react-navigation/native";
+import { RouteProp, StackActions } from "@react-navigation/native";
 import {
   Avatar,
   Button,
@@ -54,7 +54,13 @@ type BookingScreenProps = {
   route: RouteProp<BookingRouteParams, "Booking">;
   navigation: {
     goBack: () => void;
-    navigate: (screen: string) => void;
+    navigate: (screen: string, params?: object) => void;
+    dispatch: (action: any) => void;
+    getParent?: () =>
+      | {
+          navigate: (screen: string, params?: object) => void;
+        }
+      | undefined;
   };
 };
 
@@ -165,6 +171,11 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     }
   };
 
+  const onBackToHome = () => {
+    navigation.dispatch(StackActions.popToTop());
+    navigation.getParent?.()?.navigate("Home", { screen: "HomeMain" });
+  };
+
   if (confirmed) {
     return (
       <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
@@ -218,14 +229,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
             style={styles.doneBtn}
             contentStyle={{ height: 50 }}
             labelStyle={{ fontWeight: "700" }}
-            onPress={() => {
-              navigation.dispatch(
-                CommonActions.navigate({
-                  name: "Home",
-                  params: { screen: "HomeMain" },
-                })
-              );
-            }}
+            onPress={onBackToHome}
           >
             Back to Home Page
           </Button>

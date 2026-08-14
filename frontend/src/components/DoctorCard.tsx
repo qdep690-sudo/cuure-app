@@ -102,7 +102,7 @@ export default function DoctorCard({
             <Button
               mode="outlined"
               compact
-              icon="information-outline"
+              icon="account-circle-outline"
               style={styles.secondaryBtn}
               labelStyle={styles.secondaryLabel}
               onPress={() => onPress?.(doctor)}

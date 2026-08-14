@@ -2,28 +2,35 @@ import React from "react";
 import { View, StyleSheet, TouchableOpacity } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { Text, Surface, useTheme } from "react-native-paper";
+import { Text, Surface } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ProviderBookingsScreen from "../screens/ProviderBookingsScreen";
 import ProviderProfileScreen from "../screens/ProviderProfileScreen";
+import DoctorHomeScreen from "../screens/DoctorHomeScreen";
+import CareHomeScreen from "../screens/CareHomeScreen";
 import { useSession } from "../context/SessionContext";
+import { colors } from "../styles/colors";
 
 const Tab = createBottomTabNavigator();
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { session } = useSession();
   const isDoctor = session?.role === "doctor";
 
   const labels: Record<string, { active: IconName; inactive: IconName; label: string }> = {
+    Home: {
+      active: "home",
+      inactive: "home-outline",
+      label: "Home",
+    },
     Bookings: {
       active: "calendar-check",
       inactive: "calendar-check-outline",
-      label: isDoctor ? "Appointments" : "Care jobs",
+      label: "Appointments",
     },
     Account: {
       active: "account",
@@ -37,8 +44,12 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
       <Surface style={styles.bar} elevation={4}>
         {state.routes.map((route, index) => {
           const focused = state.index === index;
-          const config = labels[route.name];
-          const color = focused ? theme.colors.primary : theme.colors.onSurfaceVariant;
+          const config = labels[route.name] ?? {
+            active: "circle",
+            inactive: "circle-outline",
+            label: route.name,
+          };
+          const color = focused ? colors.onDark : colors.textMuted;
           return (
             <TouchableOpacity
               key={route.key}
@@ -47,7 +58,7 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
               }}
               style={[
                 styles.item,
-                focused && { backgroundColor: theme.colors.primaryContainer },
+                focused && styles.itemActive,
               ]}
               activeOpacity={0.85}
             >
@@ -56,7 +67,7 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
                 size={22}
                 color={color}
               />
-              <Text variant="labelSmall" style={{ color, fontWeight: "700", marginTop: 2 }}>
+              <Text variant="labelSmall" style={[styles.label, { color }]}> 
                 {config.label}
               </Text>
             </TouchableOpacity>
@@ -68,11 +79,16 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
 }
 
 export default function ProviderNavigation() {
+  const { session } = useSession();
+  const isDoctor = session?.role === "doctor";
+
   return (
     <Tab.Navigator
+      initialRouteName="Home"
       tabBar={(props) => <ProviderTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
+      <Tab.Screen name="Home" component={isDoctor ? DoctorHomeScreen : CareHomeScreen} />
       <Tab.Screen name="Bookings" component={ProviderBookingsScreen} />
       <Tab.Screen name="Account" component={ProviderProfileScreen} />
     </Tab.Navigator>
@@ -82,22 +98,36 @@ export default function ProviderNavigation() {
 const styles = StyleSheet.create({
   wrap: {
     position: "absolute",
-    left: 16,
-    right: 16,
+    left: 14,
+    right: 14,
     bottom: 0,
   },
   bar: {
     flexDirection: "row",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 28,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    backgroundColor: colors.white,
+    borderRadius: 24,
+    paddingVertical: 9,
+    paddingHorizontal: 9,
+    shadowColor: "#0B1A37",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.14,
+    shadowRadius: 22,
+    elevation: 16,
   },
   item: {
     flex: 1,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: 18,
+    gap: 6,
+  },
+  itemActive: {
+    backgroundColor: colors.primary,
+  },
+  label: {
+    fontWeight: "700",
+    marginTop: 1,
   },
 });

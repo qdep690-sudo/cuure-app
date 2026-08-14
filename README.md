@@ -75,11 +75,11 @@ npm install --legacy-peer-deps
 Create `frontend/.env` if needed:
 
 ```env
-EXPO_PUBLIC_API_BASE_URL=http://YOUR_LOCAL_IP:8000/api
+EXPO_PUBLIC_API_BASE_URL=http://localhost:8000/api
 EXPO_PUBLIC_GEMINI_API_KEY=your_key_here
 ```
 
-Use your machine’s LAN IP (not `localhost`) when testing on a physical device.
+Use your machine’s LAN IP instead of `localhost` only when testing on a physical device.
 
 ```bash
 npm start

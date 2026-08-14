@@ -12,9 +12,7 @@ import {
 } from "react-native";
 import DoctorCard from "../components/DoctorCard";
 import type { Doctor } from "../services/api";
-
-// ✅ Change this to your backend URL
-const BASE_URL = "http://localhost:8000";
+import { API_ROOT_URL } from "../services/apiConfig";
 
 type DoctorsProfileProps = {
   navigation: {
@@ -36,7 +34,7 @@ const DoctorsProfile = ({ navigation }: DoctorsProfileProps) => {
     setLoading(true);
     setError("");
 
-    fetch(`${BASE_URL}/api/doctors`)
+    fetch(`${API_ROOT_URL}/api/doctors`)
       .then((res) => {
         if (!res.ok) throw new Error(`Server error: ${res.status}`);
         return res.json();
@@ -96,7 +94,7 @@ const DoctorsProfile = ({ navigation }: DoctorsProfileProps) => {
           onPress={() => {
             setLoading(true);
             setError("");
-            fetch(`${BASE_URL}/api/doctors`)
+            fetch(`${API_ROOT_URL}/api/doctors`)
               .then((res) => res.json())
               .then((data) => {
                 const list = Array.isArray(data) ? data : data.results ?? data.doctors ?? [];

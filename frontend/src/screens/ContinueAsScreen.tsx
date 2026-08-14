@@ -121,7 +121,7 @@ const ContinueAsScreen = () => {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.roleTitle}>Nurse / Caretaker</Text>
-              <Text style={styles.roleHint}>See care bookings & patient needs</Text>
+              <Text style={styles.roleHint}>See appointments, schedule, and patient needs</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={22} color={colors.gray} />
           </Pressable>

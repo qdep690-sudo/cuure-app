@@ -81,7 +81,7 @@ export default function NurseCard({
           <Button
             mode="outlined"
             compact
-            icon="information-outline"
+            icon="account-circle-outline"
             style={styles.secondaryBtn}
             labelStyle={styles.btnLabel}
             onPress={() => onPress?.(nurse)}
