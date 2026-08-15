@@ -13,10 +13,10 @@ import { colors } from "../../styles/colors";
 
 export const SUPPORT_PHONE = "7483068353";
 
-const FAB_SIZE = 56;
+const FAB_SIZE = 50;
 const EDGE = 16;
 /** Space above tab bar for the lower (chat) FAB */
-export const FAB_STACK_BOTTOM = 96;
+export const FAB_STACK_BOTTOM = 112;
 /** Gap between stacked FABs */
 export const FAB_STACK_GAP = 12;
 
@@ -139,7 +139,7 @@ export default function FloatingCallFab({
         accessibilityRole="button"
         accessibilityLabel={a11y}
       >
-        <MaterialCommunityIcons name={icon} size={28} color="#fff" />
+        <MaterialCommunityIcons name={icon} size={24} color="#fff" />
       </Pressable>
     </Animated.View>
   );
@@ -162,6 +162,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.28,
     shadowRadius: 12,
     elevation: 10,
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
   },
   phoneBubble: {
     backgroundColor: "#25D366",
@@ -172,7 +174,7 @@ const styles = StyleSheet.create({
     shadowColor: "#EF4444",
   },
   supportBubble: {
-    backgroundColor: colors.secondary,
-    shadowColor: colors.secondary,
+    backgroundColor: colors.primary,
+    shadowColor: colors.primary,
   },
 });

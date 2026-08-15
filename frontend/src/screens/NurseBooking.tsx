@@ -7,7 +7,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CommonActions, RouteProp } from "@react-navigation/native";
+import { RouteProp, StackActions } from "@react-navigation/native";
 import {
   Avatar,
   Button,
@@ -46,7 +46,16 @@ type Params = {
 
 type Props = {
   route: RouteProp<Params, "NurseBooking">;
-  navigation: { goBack: () => void; navigate: (screen: string) => void };
+  navigation: {
+    goBack: () => void;
+    navigate: (screen: string, params?: object) => void;
+    dispatch: (action: any) => void;
+    getParent?: () =>
+      | {
+          navigate: (screen: string, params?: object) => void;
+        }
+      | undefined;
+  };
 };
 
 const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -182,6 +191,11 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
     }
   };
 
+  const onBackToHome = () => {
+    navigation.dispatch(StackActions.popToTop());
+    navigation.getParent?.()?.navigate("Home", { screen: "HomeMain" });
+  };
+
   if (confirmed) {
     return (
       <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
@@ -236,14 +250,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
             style={styles.doneBtn}
             contentStyle={{ height: 50 }}
             labelStyle={{ fontWeight: "700" }}
-            onPress={() => {
-              navigation.dispatch(
-                CommonActions.navigate({
-                  name: "Home",
-                  params: { screen: "HomeMain" },
-                })
-              );
-            }}
+            onPress={onBackToHome}
           >
             Back to Home Page
           </Button>

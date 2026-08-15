@@ -1,0 +1,852 @@
+[
+  {
+    "id": "apt-0001",
+    "doctorId": "doc-1",
+    "patientName": "Aarav Sharma",
+    "patientEmail": "aarav.sharma100@gmail.com",
+    "patientPhone": "+91987000000",
+    "date": "2026-08-04",
+    "time": "08:30 AM",
+    "type": "Video",
+    "status": "Upcoming",
+    "reason": "Follow-up for blood pressure",
+    "symptoms": [
+      "Headache",
+      "Fatigue"
+    ],
+    "createdAt": "2026-07-26T02:30:00.000Z"
+  },
+  {
+    "id": "apt-0002",
+    "doctorId": "doc-1",
+    "patientName": "Ananya Iyer",
+    "patientEmail": "ananya.iyer101@gmail.com",
+    "patientPhone": "+91987000001",
+    "date": "2026-08-04",
+    "time": "09:00 AM",
+    "type": "In-person",
+    "status": "Completed",
+    "reason": "Persistent cough",
+    "symptoms": [
+      "Cough",
+      "Sore throat"
+    ],
+    "createdAt": "2026-07-25T03:37:00.000Z"
+  },
+  {
+    "id": "apt-0003",
+    "doctorId": "doc-1",
+    "patientName": "Kabir Menon",
+    "patientEmail": "kabir.menon102@gmail.com",
+    "patientPhone": "+91987000002",
+    "date": "2026-08-04",
+    "time": "09:30 AM",
+    "type": "Video",
+    "status": "Cancelled",
+    "reason": "Skin rash consultation",
+    "symptoms": [
+      "Rash",
+      "Itching"
+    ],
+    "createdAt": "2026-07-24T04:44:00.000Z"
+  },
+  {
+    "id": "apt-0004",
+    "doctorId": "doc-1",
+    "patientName": "Diya Rao",
+    "patientEmail": "diya.rao103@gmail.com",
+    "patientPhone": "+91987000003",
+    "date": "2026-08-04",
+    "time": "10:00 AM",
+    "type": "In-person",
+    "status": "Upcoming",
+    "reason": "Routine health checkup",
+    "symptoms": [
+      "Back pain",
+      "Stiffness"
+    ],
+    "createdAt": "2026-07-23T05:51:00.000Z"
+  },
+  {
+    "id": "apt-0005",
+    "doctorId": "doc-1",
+    "patientName": "Riya Nair",
+    "patientEmail": "riya.nair104@gmail.com",
+    "patientPhone": "+91987000004",
+    "date": "2026-08-04",
+    "time": "10:30 AM",
+    "type": "Video",
+    "status": "Completed",
+    "reason": "Migraine episode",
+    "symptoms": [
+      "Thirst",
+      "Fatigue"
+    ],
+    "createdAt": "2026-07-22T06:58:00.000Z"
+  },
+  {
+    "id": "apt-0006",
+    "doctorId": "doc-1",
+    "patientName": "Pooja Patel",
+    "patientEmail": "pooja.patel105@gmail.com",
+    "patientPhone": "+91987000005",
+    "date": "2026-08-04",
+    "time": "11:00 AM",
+    "type": "In-person",
+    "status": "Cancelled",
+    "reason": "Back pain assessment",
+    "symptoms": [
+      "Fever",
+      "Body ache"
+    ],
+    "createdAt": "2026-07-21T08:05:00.000Z"
+  },
+  {
+    "id": "apt-0007",
+    "doctorId": "doc-1",
+    "patientName": "Saanvi Gupta",
+    "patientEmail": "saanvi.gupta106@gmail.com",
+    "patientPhone": "+91987000006",
+    "date": "2026-08-04",
+    "time": "11:30 AM",
+    "type": "Video",
+    "status": "Upcoming",
+    "reason": "Thyroid medication review",
+    "symptoms": [
+      "Nausea",
+      "Acidity"
+    ],
+    "createdAt": "2026-07-20T09:12:00.000Z"
+  },
+  {
+    "id": "apt-0008",
+    "doctorId": "doc-1",
+    "patientName": "Mihir Khan",
+    "patientEmail": "mihir.khan107@gmail.com",
+    "patientPhone": "+91987000007",
+    "date": "2026-08-04",
+    "time": "12:00 PM",
+    "type": "In-person",
+    "status": "Completed",
+    "reason": "Fever and body ache",
+    "symptoms": [
+      "Sneezing",
+      "Runny nose"
+    ],
+    "createdAt": "2026-07-19T10:19:00.000Z"
+  },
+  {
+    "id": "apt-0009",
+    "doctorId": "doc-1",
+    "patientName": "Sneha Singh",
+    "patientEmail": "sneha.singh108@gmail.com",
+    "patientPhone": "+91987000008",
+    "date": "2026-08-04",
+    "time": "02:00 PM",
+    "type": "Video",
+    "status": "Cancelled",
+    "reason": "Diabetes follow-up",
+    "symptoms": [
+      "Chest tightness",
+      "Shortness of breath"
+    ],
+    "createdAt": "2026-07-18T11:26:00.000Z"
+  },
+  {
+    "id": "apt-0010",
+    "doctorId": "doc-1",
+    "patientName": "Varun Verma",
+    "patientEmail": "varun.verma109@gmail.com",
+    "patientPhone": "+91987000009",
+    "date": "2026-08-04",
+    "time": "02:30 PM",
+    "type": "In-person",
+    "status": "Upcoming",
+    "reason": "Joint stiffness",
+    "symptoms": [
+      "Joint pain",
+      "Swelling"
+    ],
+    "createdAt": "2026-07-17T11:33:00.000Z"
+  },
+  {
+    "id": "apt-0011",
+    "doctorId": "doc-1",
+    "patientName": "Priya Deshmukh",
+    "patientEmail": "priya.deshmukh110@gmail.com",
+    "patientPhone": "+91987000010",
+    "date": "2026-08-05",
+    "time": "03:00 PM",
+    "type": "Video",
+    "status": "Completed",
+    "reason": "Stomach discomfort",
+    "symptoms": [
+      "Headache",
+      "Fatigue"
+    ],
+    "createdAt": "2026-07-17T02:40:00.000Z"
+  },
+  {
+    "id": "apt-0012",
+    "doctorId": "doc-1",
+    "patientName": "Harsh Bhat",
+    "patientEmail": "harsh.bhat111@gmail.com",
+    "patientPhone": "+91987000011",
+    "date": "2026-08-05",
+    "time": "03:30 PM",
+    "type": "In-person",
+    "status": "Cancelled",
+    "reason": "Seasonal allergy symptoms",
+    "symptoms": [
+      "Cough",
+      "Sore throat"
+    ],
+    "createdAt": "2026-07-16T03:47:00.000Z"
+  },
+  {
+    "id": "apt-0013",
+    "doctorId": "doc-1",
+    "patientName": "Karan Joshi",
+    "patientEmail": "karan.joshi112@gmail.com",
+    "patientPhone": "+91987000012",
+    "date": "2026-08-05",
+    "time": "04:00 PM",
+    "type": "Video",
+    "status": "Upcoming",
+    "reason": "Chest pain evaluation",
+    "symptoms": [
+      "Rash",
+      "Itching"
+    ],
+    "createdAt": "2026-07-15T04:54:00.000Z"
+  },
+  {
+    "id": "apt-0014",
+    "doctorId": "doc-1",
+    "patientName": "Tanvi Nair",
+    "patientEmail": "tanvi.nair113@gmail.com",
+    "patientPhone": "+91987000013",
+    "date": "2026-08-05",
+    "time": "04:30 PM",
+    "type": "In-person",
+    "status": "Completed",
+    "reason": "Acne treatment follow-up",
+    "symptoms": [
+      "Back pain",
+      "Stiffness"
+    ],
+    "createdAt": "2026-07-14T06:01:00.000Z"
+  },
+  {
+    "id": "apt-0015",
+    "doctorId": "doc-1",
+    "patientName": "Aadhya Sharma",
+    "patientEmail": "aadhya.sharma114@gmail.com",
+    "patientPhone": "+91987000014",
+    "date": "2026-08-05",
+    "time": "05:00 PM",
+    "type": "Video",
+    "status": "Cancelled",
+    "reason": "Vitamin deficiency concerns",
+    "symptoms": [
+      "Thirst",
+      "Fatigue"
+    ],
+    "createdAt": "2026-07-13T07:08:00.000Z"
+  },
+  {
+    "id": "apt-0016",
+    "doctorId": "doc-1",
+    "patientName": "Nikhil Iyer",
+    "patientEmail": "nikhil.iyer115@gmail.com",
+    "patientPhone": "+91987000015",
+    "date": "2026-08-05",
+    "time": "05:30 PM",
+    "type": "In-person",
+    "status": "Upcoming",
+    "reason": "Follow-up for blood pressure",
+    "symptoms": [
+      "Fever",
+      "Body ache"
+    ],
+    "createdAt": "2026-07-12T08:15:00.000Z"
+  },
+  {
+    "id": "apt-0017",
+    "doctorId": "doc-1",
+    "patientName": "Meera Menon",
+    "patientEmail": "meera.menon116@gmail.com",
+    "patientPhone": "+91987000016",
+    "date": "2026-08-05",
+    "time": "06:00 PM",
+    "type": "Video",
+    "status": "Completed",
+    "reason": "Persistent cough",
+    "symptoms": [
+      "Nausea",
+      "Acidity"
+    ],
+    "createdAt": "2026-07-11T09:22:00.000Z"
+  },
+  {
+    "id": "apt-0018",
+    "doctorId": "doc-1",
+    "patientName": "Aditya Gupta",
+    "patientEmail": "aditya.gupta117@gmail.com",
+    "patientPhone": "+91987000017",
+    "date": "2026-08-05",
+    "time": "08:30 AM",
+    "type": "In-person",
+    "status": "Cancelled",
+    "reason": "Skin rash consultation",
+    "symptoms": [
+      "Sneezing",
+      "Runny nose"
+    ],
+    "createdAt": "2026-07-10T10:29:00.000Z"
+  },
+  {
+    "id": "apt-0019",
+    "doctorId": "doc-1",
+    "patientName": "Riya Patel",
+    "patientEmail": "riya.patel118@gmail.com",
+    "patientPhone": "+91987000018",
+    "date": "2026-08-05",
+    "time": "09:00 AM",
+    "type": "Video",
+    "status": "Upcoming",
+    "reason": "Routine health checkup",
+    "symptoms": [
+      "Chest tightness",
+      "Shortness of breath"
+    ],
+    "createdAt": "2026-07-27T10:36:00.000Z"
+  },
+  {
+    "id": "apt-0020",
+    "doctorId": "doc-1",
+    "patientName": "Pallavi Khan",
+    "patientEmail": "pallavi.khan119@gmail.com",
+    "patientPhone": "+91987000019",
+    "date": "2026-08-05",
+    "time": "09:30 AM",
+    "type": "In-person",
+    "status": "Completed",
+    "reason": "Migraine episode",
+    "symptoms": [
+      "Joint pain",
+      "Swelling"
+    ],
+    "createdAt": "2026-07-26T11:43:00.000Z"
+  },
+  {
+    "id": "apt-0021",
+    "doctorId": "doc-1",
+    "patientName": "Aarav Deshmukh",
+    "patientEmail": "aarav.deshmukh120@gmail.com",
+    "patientPhone": "+91987000020",
+    "date": "2026-08-26",
+    "time": "10:00 AM",
+    "type": "Video",
+    "status": "Cancelled",
+    "reason": "Back pain assessment",
+    "symptoms": [
+      "Headache",
+      "Fatigue"
+    ],
+    "createdAt": "2026-08-15T02:50:00.000Z"
+  },
+  {
+    "id": "apt-0022",
+    "doctorId": "doc-1",
+    "patientName": "Ananya Rao",
+    "patientEmail": "ananya.rao121@gmail.com",
+    "patientPhone": "+91987000021",
+    "date": "2026-08-27",
+    "time": "10:30 AM",
+    "type": "In-person",
+    "status": "Upcoming",
+    "reason": "Thyroid medication review",
+    "symptoms": [
+      "Cough",
+      "Sore throat"
+    ],
+    "createdAt": "2026-08-15T03:57:00.000Z"
+  },
+  {
+    "id": "apt-0023",
+    "doctorId": "doc-1",
+    "patientName": "Kabir Sharma",
+    "patientEmail": "kabir.sharma122@gmail.com",
+    "patientPhone": "+91987000022",
+    "date": "2026-08-28",
+    "time": "11:00 AM",
+    "type": "Video",
+    "status": "Completed",
+    "reason": "Fever and body ache",
+    "symptoms": [
+      "Rash",
+      "Itching"
+    ],
+    "createdAt": "2026-08-15T05:04:00.000Z"
+  },
+  {
+    "id": "apt-0024",
+    "doctorId": "doc-1",
+    "patientName": "Diya Iyer",
+    "patientEmail": "diya.iyer123@gmail.com",
+    "patientPhone": "+91987000023",
+    "date": "2026-08-29",
+    "time": "11:30 AM",
+    "type": "In-person",
+    "status": "Cancelled",
+    "reason": "Diabetes follow-up",
+    "symptoms": [
+      "Back pain",
+      "Stiffness"
+    ],
+    "createdAt": "2026-08-15T06:11:00.000Z"
+  },
+  {
+    "id": "apt-0025",
+    "doctorId": "doc-1",
+    "patientName": "Riya Patel",
+    "patientEmail": "riya.patel124@gmail.com",
+    "patientPhone": "+91987000024",
+    "date": "2026-08-30",
+    "time": "12:00 PM",
+    "type": "Video",
+    "status": "Upcoming",
+    "reason": "Joint stiffness",
+    "symptoms": [
+      "Thirst",
+      "Fatigue"
+    ],
+    "createdAt": "2026-08-15T07:18:00.000Z"
+  },
+  {
+    "id": "apt-0026",
+    "doctorId": "doc-1",
+    "patientName": "Pooja Menon",
+    "patientEmail": "pooja.menon125@gmail.com",
+    "patientPhone": "+91987000025",
+    "date": "2026-08-06",
+    "time": "02:00 PM",
+    "type": "In-person",
+    "status": "Completed",
+    "reason": "Stomach discomfort",
+    "symptoms": [
+      "Fever",
+      "Body ache"
+    ],
+    "createdAt": "2026-07-21T08:25:00.000Z"
+  },
+  {
+    "id": "apt-0027",
+    "doctorId": "doc-1",
+    "patientName": "Saanvi Verma",
+    "patientEmail": "saanvi.verma126@gmail.com",
+    "patientPhone": "+91987000026",
+    "date": "2026-08-07",
+    "time": "02:30 PM",
+    "type": "Video",
+    "status": "Cancelled",
+    "reason": "Seasonal allergy symptoms",
+    "symptoms": [
+      "Nausea",
+      "Acidity"
+    ],
+    "createdAt": "2026-07-21T08:32:00.000Z"
+  },
+  {
+    "id": "apt-0028",
+    "doctorId": "doc-1",
+    "patientName": "Mihir Patel",
+    "patientEmail": "mihir.patel127@gmail.com",
+    "patientPhone": "+91987000027",
+    "date": "2026-08-08",
+    "time": "03:00 PM",
+    "type": "In-person",
+    "status": "Upcoming",
+    "reason": "Chest pain evaluation",
+    "symptoms": [
+      "Sneezing",
+      "Runny nose"
+    ],
+    "createdAt": "2026-07-21T09:39:00.000Z"
+  },
+  {
+    "id": "apt-0029",
+    "doctorId": "doc-1",
+    "patientName": "Sneha Gupta",
+    "patientEmail": "sneha.gupta128@gmail.com",
+    "patientPhone": "+91987000028",
+    "date": "2026-08-09",
+    "time": "03:30 PM",
+    "type": "Video",
+    "status": "Completed",
+    "reason": "Acne treatment follow-up",
+    "symptoms": [
+      "Chest tightness",
+      "Shortness of breath"
+    ],
+    "createdAt": "2026-07-21T10:46:00.000Z"
+  },
+  {
+    "id": "apt-0030",
+    "doctorId": "doc-1",
+    "patientName": "Varun Nair",
+    "patientEmail": "varun.nair129@gmail.com",
+    "patientPhone": "+91987000029",
+    "date": "2026-08-10",
+    "time": "04:00 PM",
+    "type": "In-person",
+    "status": "Cancelled",
+    "reason": "Vitamin deficiency concerns",
+    "symptoms": [
+      "Joint pain",
+      "Swelling"
+    ],
+    "createdAt": "2026-07-21T11:53:00.000Z"
+  },
+  {
+    "id": "apt-0031",
+    "doctorId": "doc-1",
+    "patientName": "Priya Verma",
+    "patientEmail": "priya.verma130@gmail.com",
+    "patientPhone": "+91987000030",
+    "date": "2026-08-11",
+    "time": "04:30 PM",
+    "type": "Video",
+    "status": "Upcoming",
+    "reason": "Follow-up for blood pressure",
+    "symptoms": [
+      "Headache",
+      "Fatigue"
+    ],
+    "createdAt": "2026-07-21T03:00:00.000Z"
+  },
+  {
+    "id": "apt-0032",
+    "doctorId": "doc-1",
+    "patientName": "Harsh Sharma",
+    "patientEmail": "harsh.sharma131@gmail.com",
+    "patientPhone": "+91987000031",
+    "date": "2026-08-12",
+    "time": "05:00 PM",
+    "type": "In-person",
+    "status": "Completed",
+    "reason": "Persistent cough",
+    "symptoms": [
+      "Cough",
+      "Sore throat"
+    ],
+    "createdAt": "2026-07-21T04:07:00.000Z"
+  },
+  {
+    "id": "apt-0033",
+    "doctorId": "doc-1",
+    "patientName": "Karan Iyer",
+    "patientEmail": "karan.iyer132@gmail.com",
+    "patientPhone": "+91987000032",
+    "date": "2026-08-13",
+    "time": "05:30 PM",
+    "type": "Video",
+    "status": "Cancelled",
+    "reason": "Skin rash consultation",
+    "symptoms": [
+      "Rash",
+      "Itching"
+    ],
+    "createdAt": "2026-07-21T05:14:00.000Z"
+  },
+  {
+    "id": "apt-0034",
+    "doctorId": "doc-1",
+    "patientName": "Tanvi Sharma",
+    "patientEmail": "tanvi.sharma133@gmail.com",
+    "patientPhone": "+91987000033",
+    "date": "2026-08-14",
+    "time": "06:00 PM",
+    "type": "In-person",
+    "status": "Upcoming",
+    "reason": "Routine health checkup",
+    "symptoms": [
+      "Back pain",
+      "Stiffness"
+    ],
+    "createdAt": "2026-07-21T06:21:00.000Z"
+  },
+  {
+    "id": "apt-0035",
+    "doctorId": "doc-1",
+    "patientName": "Aadhya Patel",
+    "patientEmail": "aadhya.patel134@gmail.com",
+    "patientPhone": "+91987000034",
+    "date": "2026-08-15",
+    "time": "08:30 AM",
+    "type": "Video",
+    "status": "Completed",
+    "reason": "Migraine episode",
+    "symptoms": [
+      "Thirst",
+      "Fatigue"
+    ],
+    "createdAt": "2026-07-21T07:28:00.000Z"
+  },
+  {
+    "id": "apt-0036",
+    "doctorId": "doc-1",
+    "patientName": "Nikhil Sharma",
+    "patientEmail": "nikhil.sharma135@gmail.com",
+    "patientPhone": "+91987000035",
+    "date": "2026-08-16",
+    "time": "09:00 AM",
+    "type": "In-person",
+    "status": "Cancelled",
+    "reason": "Back pain assessment",
+    "symptoms": [
+      "Fever",
+      "Body ache"
+    ],
+    "createdAt": "2026-07-21T07:35:00.000Z"
+  },
+  {
+    "id": "apt-0037",
+    "doctorId": "doc-1",
+    "patientName": "Meera Gupta",
+    "patientEmail": "meera.gupta136@gmail.com",
+    "patientPhone": "+91987000036",
+    "date": "2026-08-17",
+    "time": "09:30 AM",
+    "type": "Video",
+    "status": "Upcoming",
+    "reason": "Thyroid medication review",
+    "symptoms": [
+      "Nausea",
+      "Acidity"
+    ],
+    "createdAt": "2026-08-08T08:42:00.000Z"
+  },
+  {
+    "id": "apt-0038",
+    "doctorId": "doc-1",
+    "patientName": "Aditya Nair",
+    "patientEmail": "aditya.nair137@gmail.com",
+    "patientPhone": "+91987000037",
+    "date": "2026-08-18",
+    "time": "10:00 AM",
+    "type": "In-person",
+    "status": "Completed",
+    "reason": "Fever and body ache",
+    "symptoms": [
+      "Sneezing",
+      "Runny nose"
+    ],
+    "createdAt": "2026-08-08T09:49:00.000Z"
+  },
+  {
+    "id": "apt-0039",
+    "doctorId": "doc-1",
+    "patientName": "Riya Menon",
+    "patientEmail": "riya.menon138@gmail.com",
+    "patientPhone": "+91987000038",
+    "date": "2026-08-19",
+    "time": "10:30 AM",
+    "type": "Video",
+    "status": "Cancelled",
+    "reason": "Diabetes follow-up",
+    "symptoms": [
+      "Chest tightness",
+      "Shortness of breath"
+    ],
+    "createdAt": "2026-08-08T10:56:00.000Z"
+  },
+  {
+    "id": "apt-0040",
+    "doctorId": "doc-1",
+    "patientName": "Pallavi Iyer",
+    "patientEmail": "pallavi.iyer139@gmail.com",
+    "patientPhone": "+91987000039",
+    "date": "2026-08-20",
+    "time": "11:00 AM",
+    "type": "In-person",
+    "status": "Upcoming",
+    "reason": "Joint stiffness",
+    "symptoms": [
+      "Joint pain",
+      "Swelling"
+    ],
+    "createdAt": "2026-08-08T12:03:00.000Z"
+  },
+  {
+    "id": "apt-0041",
+    "doctorId": "doc-1",
+    "patientName": "Aarav Rao",
+    "patientEmail": "aarav.rao140@gmail.com",
+    "patientPhone": "+91987000040",
+    "date": "2026-08-21",
+    "time": "11:30 AM",
+    "type": "Video",
+    "status": "Completed",
+    "reason": "Stomach discomfort",
+    "symptoms": [
+      "Headache",
+      "Fatigue"
+    ],
+    "createdAt": "2026-08-08T03:10:00.000Z"
+  },
+  {
+    "id": "apt-0042",
+    "doctorId": "doc-1",
+    "patientName": "Ananya Sharma",
+    "patientEmail": "ananya.sharma141@gmail.com",
+    "patientPhone": "+91987000041",
+    "date": "2026-08-22",
+    "time": "12:00 PM",
+    "type": "In-person",
+    "status": "Cancelled",
+    "reason": "Seasonal allergy symptoms",
+    "symptoms": [
+      "Cough",
+      "Sore throat"
+    ],
+    "createdAt": "2026-08-08T04:17:00.000Z"
+  },
+  {
+    "id": "apt-0043",
+    "doctorId": "doc-1",
+    "patientName": "Kabir Gupta",
+    "patientEmail": "kabir.gupta142@gmail.com",
+    "patientPhone": "+91987000042",
+    "date": "2026-08-23",
+    "time": "02:00 PM",
+    "type": "Video",
+    "status": "Upcoming",
+    "reason": "Chest pain evaluation",
+    "symptoms": [
+      "Rash",
+      "Itching"
+    ],
+    "createdAt": "2026-08-08T05:24:00.000Z"
+  },
+  {
+    "id": "apt-0044",
+    "doctorId": "doc-1",
+    "patientName": "Diya Menon",
+    "patientEmail": "diya.menon143@gmail.com",
+    "patientPhone": "+91987000043",
+    "date": "2026-08-24",
+    "time": "02:30 PM",
+    "type": "In-person",
+    "status": "Completed",
+    "reason": "Acne treatment follow-up",
+    "symptoms": [
+      "Back pain",
+      "Stiffness"
+    ],
+    "createdAt": "2026-08-08T05:31:00.000Z"
+  },
+  {
+    "id": "apt-0045",
+    "doctorId": "doc-1",
+    "patientName": "Riya Deshmukh",
+    "patientEmail": "riya.deshmukh144@gmail.com",
+    "patientPhone": "+91987000044",
+    "date": "2026-08-25",
+    "time": "03:00 PM",
+    "type": "Video",
+    "status": "Cancelled",
+    "reason": "Vitamin deficiency concerns",
+    "symptoms": [
+      "Thirst",
+      "Fatigue"
+    ],
+    "createdAt": "2026-08-08T06:38:00.000Z"
+  },
+  {
+    "id": "apt-0046",
+    "doctorId": "doc-1",
+    "patientName": "Pooja Nair",
+    "patientEmail": "pooja.nair145@gmail.com",
+    "patientPhone": "+91987000045",
+    "date": "2026-08-26",
+    "time": "03:30 PM",
+    "type": "In-person",
+    "status": "Upcoming",
+    "reason": "Follow-up for blood pressure",
+    "symptoms": [
+      "Fever",
+      "Body ache"
+    ],
+    "createdAt": "2026-08-08T07:45:00.000Z"
+  },
+  {
+    "id": "apt-0047",
+    "doctorId": "doc-1",
+    "patientName": "Saanvi Patel",
+    "patientEmail": "saanvi.patel146@gmail.com",
+    "patientPhone": "+91987000046",
+    "date": "2026-08-27",
+    "time": "04:00 PM",
+    "type": "Video",
+    "status": "Completed",
+    "reason": "Persistent cough",
+    "symptoms": [
+      "Nausea",
+      "Acidity"
+    ],
+    "createdAt": "2026-08-08T08:52:00.000Z"
+  },
+  {
+    "id": "apt-0048",
+    "doctorId": "doc-1",
+    "patientName": "Mihir Verma",
+    "patientEmail": "mihir.verma147@gmail.com",
+    "patientPhone": "+91987000047",
+    "date": "2026-08-28",
+    "time": "04:30 PM",
+    "type": "In-person",
+    "status": "Cancelled",
+    "reason": "Skin rash consultation",
+    "symptoms": [
+      "Sneezing",
+      "Runny nose"
+    ],
+    "createdAt": "2026-08-08T09:59:00.000Z"
+  },
+  {
+    "id": "apt-0049",
+    "doctorId": "doc-1",
+    "patientName": "Sneha Iyer",
+    "patientEmail": "sneha.iyer148@gmail.com",
+    "patientPhone": "+91987000048",
+    "date": "2026-08-29",
+    "time": "05:00 PM",
+    "type": "Video",
+    "status": "Upcoming",
+    "reason": "Routine health checkup",
+    "symptoms": [
+      "Chest tightness",
+      "Shortness of breath"
+    ],
+    "createdAt": "2026-08-08T11:06:00.000Z"
+  },
+  {
+    "id": "apt-0050",
+    "doctorId": "doc-1",
+    "patientName": "Varun Sharma",
+    "patientEmail": "varun.sharma149@gmail.com",
+    "patientPhone": "+91987000049",
+    "date": "2026-08-30",
+    "time": "05:30 PM",
+    "type": "In-person",
+    "status": "Completed",
+    "reason": "Migraine episode",
+    "symptoms": [
+      "Joint pain",
+      "Swelling"
+    ],
+    "createdAt": "2026-08-08T12:13:00.000Z"
+  }
+]

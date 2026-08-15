@@ -1,8 +1,6 @@
 import { Platform } from "react-native";
 import { logger } from "../utils/logger";
-
-const API_BASE_URL =
-  Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://127.0.0.1:8000";
+import { API_ROOT_URL } from "./apiConfig";
 
 export type Nurse = {
   id: string;
@@ -56,7 +54,7 @@ const normalizeNurse = (raw: any): Nurse => ({
 export const nurseApi = {
   async getAll(role?: string): Promise<Nurse[]> {
     const qs = role ? `?role=${encodeURIComponent(role)}` : "";
-    const url = `${API_BASE_URL}/api/nurses${qs}`;
+    const url = `${API_ROOT_URL}/api/nurses${qs}`;
     logger.info("nurseApi", `→ GET ${url}`);
     const res = await fetch(url);
     const body = await res.json();
@@ -70,7 +68,7 @@ export const getNurseAvailableSlots = async (
   nurseId: string,
   date: string
 ): Promise<string[]> => {
-  const url = `${API_BASE_URL}/api/nurses/${encodeURIComponent(nurseId)}/available-slots?date=${encodeURIComponent(date)}`;
+  const url = `${API_ROOT_URL}/api/nurses/${encodeURIComponent(nurseId)}/available-slots?date=${encodeURIComponent(date)}`;
   logger.info("nurseBooking", `→ GET slots nurse=${nurseId} date=${date}`);
   const res = await fetch(url);
   const body = await res.json();
@@ -87,7 +85,7 @@ export const createNurseBooking = async (payload: CreateNurseBookingPayload) => 
     carePackage: payload.carePackage,
   });
 
-  const res = await fetch(`${API_BASE_URL}/api/nurse-bookings`, {
+  const res = await fetch(`${API_ROOT_URL}/api/nurse-bookings`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -112,4 +110,4 @@ export const createNurseBooking = async (payload: CreateNurseBookingPayload) => 
   return body;
 };
 
-export const getNurseApiBaseUrl = () => API_BASE_URL;
+export const getNurseApiBaseUrl = () => API_ROOT_URL;

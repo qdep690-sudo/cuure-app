@@ -46,6 +46,8 @@ const todayKey = () => {
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 };
 
+const withoutDoctorPrefix = (name: string) => name.replace(/^dr\.?\s*/i, "").trim() || name;
+
 const ProviderProfileScreen = () => {
   const { session, switchAccount } = useSession();
   const navigation = useNavigation<BottomTabNavigationProp<ProviderTabs>>();
@@ -131,7 +133,7 @@ const ProviderProfileScreen = () => {
       {
         id: "bookings",
         icon: isDoctor ? "calendar-month-outline" : "clipboard-list-outline",
-        label: isDoctor ? "My appointments" : "My care jobs",
+        label: "My appointments",
         hint: `${todayBookings} today · ${totalBookings} total`,
         onPress: () => navigation.navigate("Bookings"),
       },
@@ -166,6 +168,21 @@ const ProviderProfileScreen = () => {
     [isDoctor, todayBookings, totalBookings, profile, navigation]
   );
 
+  const professionalRows: MenuRow[] = useMemo(
+    () => [
+      ...workRows,
+      {
+        id: "fees",
+        icon: "currency-inr",
+        label: isDoctor ? "Consultation fee" : "Care session fee",
+        hint: profile?.fee ? `₹${profile.fee}` : "On request",
+        onPress: () =>
+          notify("Fees", profile?.fee ? `Current fee: ₹${profile.fee}` : "Fee not set."),
+      },
+    ],
+    [workRows, isDoctor, profile]
+  );
+
   const accountRows: MenuRow[] = useMemo(
     () => [
       {
@@ -175,14 +192,6 @@ const ProviderProfileScreen = () => {
         hint: profile?.email || "No email on file",
         onPress: () =>
           notify("Contact", profile?.email || "No email on file for this account."),
-      },
-      {
-        id: "fees",
-        icon: "currency-inr",
-        label: isDoctor ? "Consultation fee" : "Care session fee",
-        hint: profile?.fee ? `₹${profile.fee}` : "On request",
-        onPress: () =>
-          notify("Fees", profile?.fee ? `Current fee: ₹${profile.fee}` : "Fee not set."),
       },
       {
         id: "settings",
@@ -200,7 +209,7 @@ const ProviderProfileScreen = () => {
           notify("Help", "Reach Cuure support for provider account help."),
       },
     ],
-    [profile, session, isDoctor]
+    [profile, session]
   );
 
   if (!session || session.role === "patient") {
@@ -285,6 +294,10 @@ const ProviderProfileScreen = () => {
             />
           }
         >
+          <Text variant="labelLarge" style={styles.pageTitle}>
+            PROFILE
+          </Text>
+
           <Surface style={styles.hero} elevation={0}>
             <View style={styles.heroGlow} />
             <View style={styles.heroTop}>
@@ -295,20 +308,12 @@ const ProviderProfileScreen = () => {
                 labelStyle={styles.avatarLabel}
               />
               <View style={{ flex: 1 }}>
-                <Text variant="labelMedium" style={styles.heroKicker}>
-                  {isDoctor ? "DOCTOR PROFILE" : "CARE PROFILE"}
-                </Text>
                 <Text variant="headlineSmall" style={styles.heroName}>
-                  {display.name}
+                  {isDoctor ? `Dr. ${withoutDoctorPrefix(display.name)}` : display.name}
                 </Text>
                 <Text variant="bodyMedium" style={styles.heroSub}>
                   {display.title}
                 </Text>
-                {!!display.email && (
-                  <Text variant="bodySmall" style={styles.heroEmail}>
-                    {display.email}
-                  </Text>
-                )}
               </View>
             </View>
 
@@ -334,6 +339,10 @@ const ProviderProfileScreen = () => {
 
           {!!error && <Text style={styles.error}>{error}</Text>}
 
+          <Text variant="labelLarge" style={styles.sectionLabel}>
+            PROFESSIONAL INFORMATION
+          </Text>
+
           <View style={styles.statsRow}>
             <Surface style={styles.statCard} elevation={1}>
               <IconBubble name="star" size={16} color="#D97706" backgroundColor="#FFF7ED" />
@@ -355,74 +364,75 @@ const ProviderProfileScreen = () => {
             </Surface>
             <Surface style={styles.statCard} elevation={1}>
               <IconBubble
-                name="calendar-check"
+                name="stethoscope"
                 size={16}
-                backgroundColor={colors.successSoft}
-                color={colors.successDark}
+                backgroundColor="#EAF0FF"
+                color={colors.primary}
               />
-              <Text variant="titleMedium" style={styles.statValue}>
-                {todayBookings}
+              <Text numberOfLines={2} style={styles.statValueCompact}>
+                {display.title || "General"}
               </Text>
               <Text variant="labelSmall" style={styles.statLabel}>
-                Today
+                Specialization
               </Text>
             </Surface>
           </View>
 
-          {(!!display.about || !!display.clinic) && (
-            <>
-              <Text variant="labelLarge" style={styles.sectionLabel}>
-                About
-              </Text>
-              <Surface style={styles.card} elevation={1}>
-                {!!display.about && (
-                  <Text variant="bodyMedium" style={styles.aboutText}>
-                    {display.about}
-                  </Text>
-                )}
-                {!!display.clinic && (
-                  <View style={[styles.infoLine, !!display.about && { marginTop: 12 }]}>
-                    <MaterialCommunityIcons
-                      name="map-marker-outline"
-                      size={16}
-                      color={colors.primary}
-                    />
-                    <Text variant="bodyMedium" style={styles.infoText}>
-                      {display.clinic}
-                    </Text>
-                  </View>
-                )}
-                {!!display.recommendation && (
-                  <View style={styles.infoLine}>
-                    <MaterialCommunityIcons
-                      name="thumb-up-outline"
-                      size={16}
-                      color={colors.primary}
-                    />
-                    <Text variant="bodyMedium" style={styles.infoText}>
-                      {display.recommendation}% patient recommendation
-                    </Text>
-                  </View>
-                )}
-                <View style={styles.infoLine}>
-                  <MaterialCommunityIcons name="identifier" size={16} color={colors.primary} />
-                  <Text variant="bodyMedium" style={styles.infoText}>
-                    ID · {display.id}
-                  </Text>
-                </View>
-              </Surface>
-            </>
-          )}
-
           <Text variant="labelLarge" style={styles.sectionLabel}>
-            Work
+            ABOUT
           </Text>
           <Surface style={styles.card} elevation={1}>
-            {workRows.map((row, i) => renderRow(row, i === workRows.length - 1))}
+            {!!display.about && (
+              <Text variant="bodyMedium" style={styles.aboutText}>
+                {display.about}
+              </Text>
+            )}
+            {!display.about && (
+              <Text variant="bodyMedium" style={styles.aboutTextMuted}>
+                Professional biography will appear here.
+              </Text>
+            )}
+            {!!display.clinic && (
+              <View style={[styles.infoLine, !!display.about && { marginTop: 12 }]}>
+                <MaterialCommunityIcons
+                  name="map-marker-outline"
+                  size={16}
+                  color={colors.primary}
+                />
+                <Text variant="bodyMedium" style={styles.infoText}>
+                  {display.clinic}
+                </Text>
+              </View>
+            )}
+            {!!display.recommendation && (
+              <View style={styles.infoLine}>
+                <MaterialCommunityIcons
+                  name="thumb-up-outline"
+                  size={16}
+                  color={colors.primary}
+                />
+                <Text variant="bodyMedium" style={styles.infoText}>
+                  {display.recommendation}% patient recommendation
+                </Text>
+              </View>
+            )}
+            <View style={styles.infoLine}>
+              <MaterialCommunityIcons name="identifier" size={16} color={colors.primary} />
+              <Text variant="bodyMedium" style={styles.infoText}>
+                ID · {display.id}
+              </Text>
+            </View>
+          </Surface>
+
+          <Text variant="labelLarge" style={styles.sectionLabel}>
+            PROFESSIONAL DETAILS
+          </Text>
+          <Surface style={styles.card} elevation={1}>
+            {professionalRows.map((row, i) => renderRow(row, i === professionalRows.length - 1))}
           </Surface>
 
           <Text variant="labelLarge" style={[styles.sectionLabel, { marginTop: 18 }]}>
-            Account
+            ACCOUNT
           </Text>
           <Surface style={styles.card} elevation={1}>
             {accountRows.map((row, i) => renderRow(row, i === accountRows.length - 1))}
@@ -449,48 +459,61 @@ const ProviderProfileScreen = () => {
 export default ProviderProfileScreen;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
+  container: { flex: 1, backgroundColor: "#F6F8FC" },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   muted: { color: colors.textMuted, marginTop: 40, textAlign: "center" },
-  scroll: { paddingHorizontal: 20, paddingBottom: 120, paddingTop: 8 },
+  scroll: { paddingHorizontal: 18, paddingBottom: 170, paddingTop: 8 },
+  pageTitle: {
+    marginLeft: 2,
+    marginBottom: 10,
+    color: "#4E5E79",
+    fontWeight: "700",
+    letterSpacing: 0.9,
+  },
   hero: {
-    backgroundColor: colors.secondary,
+    backgroundColor: colors.white,
     borderRadius: radii.xl,
     padding: 18,
     overflow: "hidden",
     marginBottom: 14,
+    borderWidth: 1,
+    borderColor: "#E3EAF7",
+    shadowColor: "#1F3A70",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 3,
   },
   heroGlow: {
     position: "absolute",
-    right: -40,
-    top: -40,
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: colors.glow,
+    right: -24,
+    top: -18,
+    width: 116,
+    height: 116,
+    borderRadius: 58,
+    backgroundColor: "#F1F5FF",
   },
   heroTop: { flexDirection: "row", alignItems: "center" },
-  avatar: { backgroundColor: colors.primarySoft, marginRight: 14 },
-  avatarLabel: { color: colors.primary, fontWeight: "800", fontSize: 20 },
-  heroKicker: {
-    color: colors.onDarkFaint,
-    fontWeight: "700",
-    letterSpacing: 0.8,
+  avatar: {
+    backgroundColor: colors.primarySoft,
+    marginRight: 14,
+    borderWidth: 1,
+    borderColor: "#D8E4FF",
   },
-  heroName: { color: colors.onDark, fontWeight: "800", marginTop: 2 },
-  heroSub: { color: colors.onDarkMuted, marginTop: 2 },
-  heroEmail: { color: colors.onDarkFaint, marginTop: 4 },
+  avatarLabel: { color: colors.primary, fontWeight: "800", fontSize: 20 },
+  heroName: { color: "#0F1D39", fontWeight: "800", marginTop: 2 },
+  heroSub: { color: "#5D6B82", marginTop: 2 },
   badgeRow: { flexDirection: "row", marginTop: 14, flexWrap: "wrap" },
   memberBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.1)",
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
     marginRight: 8,
   },
-  memberBadgeText: { color: colors.onDark, fontWeight: "700", marginLeft: 6 },
+  memberBadgeText: { color: colors.primary, fontWeight: "700", marginLeft: 6 },
   verifiedBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -501,57 +524,77 @@ const styles = StyleSheet.create({
   },
   verifiedText: { color: colors.successDark, fontWeight: "700", marginLeft: 6 },
   error: { color: colors.danger, marginBottom: 8 },
-  statsRow: { flexDirection: "row", justifyContent: "space-between" },
+  statsRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 2 },
   statCard: {
     width: "31.5%",
-    backgroundColor: colors.card,
+    backgroundColor: colors.white,
     borderRadius: radii.lg,
     padding: 12,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: "#E1E9F7",
     alignItems: "flex-start",
+    shadowColor: "#253E74",
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 2,
   },
   statValue: { fontWeight: "800", color: colors.text, marginTop: 8 },
-  statLabel: { color: colors.textMuted, marginTop: 2 },
+  statValueCompact: {
+    fontWeight: "800",
+    color: colors.text,
+    marginTop: 8,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  statLabel: { color: "#6A7891", marginTop: 2, fontSize: 11, lineHeight: 14 },
   sectionLabel: {
-    color: colors.textMuted,
+    color: "#4A5975",
     fontWeight: "700",
-    letterSpacing: 0.4,
+    letterSpacing: 0.8,
     textTransform: "uppercase",
     marginTop: 18,
     marginBottom: 8,
     marginLeft: 2,
   },
   card: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.white,
     borderRadius: radii.xl,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: "#E3EAF7",
     overflow: "hidden",
     paddingVertical: 4,
+    shadowColor: "#2A457A",
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 2,
   },
-  aboutText: { color: colors.text, paddingHorizontal: 16, paddingTop: 12, lineHeight: 22 },
+  aboutText: { color: "#283755", paddingHorizontal: 16, paddingTop: 12, lineHeight: 22 },
+  aboutTextMuted: {
+    color: "#7A869D",
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    lineHeight: 22,
+  },
   infoLine: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
-  infoText: { color: colors.text, marginLeft: 8, flex: 1 },
+  infoText: { color: "#24324E", marginLeft: 8, flex: 1 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  rowBorder: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: "#EDF2FA" },
   rowIcon: { width: 36, height: 36, borderRadius: 12, marginRight: 12 },
   rowText: { flex: 1 },
-  rowLabel: { fontWeight: "700", color: colors.text },
-  rowHint: { color: colors.textMuted, marginTop: 2 },
+  rowLabel: { fontWeight: "700", color: "#1B2B4A" },
+  rowHint: { color: "#697A96", marginTop: 2 },
   logoutBtn: {
     marginTop: 20,
     flexDirection: "row",
@@ -559,9 +602,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: 14,
     borderRadius: radii.md,
-    backgroundColor: colors.card,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: "#F4D8D8",
   },
   logoutText: { color: colors.danger, fontWeight: "700", marginLeft: 8 },
   footerDivider: { marginTop: 20, marginBottom: 10 },

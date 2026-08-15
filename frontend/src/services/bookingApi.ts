@@ -1,7 +1,6 @@
 import { Platform } from "react-native";
 import { logger } from "../utils/logger";
-
-const API_BASE_URL = Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://127.0.0.1:8000";
+import { API_ROOT_URL } from "./apiConfig";
 
 type BackendDoctor = {
   id: string;
@@ -32,7 +31,7 @@ export const getAvailableSlots = async (
   if (opts?.excludeBookingId != null) {
     params.set("exclude_booking_id", String(opts.excludeBookingId));
   }
-  const url = `${API_BASE_URL}/api/doctors/${encodeURIComponent(doctorId)}/available-slots?${params}`;
+  const url = `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doctorId)}/available-slots?${params}`;
   logger.info("booking", `→ GET slots doctor=${doctorId} date=${date}`);
   const res = await fetch(url);
   const body = await res.json();
@@ -57,7 +56,7 @@ export const createBooking = async (payload: CreateBookingPayload) => {
 
   let resolvedDoctorId = payload.doctorId;
 
-  const doctorsRes = await fetch(`${API_BASE_URL}/api/doctors`);
+  const doctorsRes = await fetch(`${API_ROOT_URL}/api/doctors`);
   if (doctorsRes.ok) {
     const doctorsPayload = await doctorsRes.json();
     const doctorsList: BackendDoctor[] = Array.isArray(doctorsPayload?.doctors)
@@ -74,7 +73,7 @@ export const createBooking = async (payload: CreateBookingPayload) => {
     logger.warn("booking", `Could not resolve doctor list (${doctorsRes.status})`);
   }
 
-  const res = await fetch(`${API_BASE_URL}/api/bookings`, {
+  const res = await fetch(`${API_ROOT_URL}/api/bookings`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -99,7 +98,7 @@ export const createBooking = async (payload: CreateBookingPayload) => {
   return body;
 };
 
-export const getBookingApiBaseUrl = () => API_BASE_URL;
+export const getBookingApiBaseUrl = () => API_ROOT_URL;
 
 export type PatientBooking = {
   id: number;
@@ -160,7 +159,7 @@ export const getPatientBookings = async (opts?: {
   if (opts?.phone?.trim()) params.set("phone", opts.phone.trim());
   if (opts?.email?.trim()) params.set("email", opts.email.trim());
   const qs = params.toString();
-  const url = `${API_BASE_URL}/api/bookings${qs ? `?${qs}` : ""}`;
+  const url = `${API_ROOT_URL}/api/bookings${qs ? `?${qs}` : ""}`;
   logger.info("booking", `-> GET bookings ${qs || "(all)"}`);
   const res = await fetch(url);
   const body = await res.json();
@@ -194,7 +193,7 @@ export const updateBooking = async (
     reschedule_notice?: string;
   }
 ): Promise<PatientBooking> => {
-  const url = `${API_BASE_URL}/api/bookings/${bookingId}`;
+  const url = `${API_ROOT_URL}/api/bookings/${bookingId}`;
   logger.info("booking", `-> PATCH booking ${bookingId}`, payload);
   const res = await fetch(url, {
     method: "PATCH",
@@ -221,7 +220,7 @@ export const uploadBookingMedia = async (
   bookingId: number,
   file: { uri: string; name: string; type: string }
 ): Promise<PatientBooking> => {
-  const url = `${API_BASE_URL}/api/bookings/${bookingId}/media`;
+  const url = `${API_ROOT_URL}/api/bookings/${bookingId}/media`;
   logger.info("booking", `-> POST media booking ${bookingId} file=${file.name}`);
   const form = new FormData();
 
@@ -251,5 +250,5 @@ export const uploadBookingMedia = async (
 export const mediaAbsoluteUrl = (path: string) => {
   if (!path) return "";
   if (path.startsWith("http")) return path;
-  return `${API_BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
+  return `${API_ROOT_URL}${path.startsWith("/") ? "" : "/"}${path}`;
 };

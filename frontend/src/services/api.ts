@@ -1,14 +1,13 @@
 import axios, { AxiosError } from "axios";
 import { logger } from "../utils/logger";
+import { API_BASE_URL } from "./apiConfig";
 
 /**
  * Central API Service
  */
 
 const api = axios.create({
-  baseURL:
-    process.env.EXPO_PUBLIC_API_BASE_URL ??
-    "http://localhost:8000/api",
+  baseURL: API_BASE_URL,
   timeout: 10000,
   headers: {
     "Content-Type": "application/json",
