@@ -88,6 +88,8 @@ const greetingByHour = () => {
 
 const doctorName = (value: string) => value.replace(/^dr\.?\s*/i, "").trim() || value;
 
+const safeDoctorTitle = (value?: string) => String(value || "General Physician").trim() || "General Physician";
+
 const initials = (name: string) =>
   name
     .split(" ")
@@ -145,9 +147,9 @@ export default function DoctorHomeScreen() {
         doctorProfile ?? {
           role: "doctor",
           id: session.id,
-          name: session.name,
-          email: session.email,
-          title: session.title,
+          name: session.name || "Doctor",
+          email: session.email || "",
+          title: safeDoctorTitle(session.title),
           rating: 0,
           fee: 0,
           clinic: "",
@@ -202,7 +204,7 @@ export default function DoctorHomeScreen() {
 
   const display = profile ?? {
     name: session?.name ?? "Doctor",
-    title: session && session.role === "doctor" ? session.title : "General Physician",
+    title: session && session.role === "doctor" ? safeDoctorTitle(session.title) : "General Physician",
   };
   const totalUpcoming = upcomingAppointments.length;
   const shiftLabel =

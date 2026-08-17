@@ -48,6 +48,11 @@ const todayKey = () => {
 
 const withoutDoctorPrefix = (name: string) => name.replace(/^dr\.?\s*/i, "").trim() || name;
 
+const safeProviderTitle = (value?: string, role?: string) => {
+  const fallback = role === "doctor" ? "Doctor" : "Care staff";
+  return String(value || fallback).trim() || fallback;
+};
+
 const ProviderProfileScreen = () => {
   const { session, switchAccount } = useSession();
   const navigation = useNavigation<BottomTabNavigationProp<ProviderTabs>>();
@@ -76,9 +81,9 @@ const ProviderProfileScreen = () => {
         p ?? {
           role: session.role,
           id: session.id,
-          name: session.name,
-          email: session.email,
-          title: session.title,
+          name: session.name || (session.role === "doctor" ? "Doctor" : "Care staff"),
+          email: session.email || "",
+          title: safeProviderTitle(session.title, session.role),
           rating: 0,
           fee: 0,
           clinic: "",
@@ -221,9 +226,9 @@ const ProviderProfileScreen = () => {
   }
 
   const display = profile ?? {
-    name: session.name,
-    title: session.title,
-    email: session.email,
+    name: session.name || (session.role === "doctor" ? "Doctor" : "Care staff"),
+    title: safeProviderTitle(session.title, session.role),
+    email: session.email || "",
     id: session.id,
     initials: "",
     rating: 0,
