@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,195 +11,505 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSession } from "../context/SessionContext";
-import {
-  resolveIdentity,
-  type ProviderIdentity,
-} from "../services/providerApi";
+import { resolveIdentity, type ProviderRole } from "../services/providerApi";
 import { colors, radii } from "../styles/colors";
+import GoogleRoleAuthButton from "../components/auth/GoogleRoleAuthButton";
 
-type Step = "role" | "pick-doctor" | "pick-care";
+type AuthMode = "login" | "signup";
+type RoleChoice = "patient" | "doctor" | "care";
+type AuthProviderType = "password" | "google";
+
+type LocalAuthAccount = {
+  role: RoleChoice;
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  licenseNumber?: string;
+  providerLookup?: string;
+  authProvider?: AuthProviderType;
+};
+
+const STORAGE_KEY = "cuure_auth_accounts_v1";
+
+const readStoredAccounts = (): LocalAuthAccount[] => {
+  try {
+    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {
+    // Ignore malformed local data
+  }
+  return [];
+};
+
+const writeStoredAccounts = (accounts: LocalAuthAccount[]) => {
+  try {
+    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+    }
+  } catch {
+    // Ignore storage write failures
+  }
+};
+
+const normalizeEmail = (value: string) => value.trim().toLowerCase();
+
+const roleToProviderRole = (role: RoleChoice): ProviderRole | null => {
+  if (role === "doctor") return "doctor";
+  if (role === "care") return "care";
+  return null;
+};
+
+const roleLabel = (role: RoleChoice) => {
+  if (role === "patient") return "Patient";
+  if (role === "doctor") return "Doctor";
+  return "Nurse / Caretaker";
+};
 
 const ContinueAsScreen = () => {
   const { enterAsPatient, enterAsProvider } = useSession();
-  const [step, setStep] = useState<Step>("role");
+
+  const [mode, setMode] = useState<AuthMode>("login");
+  const [role, setRole] = useState<RoleChoice>("patient");
+  const [accounts, setAccounts] = useState<LocalAuthAccount[]>(() => readStoredAccounts());
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [licenseNumber, setLicenseNumber] = useState("");
+  const [providerLookup, setProviderLookup] = useState("");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [doctors, setDoctors] = useState<ProviderIdentity[]>([]);
-  const [careStaff, setCareStaff] = useState<ProviderIdentity[]>([]);
-  const [query, setQuery] = useState("");
 
-  useEffect(() => {
-    if (step === "role") return;
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      setError("");
-      try {
-        const data = await resolveIdentity();
-        if (cancelled) return;
-        setDoctors(data.doctors);
-        setCareStaff(data.careStaff);
-      } catch (e: any) {
-        if (!cancelled) setError(e?.message ?? "Failed to load accounts");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [step]);
+  const canSubmit = useMemo(() => {
+    if (!email.trim() || !password.trim()) return false;
 
-  const onSearch = async () => {
-    if (!query.trim()) return;
+    if (mode === "signup") {
+      if (!name.trim()) return false;
+      if (password.length < 6) return false;
+      if (password !== confirmPassword) return false;
+
+      if (role === "patient" && !phone.trim()) return false;
+      if ((role === "doctor" || role === "care") && !providerLookup.trim()) return false;
+      if (role === "doctor" && !licenseNumber.trim()) return false;
+    }
+
+    if (mode === "login" && role === "doctor" && !licenseNumber.trim()) {
+      return false;
+    }
+
+    return true;
+  }, [
+    email,
+    password,
+    mode,
+    name,
+    confirmPassword,
+    role,
+    phone,
+    providerLookup,
+    licenseNumber,
+  ]);
+
+  const clearAuthError = () => {
+    if (error) setError("");
+  };
+
+  const persistAccounts = (next: LocalAuthAccount[]) => {
+    setAccounts(next);
+    writeStoredAccounts(next);
+  };
+
+  const findExisting = (targetRole: RoleChoice, targetEmail: string) => {
+    const emailKey = normalizeEmail(targetEmail);
+    return accounts.find((a) => a.role === targetRole && normalizeEmail(a.email) === emailKey);
+  };
+
+  const resolveProviderMatch = async (targetRole: ProviderRole, lookup: string) => {
+    const result = await resolveIdentity(lookup.trim());
+    if (!result.match || result.match.role !== targetRole) {
+      throw new Error(
+        `No ${targetRole === "doctor" ? "doctor" : "care"} account found for that id/email`
+      );
+    }
+    return result.match;
+  };
+
+  const continueAsRole = async (account: LocalAuthAccount) => {
+    if (account.role === "patient") {
+      enterAsPatient({ name: account.name, phone: account.phone });
+      return;
+    }
+
+    const providerRole = roleToProviderRole(account.role);
+    if (!providerRole) throw new Error("Invalid provider role");
+
+    const lookup = account.providerLookup || account.email;
+    const match = await resolveProviderMatch(providerRole, lookup);
+    enterAsProvider(match);
+  };
+
+  const onSubmit = async () => {
+    clearAuthError();
+
+    if (!canSubmit) {
+      setError("Please complete all required fields");
+      return;
+    }
+
+    const emailKey = normalizeEmail(email);
     setLoading(true);
-    setError("");
     try {
-      const data = await resolveIdentity(query.trim());
-      if (data.match) {
-        enterAsProvider(data.match);
+      if (mode === "signup") {
+        if (findExisting(role, emailKey)) {
+          throw new Error("An account with this email already exists for this role");
+        }
+
+        if (password.length < 6) throw new Error("Password must be at least 6 characters");
+        if (password !== confirmPassword) throw new Error("Passwords do not match");
+
+        if (role === "patient") {
+          const account: LocalAuthAccount = {
+            role,
+            name: name.trim(),
+            email: emailKey,
+            phone: phone.trim(),
+            password,
+            authProvider: "password",
+          };
+          persistAccounts([...accounts, account]);
+          enterAsPatient({ name: account.name, phone: account.phone });
+          return;
+        }
+
+        const providerRole = roleToProviderRole(role);
+        if (!providerRole) throw new Error("Invalid provider role");
+
+        const match = await resolveProviderMatch(providerRole, providerLookup);
+        const account: LocalAuthAccount = {
+          role,
+          name: name.trim() || match.name,
+          email: emailKey,
+          phone: phone.trim(),
+          password,
+          providerLookup: providerLookup.trim(),
+          licenseNumber: role === "doctor" ? licenseNumber.trim() : undefined,
+          authProvider: "password",
+        };
+        persistAccounts([...accounts, account]);
+        enterAsProvider(match);
         return;
       }
-      setError("No matching provider found");
+
+      const account = findExisting(role, emailKey);
+      if (!account) throw new Error("No account found. Please sign up first.");
+      if (account.password !== password) throw new Error("Incorrect password");
+
+      if (role === "doctor") {
+        if (!account.licenseNumber) {
+          throw new Error("Doctor account has no license number. Please sign up again.");
+        }
+        if (account.licenseNumber !== licenseNumber.trim()) {
+          throw new Error("License number does not match");
+        }
+      }
+
+      await continueAsRole(account);
     } catch (e: any) {
-      setError(e?.message ?? "Lookup failed");
+      setError(e?.message ?? "Authentication failed");
     } finally {
       setLoading(false);
     }
   };
 
-  const list = step === "pick-doctor" ? doctors : careStaff;
+  const onGoogleSuccess = async (googleEmail: string, googleName: string) => {
+    const emailKey = normalizeEmail(googleEmail);
+    const existing = findExisting(role, emailKey);
 
-  if (step === "role") {
-    return (
-      <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-        <View style={styles.hero}>
-          <View style={styles.heroGlow} />
-          <Text style={styles.brand}>Cuure</Text>
-          <Text style={styles.heroTitle}>Continue as</Text>
-          <Text style={styles.heroSub}>
-            Same app for patients, doctors, and care staff — we open the right
-            home for your account.
-          </Text>
-        </View>
+    if (mode === "signup" && existing) {
+      throw new Error("An account with this email already exists for this role");
+    }
 
-        <View style={styles.cards}>
-          <Pressable
-            style={styles.roleCard}
-            onPress={() => enterAsPatient()}
-          >
-            <View style={[styles.roleIcon, { backgroundColor: colors.primarySoft }]}>
-              <MaterialCommunityIcons name="account-heart" size={26} color={colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.roleTitle}>Patient</Text>
-              <Text style={styles.roleHint}>Book doctors & care, manage visits</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={22} color={colors.gray} />
-          </Pressable>
+    if (role === "doctor" && !licenseNumber.trim()) {
+      throw new Error("License number is required for doctor Google auth");
+    }
 
-          <Pressable
-            style={styles.roleCard}
-            onPress={() => setStep("pick-doctor")}
-          >
-            <View style={[styles.roleIcon, { backgroundColor: "#EEF8FF" }]}>
-              <MaterialCommunityIcons name="stethoscope" size={26} color={colors.sky} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.roleTitle}>Doctor</Text>
-              <Text style={styles.roleHint}>See appointments & patient symptoms</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={22} color={colors.gray} />
-          </Pressable>
+    if (existing) {
+      if (role === "doctor" && existing.licenseNumber !== licenseNumber.trim()) {
+        throw new Error("License number does not match");
+      }
+      await continueAsRole(existing);
+      return;
+    }
 
-          <Pressable
-            style={styles.roleCard}
-            onPress={() => setStep("pick-care")}
-          >
-            <View style={[styles.roleIcon, { backgroundColor: colors.successSoft }]}>
-              <MaterialCommunityIcons name="hand-heart" size={26} color={colors.successDark} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.roleTitle}>Nurse / Caretaker</Text>
-              <Text style={styles.roleHint}>See appointments, schedule, and patient needs</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={22} color={colors.gray} />
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    );
-  }
+    if (role === "patient") {
+      const next: LocalAuthAccount = {
+        role,
+        name: googleName.trim() || "Cuure Member",
+        email: emailKey,
+        phone: phone.trim(),
+        password: "google-oauth",
+        authProvider: "google",
+      };
+      persistAccounts([...accounts, next]);
+      enterAsPatient({ name: next.name, phone: next.phone });
+      return;
+    }
+
+    const providerRole = roleToProviderRole(role);
+    if (!providerRole) throw new Error("Invalid provider role");
+
+    const lookup = providerLookup.trim() || emailKey;
+    const match = await resolveProviderMatch(providerRole, lookup);
+    const next: LocalAuthAccount = {
+      role,
+      name: googleName.trim() || match.name,
+      email: emailKey,
+      phone: phone.trim(),
+      password: "google-oauth",
+      providerLookup: lookup,
+      licenseNumber: role === "doctor" ? licenseNumber.trim() : undefined,
+      authProvider: "google",
+    };
+    persistAccounts([...accounts, next]);
+    enterAsProvider(match);
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <View style={styles.topRow}>
-        <Pressable onPress={() => setStep("role")} style={styles.backBtn}>
-          <MaterialCommunityIcons name="arrow-left" size={20} color={colors.text} />
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.pickTitle}>
-            {step === "pick-doctor" ? "Select doctor account" : "Select care account"}
-          </Text>
-          <Text style={styles.pickSub}>Tap your profile, or look up by id / email</Text>
-        </View>
+      <View style={styles.hero}>
+        <View style={styles.heroGlow} />
+        <Text style={styles.brand}>Cuure</Text>
+        <Text style={styles.heroTitle}>{mode === "login" ? "Login" : "Sign up"}</Text>
+        <Text style={styles.heroSub}>
+          Choose profile type, then continue as doctor, patient, or nurse/caretaker.
+        </Text>
       </View>
 
-      <View style={styles.searchRow}>
+      <View style={styles.modeRow}>
+        <Pressable
+          style={[styles.modeBtn, mode === "login" && styles.modeBtnActive]}
+          onPress={() => {
+            setMode("login");
+            clearAuthError();
+          }}
+        >
+          <Text style={[styles.modeText, mode === "login" && styles.modeTextActive]}>Login</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.modeBtn, mode === "signup" && styles.modeBtnActive]}
+          onPress={() => {
+            setMode("signup");
+            clearAuthError();
+          }}
+        >
+          <Text style={[styles.modeText, mode === "signup" && styles.modeTextActive]}>Sign up</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.roleRow}>
+        {([
+          { key: "patient", icon: "account-heart", color: colors.primary },
+          { key: "doctor", icon: "stethoscope", color: colors.sky },
+          { key: "care", icon: "hand-heart", color: colors.successDark },
+        ] as const).map((item) => {
+          const selected = role === item.key;
+          return (
+            <Pressable
+              key={item.key}
+              onPress={() => {
+                setRole(item.key);
+                clearAuthError();
+              }}
+              style={[styles.rolePill, selected && styles.rolePillActive]}
+            >
+              <MaterialCommunityIcons
+                name={item.icon}
+                size={16}
+                color={selected ? colors.onDark : item.color}
+              />
+              <Text style={[styles.rolePillText, selected && styles.rolePillTextActive]}>
+                {roleLabel(item.key)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.formCard}>
+        {mode === "signup" && (
+          <>
+            <Text style={styles.fieldLabel}>Full name</Text>
+            <TextInput
+              value={name}
+              onChangeText={(v) => {
+                setName(v);
+                clearAuthError();
+              }}
+              placeholder="Enter full name"
+              placeholderTextColor={colors.gray}
+              style={styles.input}
+            />
+          </>
+        )}
+
+        <Text style={styles.fieldLabel}>Email</Text>
         <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={step === "pick-doctor" ? "doc-1 or email" : "nurse id or email"}
+          value={email}
+          onChangeText={(v) => {
+            setEmail(v);
+            clearAuthError();
+          }}
+          placeholder="Enter email"
           placeholderTextColor={colors.gray}
           autoCapitalize="none"
-          style={styles.searchInput}
-          onSubmitEditing={onSearch}
+          keyboardType="email-address"
+          style={styles.input}
         />
-        <Pressable style={styles.searchBtn} onPress={onSearch}>
-          <MaterialCommunityIcons name="magnify" size={20} color={colors.onDark} />
-        </Pressable>
-      </View>
 
-      {!!error && <Text style={styles.error}>{error}</Text>}
+        {mode === "signup" && role === "patient" && (
+          <>
+            <Text style={styles.fieldLabel}>Phone</Text>
+            <TextInput
+              value={phone}
+              onChangeText={(v) => {
+                setPhone(v);
+                clearAuthError();
+              }}
+              placeholder="Enter phone number"
+              placeholderTextColor={colors.gray}
+              keyboardType="phone-pad"
+              style={styles.input}
+            />
+          </>
+        )}
 
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-          {list.map((item) => (
-            <Pressable
-              key={item.id}
-              style={styles.accountCard}
-              onPress={() => enterAsProvider(item)}
-            >
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {item.name
-                    .split(" ")
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .map((p) => p[0]!.toUpperCase())
-                    .join("")}
-                </Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.accountName}>{item.name}</Text>
-                <Text style={styles.accountMeta}>
-                  {item.title} · {item.id}
-                </Text>
-                {!!item.email && (
-                  <Text style={styles.accountEmail}>{item.email}</Text>
-                )}
-              </View>
-              <MaterialCommunityIcons name="login" size={20} color={colors.primary} />
-            </Pressable>
-          ))}
-          {!list.length && (
-            <Text style={styles.empty}>No accounts found. Seed the backend and retry.</Text>
+        {role !== "patient" && (
+          <>
+            <Text style={styles.fieldLabel}>
+              {mode === "signup"
+                ? role === "doctor"
+                  ? "Doctor id or email"
+                  : "Nurse id or email"
+                : "Provider id or email"}
+            </Text>
+            <TextInput
+              value={providerLookup}
+              onChangeText={(v) => {
+                setProviderLookup(v);
+                clearAuthError();
+              }}
+              placeholder={
+                role === "doctor"
+                  ? "doc-1 or doctor@email.com"
+                  : "nurse-1 or nurse@email.com"
+              }
+              placeholderTextColor={colors.gray}
+              autoCapitalize="none"
+              style={styles.input}
+            />
+          </>
+        )}
+
+        {role === "doctor" && (
+          <>
+            <Text style={styles.fieldLabel}>License number</Text>
+            <TextInput
+              value={licenseNumber}
+              onChangeText={(v) => {
+                setLicenseNumber(v);
+                clearAuthError();
+              }}
+              placeholder="Enter medical license number"
+              placeholderTextColor={colors.gray}
+              autoCapitalize="characters"
+              style={styles.input}
+            />
+          </>
+        )}
+
+        <Text style={styles.fieldLabel}>Password</Text>
+        <TextInput
+          value={password}
+          onChangeText={(v) => {
+            setPassword(v);
+            clearAuthError();
+          }}
+          placeholder="Enter password"
+          placeholderTextColor={colors.gray}
+          secureTextEntry
+          style={styles.input}
+        />
+
+        {mode === "signup" && (
+          <>
+            <Text style={styles.fieldLabel}>Confirm password</Text>
+            <TextInput
+              value={confirmPassword}
+              onChangeText={(v) => {
+                setConfirmPassword(v);
+                clearAuthError();
+              }}
+              placeholder="Confirm password"
+              placeholderTextColor={colors.gray}
+              secureTextEntry
+              style={styles.input}
+            />
+          </>
+        )}
+
+        {!!error && <Text style={styles.error}>{error}</Text>}
+
+        <Pressable
+          disabled={!canSubmit || loading}
+          style={[styles.submitBtn, (!canSubmit || loading) && styles.submitBtnDisabled]}
+          onPress={onSubmit}
+        >
+          {loading ? (
+            <ActivityIndicator color={colors.onDark} />
+          ) : (
+            <Text style={styles.submitText}>
+              {mode === "login" ? `Login as ${roleLabel(role)}` : `Sign up as ${roleLabel(role)}`}
+            </Text>
           )}
-        </ScrollView>
-      )}
+        </Pressable>
+
+        <View style={styles.orRow}>
+          <View style={styles.orLine} />
+          <Text style={styles.orText}>OR</Text>
+          <View style={styles.orLine} />
+        </View>
+
+        <GoogleRoleAuthButton
+          roleLabel={roleLabel(role)}
+          requireDoctorLicense={role === "doctor"}
+          hasDoctorLicense={Boolean(licenseNumber.trim())}
+          disabled={loading}
+          onError={(msg) => setError(msg)}
+          onSuccess={async ({ email: gEmail, name: gName }) => {
+            setError("");
+            try {
+              await onGoogleSuccess(gEmail, gName);
+            } catch (e: any) {
+              setError(e?.message ?? "Google authentication failed");
+            }
+          }}
+        />
+
+        <Text style={styles.helperText}>
+          Doctor and Nurse/Caretaker roles are verified against provider id/email.
+        </Text>
+        <Text style={styles.helperTextMuted}>
+          Add Google client ids in frontend .env to enable Google auth on each platform.
+        </Text>
+      </View>
     </SafeAreaView>
   );
 };
@@ -244,53 +554,75 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  cards: { padding: 16, gap: 10 },
-  roleCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.card,
-    borderRadius: radii.lg,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  roleIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  roleTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
-  roleHint: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    gap: 10,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: colors.card,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  pickTitle: { fontSize: 18, fontWeight: "700", color: colors.text },
-  pickSub: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
-  searchRow: {
+  modeRow: {
     flexDirection: "row",
     marginHorizontal: 16,
     marginTop: 14,
+    backgroundColor: colors.card,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
+  },
+  modeBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modeBtnActive: {
+    backgroundColor: colors.secondary,
+  },
+  modeText: {
+    fontWeight: "700",
+    color: colors.textMuted,
+  },
+  modeTextActive: {
+    color: colors.onDark,
+  },
+  roleRow: {
+    marginHorizontal: 16,
+    marginTop: 10,
+    flexDirection: "row",
     gap: 8,
   },
-  searchInput: {
+  rolePill: {
     flex: 1,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 6,
+  },
+  rolePillActive: {
+    backgroundColor: colors.secondary,
+    borderColor: colors.secondary,
+  },
+  rolePillText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.text,
+    textAlign: "center",
+  },
+  rolePillTextActive: {
+    color: colors.onDark,
+  },
+  formCard: {
+    paddingHorizontal: 16,
+    marginTop: 12,
+  },
+  fieldLabel: {
+    fontSize: 13,
+    color: colors.textMuted,
+    marginBottom: 6,
+    marginTop: 8,
+  },
+  input: {
     backgroundColor: colors.card,
     borderRadius: radii.md,
     borderWidth: 1,
@@ -299,38 +631,50 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     color: colors.text,
   },
-  searchBtn: {
-    width: 48,
+  submitBtn: {
+    marginTop: 16,
     borderRadius: radii.md,
     backgroundColor: colors.secondary,
     alignItems: "center",
     justifyContent: "center",
+    paddingVertical: 13,
   },
-  error: { color: colors.danger, marginHorizontal: 20, marginTop: 10 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  list: { padding: 16, paddingBottom: 40 },
-  accountCard: {
+  submitBtnDisabled: {
+    opacity: 0.45,
+  },
+  submitText: {
+    color: colors.onDark,
+    fontWeight: "800",
+    fontSize: 14,
+  },
+  orRow: {
+    marginTop: 14,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.card,
-    borderRadius: radii.lg,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
+    gap: 8,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  orText: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  error: { color: colors.danger, marginTop: 10 },
+  helperText: {
+    marginTop: 12,
+    color: colors.textMuted,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  helperTextMuted: {
+    marginTop: 4,
+    color: colors.gray,
+    fontSize: 11,
+    lineHeight: 16,
     marginBottom: 10,
   },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  avatarText: { color: colors.primary, fontWeight: "800" },
-  accountName: { fontWeight: "700", color: colors.text, fontSize: 15 },
-  accountMeta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  accountEmail: { color: colors.gray, fontSize: 12, marginTop: 2 },
-  empty: { textAlign: "center", color: colors.textMuted, marginTop: 40 },
 });

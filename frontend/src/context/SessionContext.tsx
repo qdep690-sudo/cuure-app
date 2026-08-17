@@ -26,6 +26,41 @@ export type Session =
       title: string;
     };
 
+const cleanText = (value: unknown, fallback: string) => {
+  const text = String(value ?? "").trim();
+  if (!text || text.toLowerCase() === "undefined" || text.toLowerCase() === "null") {
+    return fallback;
+  }
+  return text;
+};
+
+const normalizeSession = (value: any): Session | null => {
+  if (!value || typeof value !== "object" || typeof value.role !== "string") {
+    return null;
+  }
+
+  if (value.role === "patient") {
+    return {
+      role: "patient",
+      name: cleanText(value.name, "Cuure Member"),
+      phone: cleanText(value.phone, ""),
+    };
+  }
+
+  if (value.role === "doctor" || value.role === "care") {
+    const titleFallback = value.role === "doctor" ? "Doctor" : "Care staff";
+    return {
+      role: value.role,
+      id: cleanText(value.id, ""),
+      name: cleanText(value.name, titleFallback),
+      email: cleanText(value.email, ""),
+      title: cleanText(value.title, titleFallback),
+    };
+  }
+
+  return null;
+};
+
 type SessionContextType = {
   session: Session | null;
   ready: boolean;
@@ -43,7 +78,7 @@ const readStored = (): Session | null => {
     if (Platform.OS === "web" && typeof localStorage !== "undefined") {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
-      return JSON.parse(raw) as Session;
+      return normalizeSession(JSON.parse(raw));
     }
   } catch {
     /* ignore */
@@ -74,20 +109,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const enterAsPatient = useCallback((opts?: { name?: string; phone?: string }) => {
     const next: Session = {
       role: "patient",
-      name: opts?.name?.trim() || "Cuure Member",
-      phone: opts?.phone?.trim() || "",
+      name: cleanText(opts?.name, "Cuure Member"),
+      phone: cleanText(opts?.phone, ""),
     };
     writeStored(next);
     setSession(next);
   }, []);
 
   const enterAsProvider = useCallback((identity: ProviderIdentity) => {
+    const titleFallback = identity.role === "doctor" ? "Doctor" : "Care staff";
     const next: Session = {
       role: identity.role,
-      id: identity.id,
-      name: identity.name,
-      email: identity.email,
-      title: identity.title,
+      id: cleanText(identity.id, ""),
+      name: cleanText(identity.name, titleFallback),
+      email: cleanText(identity.email, ""),
+      title: cleanText(identity.title, titleFallback),
     };
     writeStored(next);
     setSession(next);

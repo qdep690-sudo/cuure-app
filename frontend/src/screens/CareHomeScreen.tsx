@@ -99,6 +99,8 @@ const toRoleLabel = (value: string) => {
   return role || "Care staff";
 };
 
+const safeCareTitle = (value?: string) => String(value || "Care staff").trim() || "Care staff";
+
 const statusTone = (booking: CareBooking) => {
   const status = String(booking.status || "").toLowerCase();
   if (status.includes("completed") || status.includes("consulted")) {
@@ -146,9 +148,9 @@ export default function CareHomeScreen() {
         careProfile ?? {
           role: "care",
           id: session.id,
-          name: session.name,
-          email: session.email,
-          title: session.title,
+          name: session.name || "Care Provider",
+          email: session.email || "",
+          title: safeCareTitle(session.title),
           rating: 0,
           fee: 0,
           clinic: "",
@@ -203,7 +205,7 @@ export default function CareHomeScreen() {
 
   const display = profile ?? {
     name: session?.name ?? "Care Provider",
-    title: session && session.role === "care" ? session.title : "Care staff",
+    title: session && session.role === "care" ? safeCareTitle(session.title) : "Care staff",
   };
   const totalUpcoming = upcomingAppointments.length;
   const shiftLabel =
