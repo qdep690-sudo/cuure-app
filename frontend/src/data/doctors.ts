@@ -44,7 +44,7 @@ export const upcomingDates = buildUpcomingDates();
 export const sampleDoctors: Doctor[] = [
   {
     id: "doc-1",
-    name: "Dr. Sheryas",
+    name: "Dr. Shreyas",
     specialization: "General Physician",
     rating: 4.8,
     fee: 500,
@@ -91,7 +91,7 @@ export const sampleDoctors: Doctor[] = [
   },
   {
     id: "doc-3",
-    name: "Dr.Bharath",
+    name: "Dr. Bharath",
     specialization: "Dermatologist",
     rating: 4.6,
     fee: 400,
@@ -113,7 +113,7 @@ export const sampleDoctors: Doctor[] = [
   },
   {
     id: "doc-4",
-    name: "Dr.Chandrashekar",
+    name: "Dr. Chandrashekar",
     specialization: "Cardiologist",
     rating: 4.6,
     fee: 800,
@@ -135,7 +135,7 @@ export const sampleDoctors: Doctor[] = [
   },
   {
     id: "doc-5",
-    name: "Dr.Soujanya",
+    name: "Dr. Soujanya",
     specialization: "General Physician",
     rating: 4.6,
     fee: 800,
@@ -157,7 +157,7 @@ export const sampleDoctors: Doctor[] = [
   },
   {
     id: "doc-6",
-    name: "Dr.Neah Naidu",
+    name: "Dr. Neha Naidu",
     specialization: "General Physician",
     rating: 4.6,
     fee: 700,
@@ -179,7 +179,7 @@ export const sampleDoctors: Doctor[] = [
   },
   {
     id: "doc-7",
-    name: "Dr.Hemanth",
+    name: "Dr. Hemanth",
     specialization: "General Physician",
     rating: 4.6,
     fee: 500,
@@ -201,7 +201,7 @@ export const sampleDoctors: Doctor[] = [
   },
   {
     id: "doc-8",
-    name: "Dr.Anudeep",
+    name: "Dr. Anudeep",
     specialization: "General Physician",
     rating: 4.6,
     fee: 600,

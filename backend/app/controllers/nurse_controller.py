@@ -202,4 +202,40 @@ def list_bookings_for_nurse(nurse_id: str, db: Session = Depends(get_db)):
         .all()
     )
     logger.info("Found %s bookings for nurse=%s", len(rows), nurse_id)
-    return rows
+    return [
+        {
+            **{c.name: getattr(row, c.name) for c in row.__table__.columns},
+            "nurse_name": row.nurse.name if row.nurse else "",
+        }
+        for row in rows
+    ]
+
+
+@router.get("/nurse-bookings", response_model=List[NurseBookingOut])
+def list_patient_nurse_bookings(
+    phone: Optional[str] = Query(None),
+    email: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    logger.info("Listing nurse bookings phone=%s email=%s", phone, email)
+    q = db.query(NurseBooking)
+    if phone and phone.strip():
+        q = q.filter(NurseBooking.patient_phone == phone.strip())
+    elif email and email.strip():
+        q = q.filter(NurseBooking.patient_email == email.strip())
+    else:
+        logger.warning("No phone or email provided for nurse bookings list")
+        return []
+    
+    rows = (
+        q.order_by(NurseBooking.date.desc(), NurseBooking.created_at.desc())
+        .all()
+    )
+    logger.info("Found %s nurse bookings", len(rows))
+    return [
+        {
+            **{c.name: getattr(row, c.name) for c in row.__table__.columns},
+            "nurse_name": row.nurse.name if row.nurse else "",
+        }
+        for row in rows
+    ]

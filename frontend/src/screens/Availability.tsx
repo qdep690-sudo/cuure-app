@@ -55,7 +55,7 @@ type DoctorAvailabilityScreenProps = {
 };
 
 const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScreenProps) => {
-  const [mode, setMode] = useState<ConsultMode>("Video");
+  const [mode, setMode] = useState<ConsultMode>("At-Home");
   const [selectedDateKey, setSelectedDateKey] = useState(upcomingDates[0].key);
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -200,7 +200,25 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
         setSlotError("");
         const slots = await getAvailableSlots(selectedDoctor.id, selectedDateKey);
         if (cancelled) return;
-        setAvailableSlots(slots.map((label) => ({ id: label, label, available: true })));
+
+        // Filter out past time slots if selected date is today
+        const now = new Date();
+        const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        const filteredSlots = selectedDateKey === todayKey 
+          ? slots.filter((label) => {
+              const match = label.match(/^(\d{1,2}):(\d{2})\s?(AM|PM)$/i);
+              if (!match) return true;
+              let hour = Number(match[1]) % 12;
+              const minute = Number(match[2]);
+              const isPM = match[3].toUpperCase() === "PM";
+              if (isPM) hour += 12;
+              const slotTime = hour * 60 + minute;
+              const currentTime = now.getHours() * 60 + now.getMinutes();
+              return slotTime > currentTime;
+            })
+          : slots;
+
+        setAvailableSlots(filteredSlots.map((label) => ({ id: label, label, available: true })));
       } catch (error: any) {
         if (!cancelled) {
           setAvailableSlots([]);

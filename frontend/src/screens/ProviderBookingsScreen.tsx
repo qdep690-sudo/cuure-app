@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -16,7 +16,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useRoute } from "@react-navigation/native";
 import { useSession } from "../context/SessionContext";
 import {
   getCareBookings,
@@ -45,9 +45,12 @@ type Filter = "upcoming" | "past" | "all";
 type StatusFilter = "all" | "upcoming" | "completed" | "cancelled";
 type TypeFilter = "all" | "video" | "inperson" | "clinic";
 
+type CarePackageFilter = "all" | "Single visit" | "Weekly" | "Monthly" | "Lifetime";
+
 type AdvancedFilterState = {
   status: StatusFilter;
   type: TypeFilter;
+  carePackage: CarePackageFilter;
   dateFrom: string;
   dateTo: string;
 };
@@ -83,6 +86,7 @@ type BookingSection = {
 const EMPTY_ADVANCED_FILTERS: AdvancedFilterState = {
   status: "all",
   type: "all",
+  carePackage: "all",
   dateFrom: "",
   dateTo: "",
 };
@@ -252,6 +256,16 @@ const matchesTypeFilter = (booking: UnifiedBooking, type: TypeFilter) => {
   );
 };
 
+const matchesCarePackageFilter = (booking: UnifiedBooking, carePackage: CarePackageFilter) => {
+  if (carePackage === "all") return true;
+  const normalized = String(booking.mode || "").toLowerCase();
+  const packageValue = String(booking.detail || "").toLowerCase();
+  const isPackageMatch =
+    packageValue.includes(carePackage.toLowerCase()) ||
+    normalized.includes(carePackage.toLowerCase());
+  return isPackageMatch;
+};
+
 const mapDoctorRow = (b: DoctorBooking): UnifiedBooking => ({
   id: `d-${b.id}`,
   rawId: Number(b.id),
@@ -297,11 +311,13 @@ const AUTO_APPLY_SCROLL_Y = 760;
 const sameAdvancedFilters = (a: AdvancedFilterState, b: AdvancedFilterState) =>
   a.status === b.status &&
   a.type === b.type &&
+  a.carePackage === b.carePackage &&
   a.dateFrom === b.dateFrom &&
   a.dateTo === b.dateTo;
 
 const ProviderBookingsScreen = () => {
   const { session } = useSession();
+  const route = useRoute<any>();
   const [filter, setFilter] = useState<Filter>("upcoming");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -327,6 +343,14 @@ const ProviderBookingsScreen = () => {
 
   const isDoctor = session?.role === "doctor";
   const providerId = session && session.role !== "patient" ? session.id : "";
+  const highlightBookingId = route?.params?.highlightBookingId as number | undefined;
+
+  useEffect(() => {
+    if (typeof highlightBookingId === "number") {
+      setFilter("all");
+      setExpandedId(`d-${highlightBookingId}`);
+    }
+  }, [highlightBookingId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -395,6 +419,7 @@ const ProviderBookingsScreen = () => {
     return (
       appliedFilters.status !== "all" ||
       appliedFilters.type !== "all" ||
+      appliedFilters.carePackage !== "all" ||
       !!appliedFilters.dateFrom ||
       !!appliedFilters.dateTo
     );
@@ -446,10 +471,11 @@ const ProviderBookingsScreen = () => {
 
       if (!matchesStatusFilter(b, appliedFilters.status)) return false;
       if (!matchesTypeFilter(b, appliedFilters.type)) return false;
+      if (!isDoctor && !matchesCarePackageFilter(b, appliedFilters.carePackage)) return false;
 
       return true;
     });
-  }, [bookings, filter, appliedFilters, searchQuery, dateFilter]);
+  }, [bookings, filter, appliedFilters, searchQuery, dateFilter, isDoctor]);
 
   const upcomingSections = useMemo(() => {
     const rows = filtered
@@ -996,32 +1022,67 @@ const ProviderBookingsScreen = () => {
             })}
           </View>
 
-          <Text style={styles.sheetLabel}>Consultation type</Text>
-          <View style={styles.sheetChipRow}>
-            {([
-              { key: "video", label: "Video" },
-              { key: "inperson", label: "In-person" },
-              { key: "clinic", label: "Clinic" },
-            ] as Array<{ key: TypeFilter; label: string }>).map((item) => {
-              const active = draftFilters.type === item.key;
-              return (
-                <Pressable
-                  key={item.key}
-                  onPress={() =>
-                    setDraftFilters((prev) => ({
-                      ...prev,
-                      type: prev.type === item.key ? "all" : item.key,
-                    }))
-                  }
-                  style={[styles.sheetChip, active && styles.sheetChipActive]}
-                >
-                  <Text style={[styles.sheetChipText, active && styles.sheetChipTextActive]}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {!isDoctor ? (
+            <>
+              <Text style={styles.sheetLabel}>Care package</Text>
+              <View style={styles.sheetChipRow}>
+                {([
+                  { key: "all", label: "All" },
+                  { key: "Single visit", label: "Single" },
+                  { key: "Weekly", label: "Weekly" },
+                  { key: "Monthly", label: "Monthly" },
+                  { key: "Lifetime", label: "Lifetime" },
+                ] as Array<{ key: CarePackageFilter; label: string }>).map((item) => {
+                  const active = draftFilters.carePackage === item.key;
+                  return (
+                    <Pressable
+                      key={item.key}
+                      onPress={() =>
+                        setDraftFilters((prev) => ({
+                          ...prev,
+                          carePackage: prev.carePackage === item.key ? "all" : item.key,
+                        }))
+                      }
+                      style={[styles.sheetChip, active && styles.sheetChipActive]}
+                    >
+                      <Text style={[styles.sheetChipText, active && styles.sheetChipTextActive]}>
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.sheetLabel}>Consultation type</Text>
+              <View style={styles.sheetChipRow}>
+                {([
+                  { key: "video", label: "Video" },
+                  { key: "inperson", label: "In-person" },
+                  { key: "clinic", label: "Clinic" },
+                ] as Array<{ key: TypeFilter; label: string }>).map((item) => {
+                  const active = draftFilters.type === item.key;
+                  return (
+                    <Pressable
+                      key={item.key}
+                      onPress={() =>
+                        setDraftFilters((prev) => ({
+                          ...prev,
+                          type: prev.type === item.key ? "all" : item.key,
+                        }))
+                      }
+                      style={[styles.sheetChip, active && styles.sheetChipActive]}
+                    >
+                      <Text style={[styles.sheetChipText, active && styles.sheetChipTextActive]}>
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
 
           <Text style={styles.sheetLabel}>Date range</Text>
           <View style={styles.rangeRow}>

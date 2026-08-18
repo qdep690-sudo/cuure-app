@@ -70,8 +70,26 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
       setSelectedSlot(null);
       try {
         const slots = await getNurseAvailableSlots(nurse.id, selectedDateKey);
+        
+        // Filter out past time slots if selected date is today
+        const now = new Date();
+        const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        const filteredSlots = selectedDateKey === todayKey 
+          ? slots.filter((label) => {
+              const match = label.match(/^(\d{1,2}):(\d{2})\s?(AM|PM)$/i);
+              if (!match) return true;
+              let hour = Number(match[1]) % 12;
+              const minute = Number(match[2]);
+              const isPM = match[3].toUpperCase() === "PM";
+              if (isPM) hour += 12;
+              const slotTime = hour * 60 + minute;
+              const currentTime = now.getHours() * 60 + now.getMinutes();
+              return slotTime > currentTime;
+            })
+          : slots;
+
         setAvailableSlots(
-          slots.map((label, i) => ({
+          filteredSlots.map((label, i) => ({
             id: `${nurse.id}-${selectedDateKey}-${i}`,
             label,
             available: true,
