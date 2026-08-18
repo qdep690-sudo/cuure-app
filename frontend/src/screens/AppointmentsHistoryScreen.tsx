@@ -15,6 +15,7 @@ import AppointmentsTimeline, {
   type AppointmentTimelineItem,
 } from "../components/appointments/AppointmentsTimeline";
 import { getPatientBookings, type PatientBooking } from "../services/bookingApi";
+import { getNurseBookings, type NurseBooking } from "../services/nurseApi";
 import { prescriptionApi, type Prescription } from "../services/api";
 import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
@@ -67,6 +68,7 @@ const matchRemarks = (booking: PatientBooking, prescriptions: Prescription[]) =>
 export default function AppointmentsHistoryScreen() {
   const { session } = useSession();
   const [bookings, setBookings] = useState<PatientBooking[]>([]);
+  const [nurseBookings, setNurseBookings] = useState<NurseBooking[]>([]);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -78,11 +80,13 @@ export default function AppointmentsHistoryScreen() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [bookingRows, rxRows] = await Promise.all([
+      const [bookingRows, nurseBookingRows, rxRows] = await Promise.all([
         getPatientBookings(phone ? { phone } : undefined),
+        getNurseBookings(phone ? { phone } : undefined),
         prescriptionApi.getAll(),
       ]);
       setBookings(bookingRows);
+      setNurseBookings(nurseBookingRows);
       setPrescriptions(rxRows);
     } catch (err: any) {
       setError(err?.message ?? "Failed to load appointments");
@@ -103,8 +107,9 @@ export default function AppointmentsHistoryScreen() {
     const today = todayKey();
     const q = query.trim().toLowerCase();
 
-    return bookings
-      .map((b) => {
+    // Combine doctor bookings and nursing bookings
+    const allItems: AppointmentTimelineItem[] = [
+      ...bookings.map((b) => {
         const key = toDateKey(b.date);
         return {
           id: String(b.id),
@@ -125,7 +130,32 @@ export default function AppointmentsHistoryScreen() {
           doctorMediaName: b.doctor_media_name,
           remarks: matchRemarks(b, prescriptions),
         };
-      })
+      }),
+      ...nurseBookings.map((n) => {
+        const key = toDateKey(n.date);
+        return {
+          id: `nurse-${n.id}`,
+          bookingId: n.id,
+          date: key,
+          dateLabel: formatDateLabel(n.date),
+          slot: n.slot,
+          mode: n.mode,
+          status: n.status,
+          doctorName: `${n.nurse_name} (Nurse)`,
+          symptoms: `${n.care_needs} • ${n.care_package}`,
+          isUpcoming: key >= today,
+          outcome: "",
+          outcomeNote: "",
+          outcomeMarkedBy: "",
+          doctorNote: n.patient_notes,
+          doctorMediaUrl: "",
+          doctorMediaName: "",
+          remarks: [],
+        };
+      }),
+    ];
+
+    return allItems
       .filter((item) => {
         if (!q) return true;
         const hay = [
@@ -149,7 +179,7 @@ export default function AppointmentsHistoryScreen() {
         if (a.isUpcoming) return a.date.localeCompare(b.date);
         return b.date.localeCompare(a.date);
       });
-  }, [bookings, prescriptions, query]);
+  }, [bookings, nurseBookings, prescriptions, query]);
 
   const upcomingCount = items.filter((i) => i.isUpcoming).length;
   const pastCount = items.length - upcomingCount;

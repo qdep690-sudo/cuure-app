@@ -236,9 +236,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginTop: 15,
+    gap: 8,
   },
   dateScroll: { flex: 1, height: 76 },
-  dateRow: { paddingHorizontal: 16, gap: 10 },
+  dateRow: { paddingHorizontal: 8, gap: 5, paddingRight: 8 },
   dateChip: {
     width: 64,
     height: 76,

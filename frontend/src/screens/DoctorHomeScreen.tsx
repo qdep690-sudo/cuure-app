@@ -27,7 +27,7 @@ import ProviderHamburgerMenu, {
 
 type ProviderTabs = {
   Home: undefined;
-  Bookings: undefined;
+  Bookings: { highlightBookingId?: number } | undefined;
   Account: undefined;
 };
 
@@ -360,8 +360,9 @@ export default function DoctorHomeScreen() {
                 todaysSchedule.map((booking, index) => {
                   const tone = statusTone(booking);
                   return (
-                    <View
+                    <Pressable
                       key={`${booking.id}-${index}`}
+                      onPress={() => navigation.navigate("Bookings", { highlightBookingId: booking.id })}
                       style={[
                         styles.scheduleRow,
                         index !== todaysSchedule.length - 1 && styles.rowDivider,
@@ -391,7 +392,7 @@ export default function DoctorHomeScreen() {
                           <Text style={styles.scheduleDetailLine}>{`Outcome note: ${booking.outcome_note}`}</Text>
                         )}
                       </View>
-                    </View>
+                    </Pressable>
                   );
                 })
               )}

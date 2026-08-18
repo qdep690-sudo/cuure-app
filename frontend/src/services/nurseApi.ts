@@ -76,6 +76,65 @@ export const getNurseAvailableSlots = async (
   return Array.isArray(body?.slots) ? body.slots : [];
 };
 
+export type NurseBooking = {
+  id: number;
+  nurse_id: string;
+  nurse_name: string;
+  patient_name: string;
+  patient_phone: string;
+  patient_email: string;
+  date: string;
+  slot: string;
+  mode: string;
+  care_needs: string;
+  care_package: string;
+  patient_age: string;
+  patient_address: string;
+  patient_notes: string;
+  status: string;
+  created_at: string;
+};
+
+const mapNurseBooking = (b: any): NurseBooking => ({
+  id: Number(b.id),
+  nurse_id: String(b.nurse_id ?? ""),
+  nurse_name: String(b.nurse_name ?? ""),
+  patient_name: String(b.patient_name ?? ""),
+  patient_phone: String(b.patient_phone ?? ""),
+  patient_email: String(b.patient_email ?? ""),
+  date: String(b.date ?? "").slice(0, 10),
+  slot: String(b.slot ?? ""),
+  mode: String(b.mode ?? ""),
+  care_needs: String(b.care_needs ?? ""),
+  care_package: String(b.care_package ?? ""),
+  patient_age: String(b.patient_age ?? ""),
+  patient_address: String(b.patient_address ?? ""),
+  patient_notes: String(b.patient_notes ?? ""),
+  status: String(b.status ?? ""),
+  created_at: String(b.created_at ?? ""),
+});
+
+export const getNurseBookings = async (opts?: {
+  phone?: string;
+  email?: string;
+}): Promise<NurseBooking[]> => {
+  const params = new URLSearchParams();
+  if (opts?.phone?.trim()) params.set("phone", opts.phone.trim());
+  if (opts?.email?.trim()) params.set("email", opts.email.trim());
+  const qs = params.toString();
+  const url = `${API_ROOT_URL}/api/nurse-bookings${qs ? `?${qs}` : ""}`;
+  logger.info("nurseBooking", `→ GET bookings ${qs || "(all)"}`);
+  const res = await fetch(url);
+  const body = await res.json();
+  if (!res.ok) {
+    logger.error("nurseBooking", `List failed: ${body?.detail ?? res.status}`);
+    throw new Error(body?.detail ?? "Failed to load nursing appointments");
+  }
+  const rows = Array.isArray(body) ? body : body?.bookings ?? [];
+  logger.info("nurseBooking", `← ${rows.length} bookings`);
+  return rows.map(mapNurseBooking);
+};
+
 export const createNurseBooking = async (payload: CreateNurseBookingPayload) => {
   logger.info("nurseBooking", "Creating nurse booking", {
     nurseId: payload.nurseId,

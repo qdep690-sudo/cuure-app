@@ -34,6 +34,11 @@ from app.controllers import (
 from app.models import doctor as _doctor_model  # noqa: F401
 from app.models import nurse as _nurse_model  # noqa: F401
 from app.models import nurse_booking as _nurse_booking_model  # noqa: F401
+from app.models import doctor_slot as _doctor_slot_model  # noqa: F401
+from app.models import patient as _patient_model  # noqa: F401
+from app.models import prescription as _prescription_model  # noqa: F401
+from app.models import document as _document_model  # noqa: F401
+from app.models import AppointmentRequest as _appointment_request_model  # noqa: F401
 
 def _ensure_required_columns():
     """Backfill new columns for existing DBs."""

@@ -66,15 +66,16 @@ function freePort(port) {
   const os = detectOS();
   try {
     if (os === 'win') {
-      const out = execSync(`netstat -ano | findstr :${port}`, {
-        encoding: 'utf-8',
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
+      const out = execSync(
+        `powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort ${port} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique"`,
+        {
+          encoding: 'utf-8',
+          stdio: ['pipe', 'pipe', 'pipe'],
+        }
+      );
       const pids = new Set();
       out.split(/\r?\n/).forEach((line) => {
-        if (!/LISTENING/i.test(line)) return;
-        const parts = line.trim().split(/\s+/);
-        const pid = parts[parts.length - 1];
+        const pid = line.trim();
         if (pid && /^\d+$/.test(pid) && pid !== '0') pids.add(pid);
       });
       pids.forEach((pid) => {

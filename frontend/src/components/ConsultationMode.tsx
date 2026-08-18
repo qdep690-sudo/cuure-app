@@ -16,9 +16,9 @@ const MODE_OPTIONS: {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
   label: string;
 }[] = [
-  { id: "Video", icon: "video-outline", label: "Video" },
-  { id: "In-Clinic", icon: "hospital-building", label: "Clinic" },
   { id: "At-Home", icon: "home-outline", label: "Home" },
+  { id: "In-Clinic", icon: "hospital-building", label: "Clinic" },
+  { id: "Video", icon: "video-outline", label: "Video" },
 ];
 
 const ConsultationModeToggle = ({ value, onChange }: ConsultationModeToggleProps) => {

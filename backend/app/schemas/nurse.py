@@ -45,6 +45,7 @@ class NurseBookingCreate(BaseModel):
 class NurseBookingOut(BaseModel):
     id: int
     nurse_id: str
+    nurse_name: str = ""
     patient_name: str
     patient_phone: str
     patient_email: str
