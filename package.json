@@ -12,6 +12,12 @@
     "install:all": "npm install && npm install --prefix ./frontend"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "@types/react": "~19.2.4",
+    "concurrently": "^9.1.2",
+    "typescript": "~6.0.3"
+  },
+  "dependencies": {
+    "expo": "^57.0.14",
+    "react-do": "^1.1.6"
   }
 }

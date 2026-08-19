@@ -2,14 +2,6 @@ import { Platform } from "react-native";
 import { logger } from "../utils/logger";
 import { API_ROOT_URL } from "./apiConfig";
 
-type BackendDoctor = {
-  id: string;
-  name: string;
-  fee: number;
-};
-
-const normalizeName = (value: string) => value.toLowerCase().replace(/[^a-z]/g, "");
-
 export type CreateBookingPayload = {
   doctorId: string;
   doctorName: string;
@@ -54,23 +46,9 @@ export const createBooking = async (payload: CreateBookingPayload) => {
     email: payload.patientEmail,
   });
 
-  let resolvedDoctorId = payload.doctorId;
-
-  const doctorsRes = await fetch(`${API_ROOT_URL}/api/doctors`);
-  if (doctorsRes.ok) {
-    const doctorsPayload = await doctorsRes.json();
-    const doctorsList: BackendDoctor[] = Array.isArray(doctorsPayload?.doctors)
-      ? doctorsPayload.doctors
-      : [];
-    const byName = doctorsList.find(
-      (d) => normalizeName(d.name) === normalizeName(payload.doctorName)
-    );
-    if (byName?.id) {
-      resolvedDoctorId = byName.id;
-      logger.debug("booking", `Resolved doctor id by name → ${resolvedDoctorId}`);
-    }
-  } else {
-    logger.warn("booking", `Could not resolve doctor list (${doctorsRes.status})`);
+  let resolvedDoctorId = payload.doctorId.trim();
+  if (!resolvedDoctorId) {
+    throw new Error("Missing doctor id for this booking");
   }
 
   const res = await fetch(`${API_ROOT_URL}/api/bookings`, {
@@ -104,6 +82,7 @@ export type PatientBooking = {
   id: number;
   doctor_id: string;
   doctor_name: string;
+  doctor_specialization: string;
   patient_name: string;
   patient_phone: string;
   patient_email: string;
@@ -133,6 +112,7 @@ const mapBooking = (b: any): PatientBooking => ({
   id: Number(b.id),
   doctor_id: String(b.doctor_id ?? ""),
   doctor_name: String(b.doctor_name ?? ""),
+  doctor_specialization: String(b.doctor_specialization ?? ""),
   patient_name: String(b.patient_name ?? ""),
   patient_phone: String(b.patient_phone ?? ""),
   patient_email: String(b.patient_email ?? ""),

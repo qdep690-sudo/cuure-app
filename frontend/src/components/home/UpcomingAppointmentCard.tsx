@@ -195,6 +195,11 @@ export default function UpcomingAppointmentCard() {
           <Text variant="titleMedium" style={styles.title}>
             {booking.doctor_name || "Doctor"}
           </Text>
+          {!!booking.doctor_specialization && (
+            <Text variant="bodySmall" style={styles.muted}>
+              {booking.doctor_specialization}
+            </Text>
+          )}
           <Text variant="bodySmall" style={styles.meta}>
             {formatDateLabel(booking.date)} · {booking.slot} · {booking.mode}
           </Text>

@@ -24,7 +24,10 @@ class Doctor(Base):
     recommendation = Column(Integer, default=0)  # 0–100
     clinic = Column(String, default="")
     initials = Column(String, default="")
-    email = Column(String, default="")
+    email = Column(String, default="", index=True, unique=True)
+
+    # set when a doctor self-registers; legacy seeded doctors keep it NULL
+    password_hash = Column(String, nullable=True)
 
     # availability
     available_from = Column(Time, nullable=True)

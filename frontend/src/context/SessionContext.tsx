@@ -24,6 +24,7 @@ export type Session =
       name: string;
       email: string;
       title: string;
+      accessToken: string;
     };
 
 const cleanText = (value: unknown, fallback: string) => {
@@ -55,6 +56,7 @@ const normalizeSession = (value: any): Session | null => {
       name: cleanText(value.name, titleFallback),
       email: cleanText(value.email, ""),
       title: cleanText(value.title, titleFallback),
+      accessToken: cleanText(value.accessToken, ""),
     };
   }
 
@@ -118,15 +120,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const enterAsProvider = useCallback((identity: ProviderIdentity) => {
     const titleFallback = identity.role === "doctor" ? "Doctor" : "Care staff";
-    const next: Session = {
-      role: identity.role,
-      id: cleanText(identity.id, ""),
-      name: cleanText(identity.name, titleFallback),
-      email: cleanText(identity.email, ""),
-      title: cleanText(identity.title, titleFallback),
-    };
-    writeStored(next);
-    setSession(next);
+    setSession((prev) => {
+      // Responses that don't carry a token (e.g. profile update) keep the current one.
+      const carriedToken =
+        prev && prev.role !== "patient" && prev.id === cleanText(identity.id, "")
+          ? prev.accessToken
+          : "";
+      const next: Session = {
+        role: identity.role,
+        id: cleanText(identity.id, ""),
+        name: cleanText(identity.name, titleFallback),
+        email: cleanText(identity.email, ""),
+        title: cleanText(identity.title, titleFallback),
+        accessToken: cleanText(identity.access_token, carriedToken),
+      };
+      writeStored(next);
+      return next;
+    });
   }, []);
 
   const switchAccount = useCallback(() => {

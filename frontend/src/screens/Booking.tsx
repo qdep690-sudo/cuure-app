@@ -14,6 +14,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { Doctor } from "../data/doctors";
 import { SYMPTOM_OPTIONS } from "../data/symptomOptions";
 import { createBooking, getBookingApiBaseUrl } from "../services/bookingApi";
+import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
 import IconBubble from "../components/common/IconBubble";
 
@@ -66,9 +67,12 @@ type BookingScreenProps = {
 
 const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const { doctor, dateKey, slotLabel, mode } = route.params;
+  const { session } = useSession();
+  // Prefill from the signed-in patient so the booking stays linked to their account.
+  const patientSession = session?.role === "patient" ? session : null;
   const [selectedMode, setSelectedMode] = useState(mode);
-  const [patientName, setPatientName] = useState("");
-  const [patientPhone, setPatientPhone] = useState("");
+  const [patientName, setPatientName] = useState(patientSession?.name ?? "");
+  const [patientPhone, setPatientPhone] = useState(patientSession?.phone ?? "");
   const [patientEmail, setPatientEmail] = useState("");
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
   const [customSymptoms, setCustomSymptoms] = useState("");
