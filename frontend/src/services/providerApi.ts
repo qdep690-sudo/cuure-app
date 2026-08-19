@@ -11,6 +11,8 @@ export type ProviderIdentity = {
   name: string;
   email: string;
   title: string;
+  /** Bearer token issued by the backend on register/login. */
+  access_token?: string;
 };
 
 export type DoctorBooking = {
@@ -106,11 +108,8 @@ const mapLocalAppointment = (
 
 const loadLocalDoctorBookings = (doctorId: string): DoctorBooking[] => {
   const rows = (localAppointments as LocalAppointment[]) || [];
-  const matchedRows = rows.filter((row) => String(row.doctorId) === doctorId);
-  const sourceRows = matchedRows.length > 0 ? matchedRows : rows;
-
   return rows
-    .filter((row) => sourceRows.includes(row))
+    .filter((row) => String(row.doctorId) === doctorId)
     .map((row) => mapLocalAppointment(row, doctorId))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 };
@@ -284,13 +283,20 @@ export type DoctorProfileUpdateData = {
 
 export const updateDoctorProfile = async (
   doctorId: string,
-  data: DoctorProfileUpdateData
+  data: DoctorProfileUpdateData,
+  accessToken?: string
 ): Promise<ProviderIdentity> => {
   const url = `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doctorId)}`;
   logger.info("provider", `→ PUT ${url} (doctor profile update)`);
+  if (!accessToken) {
+    throw new Error("Please sign in again to update your profile");
+  }
   const res = await fetch(url, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
     body: JSON.stringify(data),
   });
   const body = await res.json();

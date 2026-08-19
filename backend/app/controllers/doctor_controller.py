@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.auth import CurrentProvider, DOCTOR_ROLE, get_current_provider, require_provider_self
 from app.core.logging_config import get_logger
 from app.db.database import get_db
 from app.schemas.doctor import DoctorCreate, DoctorUpdate, DoctorResponse
@@ -54,8 +55,14 @@ def create_doctor(data: DoctorCreate, db: Session = Depends(get_db)):
 
 
 @router.put("/{doctor_id}", response_model=DoctorResponse)
-def update_doctor(doctor_id: str, data: DoctorUpdate, db: Session = Depends(get_db)):
+def update_doctor(
+    doctor_id: str,
+    data: DoctorUpdate,
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
+):
     logger.info("CRUD update doctor id=%s", doctor_id)
+    require_provider_self(current, DOCTOR_ROLE, doctor_id)
     doctor = doctor_service.update_doctor(db, doctor_id, data)
     if not doctor:
         logger.warning("Doctor not found: %s", doctor_id)

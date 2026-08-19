@@ -4,6 +4,7 @@ from typing import List, Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.logging_config import get_logger
@@ -27,10 +28,14 @@ UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 MISSED_OUTCOMES = ("doctor_unavailable", "patient_no_show", "not_consulted")
 
 
+def _phone_digits(value: str) -> str:
+    return "".join(ch for ch in str(value or "") if ch.isdigit())
+
+
 def _to_booking_out(row: AppointmentRequest) -> AppointmentRequestOut:
-    doctor_name = ""
-    if getattr(row, "doctor", None) is not None:
-        doctor_name = row.doctor.name or ""
+    doctor = getattr(row, "doctor", None)
+    doctor_name = (doctor.name or "") if doctor is not None else ""
+    doctor_specialization = (doctor.specialization or "") if doctor is not None else ""
     return AppointmentRequestOut(
         id=row.id,
         doctor_id=row.doctor_id,
@@ -44,6 +49,7 @@ def _to_booking_out(row: AppointmentRequest) -> AppointmentRequestOut:
         status=row.status,
         created_at=row.created_at,
         doctor_name=doctor_name,
+        doctor_specialization=doctor_specialization,
         outcome=getattr(row, "outcome", "") or "",
         outcome_note=getattr(row, "outcome_note", "") or "",
         outcome_marked_by=getattr(row, "outcome_marked_by", "") or "",
@@ -186,10 +192,19 @@ def list_bookings(
     """List appointments (past + upcoming). Optional phone/email filters for a patient."""
     logger.info("Listing bookings phone=%s email=%s", phone or "-", email or "-")
     q = db.query(AppointmentRequest).options(joinedload(AppointmentRequest.doctor))
-    if phone and phone.strip():
-        q = q.filter(AppointmentRequest.patient_phone == phone.strip())
+
+    # Phone and email identify the same patient, so either match should return the booking.
+    filters = []
+    digits = _phone_digits(phone)
+    if digits:
+        filters.append(AppointmentRequest.patient_phone.like(f"%{digits[-10:]}"))
+    elif phone and phone.strip():
+        filters.append(AppointmentRequest.patient_phone == phone.strip())
     if email and email.strip():
-        q = q.filter(AppointmentRequest.patient_email.ilike(email.strip()))
+        filters.append(AppointmentRequest.patient_email.ilike(email.strip()))
+    if filters:
+        q = q.filter(or_(*filters))
+
     rows = q.order_by(AppointmentRequest.date.desc(), AppointmentRequest.created_at.desc()).all()
     logger.info("Found %s bookings", len(rows))
     return [_to_booking_out(r) for r in rows]

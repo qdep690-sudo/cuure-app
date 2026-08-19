@@ -9,6 +9,12 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
 
+    # Auth — signing key for provider session tokens.
+    # Leave empty only in local dev: a random key is generated per process,
+    # which invalidates all issued tokens on restart.
+    SECRET_KEY: str = ""
+    ACCESS_TOKEN_TTL_SECONDS: int = 60 * 60 * 12
+
     # SMTP — required for booking confirmation emails
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587

@@ -8,8 +8,9 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.auth import CurrentProvider, DOCTOR_ROLE, get_current_provider, require_provider_self
 from app.core.logging_config import get_logger
-from app.core.security import hash_password, verify_password
+from app.core.security import create_access_token, hash_password, verify_password
 from app.db.database import get_db
 from app.models.doctor import Doctor
 from app.models.nurse import Nurse
@@ -24,6 +25,13 @@ class IdentityOut(BaseModel):
     name: str
     email: str = ""
     title: str = ""  # specialization or Nurse/Caretaker
+
+
+class AuthenticatedIdentityOut(IdentityOut):
+    """Identity plus the bearer token the client must send on protected calls."""
+
+    access_token: str
+    token_type: str = "bearer"
 
 
 class DoctorRegisterRequest(BaseModel):
@@ -143,6 +151,13 @@ def _nurse_identity(n: Nurse) -> IdentityOut:
     )
 
 
+def _authenticated(identity: IdentityOut) -> AuthenticatedIdentityOut:
+    return AuthenticatedIdentityOut(
+        **identity.model_dump(),
+        access_token=create_access_token(identity.id, identity.role),
+    )
+
+
 @router.get("/identity/resolve", response_model=IdentityResolveResponse)
 def resolve_identity(
     q: Optional[str] = Query(None, description="Doctor/nurse id or email"),
@@ -216,7 +231,7 @@ def _next_doctor_id(db: Session) -> str:
     return f"{DOCTOR_ID_PREFIX}{highest + 1}"
 
 
-@router.post("/doctors/register", response_model=IdentityOut, status_code=status.HTTP_201_CREATED)
+@router.post("/doctors/register", response_model=AuthenticatedIdentityOut, status_code=status.HTTP_201_CREATED)
 def register_doctor(
     payload: DoctorRegisterRequest,
     db: Session = Depends(get_db),
@@ -291,16 +306,10 @@ def register_doctor(
 
     logger.info("Doctor registered successfully: id=%s email=%s", new_doctor.id, email_normalized)
 
-    return IdentityOut(
-        role="doctor",
-        id=new_doctor.id,
-        name=new_doctor.name,
-        email=new_doctor.email or "",
-        title=new_doctor.specialization or "Doctor",
-    )
+    return _authenticated(_doctor_identity(new_doctor))
 
 
-@router.post("/doctors/login", response_model=IdentityOut)
+@router.post("/doctors/login", response_model=AuthenticatedIdentityOut)
 def login_doctor(
     payload: DoctorLoginRequest,
     db: Session = Depends(get_db),
@@ -324,7 +333,7 @@ def login_doctor(
         logger.warning("Doctor login failed - bad password for %s", email_normalized)
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
-    return _doctor_identity(doctor)
+    return _authenticated(_doctor_identity(doctor))
 
 
 @router.put("/doctors/{doctor_id}", response_model=IdentityOut)
@@ -332,8 +341,14 @@ def update_doctor_profile(
     doctor_id: str,
     payload: DoctorProfileUpdateRequest,
     db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
 ):
-    """Update a single doctor's own profile. Only the record matching doctor_id is touched."""
+    """Update the authenticated doctor's own profile.
+
+    Authorization comes from the bearer token only; doctor_id in the URL is never trusted.
+    """
+    require_provider_self(current, DOCTOR_ROLE, doctor_id)
+
     doctor = db.query(Doctor).filter(Doctor.id == doctor_id).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="Doctor not found")
@@ -375,7 +390,7 @@ def update_doctor_profile(
     return _doctor_identity(doctor)
 
 
-@router.post("/nurses/register", response_model=IdentityOut, status_code=status.HTTP_201_CREATED)
+@router.post("/nurses/register", response_model=AuthenticatedIdentityOut, status_code=status.HTTP_201_CREATED)
 def register_nurse(
     payload: NurseRegisterRequest,
     db: Session = Depends(get_db),
@@ -437,10 +452,4 @@ def register_nurse(
     
     logger.info("Nurse registered successfully: id=%s email=%s", nurse_id, email_normalized)
     
-    return IdentityOut(
-        role="care",
-        id=new_nurse.id,
-        name=new_nurse.name,
-        email=new_nurse.email or "",
-        title=new_nurse.role or "Care staff",
-    )
+    return _authenticated(_nurse_identity(new_nurse))

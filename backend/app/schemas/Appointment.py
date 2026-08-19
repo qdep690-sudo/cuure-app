@@ -35,6 +35,7 @@ class AppointmentRequestOut(BaseModel):
     status: str
     created_at: datetime
     doctor_name: str = ""
+    doctor_specialization: str = ""
     outcome: str = ""
     outcome_note: str = ""
     outcome_marked_by: str = ""

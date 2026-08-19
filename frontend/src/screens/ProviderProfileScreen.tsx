@@ -191,17 +191,22 @@ const ProviderProfileScreen = () => {
     setSaving(true);
     setEditError("");
     try {
-      // The id comes from the signed-in session, so a doctor can only update their own record.
-      const updated = await updateDoctorProfile(session.id, {
-        name: form.name.trim(),
-        email: form.email.trim().toLowerCase(),
-        specialization: form.specialization.trim(),
-        clinic: form.clinic.trim(),
-        about: form.about.trim(),
-        fee: form.fee.trim() ? Number(form.fee) : undefined,
-        experience_years: form.experienceYears.trim() ? Number(form.experienceYears) : undefined,
-        experience_months: form.experienceMonths.trim() ? Number(form.experienceMonths) : undefined,
-      });
+      // The id comes from the signed-in session, and the backend re-verifies ownership
+      // from the bearer token before applying any change.
+      const updated = await updateDoctorProfile(
+        session.id,
+        {
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          specialization: form.specialization.trim(),
+          clinic: form.clinic.trim(),
+          about: form.about.trim(),
+          fee: form.fee.trim() ? Number(form.fee) : undefined,
+          experience_years: form.experienceYears.trim() ? Number(form.experienceYears) : undefined,
+          experience_months: form.experienceMonths.trim() ? Number(form.experienceMonths) : undefined,
+        },
+        session.accessToken
+      );
       enterAsProvider(updated);
       setEditVisible(false);
       await load();

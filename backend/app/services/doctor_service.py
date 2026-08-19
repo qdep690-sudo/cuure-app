@@ -14,7 +14,7 @@ def _doctor_to_dict(d: Doctor) -> dict:
     return {
         "id": d.id,
         "name": d.name,
-        "specialty": d.specialty,
+        "specialization": d.specialization,
         "rating": d.rating,
         "fee": d.fee,
         "photo": d.photo,
