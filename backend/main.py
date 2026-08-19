@@ -74,7 +74,26 @@ def _ensure_required_columns():
 
         if "email" not in columns:
             conn.execute(text("ALTER TABLE doctors ADD COLUMN email VARCHAR NOT NULL DEFAULT ''"))
+            columns.add("email")
             added.append("doctors.email")
+
+        if "password_hash" not in columns:
+            conn.execute(text("ALTER TABLE doctors ADD COLUMN password_hash VARCHAR"))
+            columns.add("password_hash")
+            added.append("doctors.password_hash")
+
+        # Enforce one account per email, but never break a DB that already has duplicates.
+        existing_indexes = {idx["name"] for idx in inspector.get_indexes("doctors")}
+        if "ux_doctors_email" not in existing_indexes:
+            duplicates = conn.execute(text(
+                "SELECT COUNT(*) FROM (SELECT LOWER(email) AS e FROM doctors "
+                "WHERE email IS NOT NULL GROUP BY LOWER(email) HAVING COUNT(*) > 1) d"
+            )).scalar()
+            if duplicates:
+                logger.warning("Skipping unique doctors.email index - %s duplicate emails found", duplicates)
+            else:
+                conn.execute(text("CREATE UNIQUE INDEX ux_doctors_email ON doctors (email)"))
+                added.append("doctors.email unique index")
 
         if "recommendation" not in columns:
             conn.execute(text(

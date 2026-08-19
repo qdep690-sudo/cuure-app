@@ -11,7 +11,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSession } from "../context/SessionContext";
-import { resolveIdentity, type ProviderRole } from "../services/providerApi";
+import {
+  resolveIdentity,
+  registerDoctor,
+  registerNurse,
+  loginDoctor,
+  DoctorPasswordUnsupportedError,
+  type ProviderRole,
+} from "../services/providerApi";
 import { colors, radii } from "../styles/colors";
 import GoogleRoleAuthButton from "../components/auth/GoogleRoleAuthButton";
 
@@ -82,8 +89,8 @@ const ContinueAsScreen = () => {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [licenseNumber, setLicenseNumber] = useState("");
-  const [providerLookup, setProviderLookup] = useState("");
+  const [specialization, setSpecialization] = useState(""); // For doctors: specialization
+  const [providerLookup, setProviderLookup] = useState(""); // For login: doctor/nurse id or email
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -97,11 +104,12 @@ const ContinueAsScreen = () => {
       if (password !== confirmPassword) return false;
 
       if (role === "patient" && !phone.trim()) return false;
-      if ((role === "doctor" || role === "care") && !providerLookup.trim()) return false;
-      if (role === "doctor" && !licenseNumber.trim()) return false;
+      if (role === "doctor" && !specialization.trim()) return false; // Doctors must enter specialization
+      // For signup, no lookup required - they're creating a new profile
     }
 
-    if (mode === "login" && role === "doctor" && !licenseNumber.trim()) {
+    if (mode === "login" && role === "care" && !providerLookup.trim()) {
+      // Care staff still log in with their nurse id or email
       return false;
     }
 
@@ -114,8 +122,8 @@ const ContinueAsScreen = () => {
     confirmPassword,
     role,
     phone,
+    specialization,
     providerLookup,
-    licenseNumber,
   ]);
 
   const clearAuthError = () => {
@@ -189,39 +197,77 @@ const ContinueAsScreen = () => {
           return;
         }
 
+        // For doctors/nurses signup: register them on the backend
         const providerRole = roleToProviderRole(role);
         if (!providerRole) throw new Error("Invalid provider role");
 
-        const match = await resolveProviderMatch(providerRole, providerLookup);
+        let registeredProvider;
+        if (role === "doctor") {
+          registeredProvider = await registerDoctor({
+            name: name.trim(),
+            email: emailKey,
+            password,
+            specialization: specialization.trim(),
+          });
+        } else {
+          registeredProvider = await registerNurse({
+            name: name.trim(),
+            email: emailKey,
+          });
+        }
+
         const account: LocalAuthAccount = {
           role,
-          name: name.trim() || match.name,
+          name: name.trim(),
           email: emailKey,
           phone: phone.trim(),
           password,
-          providerLookup: providerLookup.trim(),
-          licenseNumber: role === "doctor" ? licenseNumber.trim() : undefined,
+          providerLookup: registeredProvider.id,
           authProvider: "password",
         };
         persistAccounts([...accounts, account]);
-        enterAsProvider(match);
+        enterAsProvider(registeredProvider);
         return;
       }
 
       const account = findExisting(role, emailKey);
-      if (!account) throw new Error("No account found. Please sign up first.");
-      if (account.password !== password) throw new Error("Incorrect password");
 
       if (role === "doctor") {
-        if (!account.licenseNumber) {
-          throw new Error("Doctor account has no license number. Please sign up again.");
-        }
-        if (account.licenseNumber !== licenseNumber.trim()) {
-          throw new Error("License number does not match");
+        // Doctors registered on this platform authenticate against the backend.
+        try {
+          const match = await loginDoctor(emailKey, password);
+          persistAccounts([
+            ...accounts.filter((a) => !(a.role === role && normalizeEmail(a.email) === emailKey)),
+            {
+              role,
+              name: match.name,
+              email: emailKey,
+              phone: account?.phone ?? phone.trim(),
+              password,
+              providerLookup: match.id,
+              authProvider: "password",
+            },
+          ]);
+          enterAsProvider(match);
+          return;
+        } catch (e) {
+          if (!(e instanceof DoctorPasswordUnsupportedError)) throw e;
+          // Fall through to the legacy id/email lookup for pre-existing doctors.
         }
       }
 
-      await continueAsRole(account);
+      if (!account) throw new Error("No account found. Please sign up first.");
+      if (account.password !== password) throw new Error("Incorrect password");
+
+      if (role !== "patient") {
+        // For login as doctor/nurse: look them up by provided ID/email
+        const providerRole = roleToProviderRole(role);
+        if (!providerRole) throw new Error("Invalid provider role");
+        const lookup = providerLookup.trim() || account.providerLookup || account.email;
+        await continueAsRole({ ...account, providerLookup: lookup });
+      } else {
+        await continueAsRole(account);
+      }
     } catch (e: any) {
       setError(e?.message ?? "Authentication failed");
     } finally {
@@ -237,14 +283,7 @@ const ContinueAsScreen = () => {
       throw new Error("An account with this email already exists for this role");
     }
 
-    if (role === "doctor" && !licenseNumber.trim()) {
-      throw new Error("License number is required for doctor Google auth");
-    }
-
     if (existing) {
-      if (role === "doctor" && existing.licenseNumber !== licenseNumber.trim()) {
-        throw new Error("License number does not match");
-      }
       await continueAsRole(existing);
       return;
     }
@@ -263,19 +302,60 @@ const ContinueAsScreen = () => {
       return;
     }
 
+    // For doctor/nurse signup with Google
+    if (mode === "signup") {
+      const providerRole = roleToProviderRole(role);
+      if (!providerRole) throw new Error("Invalid provider role");
+
+      let registeredProvider;
+      if (role === "doctor") {
+        if (!specialization.trim()) {
+          throw new Error("Please enter your specialization");
+        }
+        registeredProvider = await registerDoctor({
+          name: googleName.trim(),
+          email: emailKey,
+          password: `google-oauth-${emailKey}`,
+          specialization: specialization.trim(),
+        });
+      } else {
+        registeredProvider = await registerNurse({
+          name: googleName.trim(),
+          email: emailKey,
+        });
+      }
+
+      const next: LocalAuthAccount = {
+        role,
+        name: googleName.trim(),
+        email: emailKey,
+        phone: phone.trim(),
+        password: "google-oauth",
+        providerLookup: registeredProvider.id,
+        authProvider: "google",
+      };
+      persistAccounts([...accounts, next]);
+      enterAsProvider(registeredProvider);
+      return;
+    }
+
+    // For provider login, must provide lookup
+    if (!providerLookup.trim()) {
+      throw new Error(
+        `Please enter your ${role === "doctor" ? "doctor" : "nurse"} ID or email to login`
+      );
+    }
+
     const providerRole = roleToProviderRole(role);
     if (!providerRole) throw new Error("Invalid provider role");
-
-    const lookup = providerLookup.trim() || emailKey;
-    const match = await resolveProviderMatch(providerRole, lookup);
+    const match = await resolveProviderMatch(providerRole, providerLookup);
     const next: LocalAuthAccount = {
       role,
       name: googleName.trim() || match.name,
       email: emailKey,
       phone: phone.trim(),
       password: "google-oauth",
-      providerLookup: lookup,
-      licenseNumber: role === "doctor" ? licenseNumber.trim() : undefined,
+      providerLookup: providerLookup.trim(),
       authProvider: "google",
     };
     persistAccounts([...accounts, next]);
@@ -391,14 +471,26 @@ const ContinueAsScreen = () => {
           </>
         )}
 
-        {role !== "patient" && (
+        {mode === "signup" && role === "doctor" && (
+          <>
+            <Text style={styles.fieldLabel}>Specialization</Text>
+            <TextInput
+              value={specialization}
+              onChangeText={(v) => {
+                setSpecialization(v);
+                clearAuthError();
+              }}
+              placeholder="e.g. Cardiologist, General Physician"
+              placeholderTextColor={colors.gray}
+              style={styles.input}
+            />
+          </>
+        )}
+
+        {mode === "login" && role !== "patient" && (
           <>
             <Text style={styles.fieldLabel}>
-              {mode === "signup"
-                ? role === "doctor"
-                  ? "Doctor id or email"
-                  : "Nurse id or email"
-                : "Provider id or email"}
+              {role === "doctor" ? "Doctor ID (optional)" : "Nurse ID or email"}
             </Text>
             <TextInput
               value={providerLookup}
@@ -413,23 +505,6 @@ const ContinueAsScreen = () => {
               }
               placeholderTextColor={colors.gray}
               autoCapitalize="none"
-              style={styles.input}
-            />
-          </>
-        )}
-
-        {role === "doctor" && (
-          <>
-            <Text style={styles.fieldLabel}>License number</Text>
-            <TextInput
-              value={licenseNumber}
-              onChangeText={(v) => {
-                setLicenseNumber(v);
-                clearAuthError();
-              }}
-              placeholder="Enter medical license number"
-              placeholderTextColor={colors.gray}
-              autoCapitalize="characters"
               style={styles.input}
             />
           </>
@@ -489,8 +564,6 @@ const ContinueAsScreen = () => {
 
         <GoogleRoleAuthButton
           roleLabel={roleLabel(role)}
-          requireDoctorLicense={role === "doctor"}
-          hasDoctorLicense={Boolean(licenseNumber.trim())}
           disabled={loading}
           onError={(msg) => setError(msg)}
           onSuccess={async ({ email: gEmail, name: gName }) => {
@@ -504,7 +577,9 @@ const ContinueAsScreen = () => {
         />
 
         <Text style={styles.helperText}>
-          Doctor and Nurse/Caretaker roles are verified against provider id/email.
+          {mode === "signup" && role !== "patient"
+            ? `New ${role === "doctor" ? "doctors" : "nurses/caretakers"} can register here. You'll get a unique provider ID.`
+            : "Doctor and Nurse/Caretaker roles require provider ID or email for login."}
         </Text>
         <Text style={styles.helperTextMuted}>
           Add Google client ids in frontend .env to enable Google auth on each platform.

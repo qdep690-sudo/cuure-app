@@ -1,10 +1,15 @@
 from typing import List, Optional
+from datetime import time
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.logging_config import get_logger
+from app.core.security import hash_password, verify_password
 from app.db.database import get_db
 from app.models.doctor import Doctor
 from app.models.nurse import Nurse
@@ -19,6 +24,97 @@ class IdentityOut(BaseModel):
     name: str
     email: str = ""
     title: str = ""  # specialization or Nurse/Caretaker
+
+
+class DoctorRegisterRequest(BaseModel):
+    """Doctor self-registration"""
+    name: str = Field(min_length=1, max_length=100)
+    email: str = Field(min_length=5, max_length=120)
+    password: str = Field(min_length=6, max_length=128)
+    specialization: str = Field(min_length=1, max_length=100, description="e.g. General Physician, Cardiologist")
+    clinic: str = Field(default="", max_length=100)
+    initials: str = Field(default="", max_length=10)
+    fee: float = Field(default=500, ge=0, le=10000)
+    experience_years: int = Field(default=0, ge=0, le=60)
+    experience_months: int = Field(default=0, ge=0, le=11)
+    about: str = Field(default="", max_length=500)
+    available_from: str = Field(default="09:00", description="HH:MM format")
+    available_to: str = Field(default="18:00", description="HH:MM format")
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v):
+        """Basic email validation"""
+        if not v or "@" not in v:
+            raise ValueError("Invalid email format")
+        return v.strip().lower()
+
+    @field_validator("name", "specialization")
+    @classmethod
+    def validate_not_blank(cls, v):
+        if not v or not v.strip():
+            raise ValueError("This field is required")
+        return v.strip()
+
+
+class DoctorLoginRequest(BaseModel):
+    """Doctor login with the credentials used at registration"""
+    email: str = Field(min_length=5, max_length=120)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v):
+        if not v or "@" not in v:
+            raise ValueError("Invalid email format")
+        return v.strip().lower()
+
+
+class DoctorProfileUpdateRequest(BaseModel):
+    """Editable fields of a doctor profile"""
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    email: Optional[str] = Field(default=None, min_length=5, max_length=120)
+    specialization: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    clinic: Optional[str] = Field(default=None, max_length=100)
+    initials: Optional[str] = Field(default=None, max_length=10)
+    fee: Optional[float] = Field(default=None, ge=0, le=10000)
+    experience_years: Optional[int] = Field(default=None, ge=0, le=60)
+    experience_months: Optional[int] = Field(default=None, ge=0, le=11)
+    about: Optional[str] = Field(default=None, max_length=500)
+    available_from: Optional[str] = Field(default=None, description="HH:MM format")
+    available_to: Optional[str] = Field(default=None, description="HH:MM format")
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v):
+        if v is None:
+            return v
+        if "@" not in v:
+            raise ValueError("Invalid email format")
+        return v.strip().lower()
+
+
+class NurseRegisterRequest(BaseModel):
+    """Nurse/Caretaker self-registration"""
+    name: str = Field(min_length=1, max_length=100)
+    email: str = Field(min_length=5, max_length=120)
+    role: str = Field(default="Nurse", max_length=50, description="Nurse, Caretaker, etc")
+    clinic: str = Field(default="", max_length=100)
+    initials: str = Field(default="", max_length=10)
+    fee: float = Field(default=400, ge=0, le=10000)
+    experience_years: int = Field(default=0, ge=0, le=60)
+    experience_months: int = Field(default=0, ge=0, le=11)
+    about: str = Field(default="", max_length=500)
+    available_from: str = Field(default="09:00", description="HH:MM format")
+    available_to: str = Field(default="18:00", description="HH:MM format")
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v):
+        """Basic email validation"""
+        if not v or "@" not in v:
+            raise ValueError("Invalid email format")
+        return v.strip().lower()
 
 
 class IdentityResolveResponse(BaseModel):
@@ -84,3 +180,267 @@ def resolve_identity(
             )
 
     raise HTTPException(status_code=404, detail="No doctor or care staff found for that id/email")
+
+
+def _parse_time(time_str: str) -> time:
+    """Parse HH:MM format string to time object"""
+    try:
+        parts = time_str.strip().split(":")
+        if len(parts) != 2:
+            raise ValueError("Invalid time format")
+        hour = int(parts[0])
+        minute = int(parts[1])
+        if hour < 0 or hour > 23 or minute < 0 or minute > 59:
+            raise ValueError("Hour must be 0-23, minute must be 0-59")
+        return time(hour, minute)
+    except (ValueError, AttributeError) as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid time format. Expected HH:MM (24-hour). Error: {str(e)}",
+        )
+
+
+DOCTOR_ID_PREFIX = "doc-"
+
+
+def _next_doctor_id(db: Session) -> str:
+    """Next sequential doctor id (doc-1, doc-2, ...) derived from the DB, never hard-coded."""
+    highest = 0
+    for (existing_id,) in db.query(Doctor.id).all():
+        raw = str(existing_id or "")
+        if not raw.startswith(DOCTOR_ID_PREFIX):
+            continue
+        suffix = raw[len(DOCTOR_ID_PREFIX):]
+        if suffix.isdigit():
+            highest = max(highest, int(suffix))
+    return f"{DOCTOR_ID_PREFIX}{highest + 1}"
+
+
+@router.post("/doctors/register", response_model=IdentityOut, status_code=status.HTTP_201_CREATED)
+def register_doctor(
+    payload: DoctorRegisterRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Allow a new doctor to self-register on the platform.
+    The doctor id is generated sequentially from the existing records (doc-9, doc-10, ...).
+    """
+    email_normalized = payload.email.strip().lower()
+    logger.info("Doctor registration email=%s name=%s", email_normalized, payload.name)
+
+    # Check if email already exists
+    existing = db.query(Doctor).filter(
+        func.lower(Doctor.email) == email_normalized
+    ).first()
+    if existing:
+        logger.warning("Doctor registration failed - email already registered: %s", email_normalized)
+        raise HTTPException(
+            status_code=409,
+            detail="Email already registered as a doctor",
+        )
+
+    # Parse availability times
+    available_from = _parse_time(payload.available_from)
+    available_to = _parse_time(payload.available_to)
+
+    if available_from >= available_to:
+        raise HTTPException(
+            status_code=400,
+            detail="available_from must be before available_to",
+        )
+
+    base_fields = dict(
+        name=payload.name.strip(),
+        email=email_normalized,
+        password_hash=hash_password(payload.password),
+        specialization=payload.specialization.strip(),
+        clinic=payload.clinic.strip(),
+        initials=payload.initials.strip(),
+        fee=payload.fee,
+        experience_years=payload.experience_years,
+        experience_months=payload.experience_months,
+        about=payload.about.strip(),
+        available_from=available_from,
+        available_to=available_to,
+        rating=0.0,  # New doctors start with no rating
+        recommendation=0,
+        photo=None,
+        resume_image=None,
+        certificate_image=None,
+    )
+
+    # Retry protects against two registrations racing for the same generated id.
+    new_doctor: Optional[Doctor] = None
+    for attempt in range(5):
+        candidate = Doctor(id=_next_doctor_id(db), **base_fields)
+        db.add(candidate)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            if db.query(Doctor).filter(func.lower(Doctor.email) == email_normalized).first():
+                raise HTTPException(status_code=409, detail="Email already registered as a doctor")
+            logger.warning("Doctor id collision on attempt %s - retrying", attempt + 1)
+            continue
+        db.refresh(candidate)
+        new_doctor = candidate
+        break
+
+    if new_doctor is None:
+        raise HTTPException(status_code=500, detail="Could not allocate a doctor id, please retry")
+
+    logger.info("Doctor registered successfully: id=%s email=%s", new_doctor.id, email_normalized)
+
+    return IdentityOut(
+        role="doctor",
+        id=new_doctor.id,
+        name=new_doctor.name,
+        email=new_doctor.email or "",
+        title=new_doctor.specialization or "Doctor",
+    )
+
+
+@router.post("/doctors/login", response_model=IdentityOut)
+def login_doctor(
+    payload: DoctorLoginRequest,
+    db: Session = Depends(get_db),
+):
+    """Log a doctor in with the email/password used at registration."""
+    email_normalized = payload.email.strip().lower()
+    logger.info("Doctor login attempt email=%s", email_normalized)
+
+    doctor = db.query(Doctor).filter(func.lower(Doctor.email) == email_normalized).first()
+    if not doctor:
+        raise HTTPException(status_code=404, detail="No doctor account found for that email")
+
+    if not doctor.password_hash:
+        # Doctors seeded before password support still use the id/email identity flow.
+        raise HTTPException(
+            status_code=409,
+            detail="This doctor account has no password set. Continue with your doctor ID or email.",
+        )
+
+    if not verify_password(payload.password, doctor.password_hash):
+        logger.warning("Doctor login failed - bad password for %s", email_normalized)
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+
+    return _doctor_identity(doctor)
+
+
+@router.put("/doctors/{doctor_id}", response_model=IdentityOut)
+def update_doctor_profile(
+    doctor_id: str,
+    payload: DoctorProfileUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    """Update a single doctor's own profile. Only the record matching doctor_id is touched."""
+    doctor = db.query(Doctor).filter(Doctor.id == doctor_id).first()
+    if not doctor:
+        raise HTTPException(status_code=404, detail="Doctor not found")
+
+    data = payload.model_dump(exclude_unset=True, exclude_none=True)
+
+    new_email = data.pop("email", None)
+    if new_email and new_email != (doctor.email or "").lower():
+        taken = db.query(Doctor).filter(
+            func.lower(Doctor.email) == new_email,
+            Doctor.id != doctor.id,
+        ).first()
+        if taken:
+            raise HTTPException(status_code=409, detail="Email already registered as a doctor")
+        doctor.email = new_email
+
+    available_from = _parse_time(data.pop("available_from")) if "available_from" in data else doctor.available_from
+    available_to = _parse_time(data.pop("available_to")) if "available_to" in data else doctor.available_to
+    if available_from and available_to and available_from >= available_to:
+        raise HTTPException(status_code=400, detail="available_from must be before available_to")
+    doctor.available_from = available_from
+    doctor.available_to = available_to
+
+    for field in ("name", "specialization", "clinic", "initials", "about"):
+        if field in data:
+            value = str(data[field]).strip()
+            if field in ("name", "specialization") and not value:
+                raise HTTPException(status_code=400, detail=f"{field} cannot be empty")
+            setattr(doctor, field, value)
+
+    for field in ("fee", "experience_years", "experience_months"):
+        if field in data:
+            setattr(doctor, field, data[field])
+
+    db.commit()
+    db.refresh(doctor)
+    logger.info("Doctor profile updated: id=%s", doctor.id)
+
+    return _doctor_identity(doctor)
+
+
+@router.post("/nurses/register", response_model=IdentityOut, status_code=status.HTTP_201_CREATED)
+def register_nurse(
+    payload: NurseRegisterRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Allow a new nurse/caretaker to self-register on the platform.
+    Generates a unique nurse ID based on email.
+    """
+    email_normalized = payload.email.strip().lower()
+    logger.info("Nurse registration email=%s name=%s role=%s", email_normalized, payload.name, payload.role)
+    
+    # Check if email already exists
+    existing = db.query(Nurse).filter(
+        Nurse.email.ilike(email_normalized)
+    ).first()
+    if existing:
+        logger.warning("Nurse registration failed - email already registered: %s", email_normalized)
+        raise HTTPException(
+            status_code=409,
+            detail="Email already registered as a nurse/caretaker",
+        )
+    
+    # Generate unique nurse ID (format: nurse-{uuid prefix})
+    nurse_id = f"nurse-{str(uuid4())[:8]}"
+    
+    # Parse availability times
+    available_from = _parse_time(payload.available_from)
+    available_to = _parse_time(payload.available_to)
+    
+    if available_from >= available_to:
+        raise HTTPException(
+            status_code=400,
+            detail="available_from must be before available_to",
+        )
+    
+    # Create new nurse record
+    new_nurse = Nurse(
+        id=nurse_id,
+        name=payload.name.strip(),
+        email=email_normalized,
+        role=payload.role.strip(),
+        clinic=payload.clinic.strip(),
+        initials=payload.initials.strip(),
+        fee=payload.fee,
+        experience_years=payload.experience_years,
+        experience_months=payload.experience_months,
+        about=payload.about.strip(),
+        available_from=available_from,
+        available_to=available_to,
+        rating=0.0,  # New nurses start with no rating
+        recommendation=0,
+        photo=None,
+        certificate_image=None,
+    )
+    
+    db.add(new_nurse)
+    db.commit()
+    db.refresh(new_nurse)
+    
+    logger.info("Nurse registered successfully: id=%s email=%s", nurse_id, email_normalized)
+    
+    return IdentityOut(
+        role="care",
+        id=new_nurse.id,
+        name=new_nurse.name,
+        email=new_nurse.email or "",
+        title=new_nurse.role or "Care staff",
+    )

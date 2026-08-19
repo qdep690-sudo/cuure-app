@@ -182,6 +182,147 @@ export const resolveIdentity = async (
   };
 };
 
+const errorMessage = (body: any, fallback: string): string => {
+  const detail = body?.detail;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail) && detail.length) {
+    return detail.map((d: any) => d?.msg ?? String(d)).join(", ");
+  }
+  return fallback;
+};
+
+export type DoctorRegistrationData = {
+  name: string;
+  email: string;
+  password: string;
+  specialization: string;
+  clinic?: string;
+  initials?: string;
+  fee?: number;
+  experience_years?: number;
+  experience_months?: number;
+  about?: string;
+  available_from?: string;
+  available_to?: string;
+};
+
+export type NurseRegistrationData = {
+  name: string;
+  email: string;
+  role?: string;
+  clinic?: string;
+  initials?: string;
+  fee?: number;
+  experience_years?: number;
+  experience_months?: number;
+  about?: string;
+  available_from?: string;
+  available_to?: string;
+};
+
+export const registerDoctor = async (data: DoctorRegistrationData): Promise<ProviderIdentity> => {
+  const url = `${API_ROOT_URL}/api/doctors/register`;
+  logger.info("identity", `→ POST ${url} (doctor registration)`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: data.name,
+      email: data.email,
+      password: data.password,
+      specialization: data.specialization,
+      clinic: data.clinic || "",
+      initials: data.initials || "",
+      fee: data.fee ?? 500,
+      experience_years: data.experience_years ?? 0,
+      experience_months: data.experience_months ?? 0,
+      about: data.about || "",
+      available_from: data.available_from || "09:00",
+      available_to: data.available_to || "18:00",
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(errorMessage(body, "Doctor registration failed"));
+  return body as ProviderIdentity;
+};
+
+export class DoctorPasswordUnsupportedError extends Error {}
+
+export const loginDoctor = async (
+  email: string,
+  password: string
+): Promise<ProviderIdentity> => {
+  const url = `${API_ROOT_URL}/api/doctors/login`;
+  logger.info("identity", `→ POST ${url} (doctor login)`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await res.json();
+  if (res.status === 409) {
+    // Legacy doctor without a stored password - caller falls back to id/email lookup.
+    throw new DoctorPasswordUnsupportedError(errorMessage(body, "Password login unavailable"));
+  }
+  if (!res.ok) throw new Error(errorMessage(body, "Doctor login failed"));
+  return body as ProviderIdentity;
+};
+
+export type DoctorProfileUpdateData = {
+  name?: string;
+  email?: string;
+  specialization?: string;
+  clinic?: string;
+  initials?: string;
+  fee?: number;
+  experience_years?: number;
+  experience_months?: number;
+  about?: string;
+  available_from?: string;
+  available_to?: string;
+};
+
+export const updateDoctorProfile = async (
+  doctorId: string,
+  data: DoctorProfileUpdateData
+): Promise<ProviderIdentity> => {
+  const url = `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doctorId)}`;
+  logger.info("provider", `→ PUT ${url} (doctor profile update)`);
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(errorMessage(body, "Failed to update profile"));
+  return body as ProviderIdentity;
+};
+
+export const registerNurse = async (data: NurseRegistrationData): Promise<ProviderIdentity> => {
+  const url = `${API_ROOT_URL}/api/nurses/register`;
+  logger.info("identity", `→ POST ${url} (nurse registration)`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: data.name,
+      email: data.email,
+      role: data.role || "Nurse",
+      clinic: data.clinic || "",
+      initials: data.initials || "",
+      fee: data.fee ?? 400,
+      experience_years: data.experience_years ?? 0,
+      experience_months: data.experience_months ?? 0,
+      about: data.about || "",
+      available_from: data.available_from || "09:00",
+      available_to: data.available_to || "18:00",
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body?.detail ?? "Nurse registration failed");
+  return body as ProviderIdentity;
+};
+
 export const getDoctorProfile = async (doctorId: string): Promise<ProviderProfile | null> => {
   const url = `${API_ROOT_URL}/api/doctors`;
   logger.info("provider", `→ GET doctors for profile ${doctorId}`);

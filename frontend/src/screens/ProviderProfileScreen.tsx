@@ -2,11 +2,13 @@ import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,6 +24,7 @@ import {
   getCareProfile,
   getDoctorBookings,
   getDoctorProfile,
+  updateDoctorProfile,
   type ProviderProfile,
 } from "../services/providerApi";
 import { colors, radii } from "../styles/colors";
@@ -53,8 +56,30 @@ const safeProviderTitle = (value?: string, role?: string) => {
   return String(value || fallback).trim() || fallback;
 };
 
+type DoctorEditForm = {
+  name: string;
+  email: string;
+  specialization: string;
+  clinic: string;
+  fee: string;
+  experienceYears: string;
+  experienceMonths: string;
+  about: string;
+};
+
+const emptyEditForm: DoctorEditForm = {
+  name: "",
+  email: "",
+  specialization: "",
+  clinic: "",
+  fee: "",
+  experienceYears: "",
+  experienceMonths: "",
+  about: "",
+};
+
 const ProviderProfileScreen = () => {
-  const { session, switchAccount } = useSession();
+  const { session, switchAccount, enterAsProvider } = useSession();
   const navigation = useNavigation<BottomTabNavigationProp<ProviderTabs>>();
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,6 +87,10 @@ const ProviderProfileScreen = () => {
   const [error, setError] = useState("");
   const [totalBookings, setTotalBookings] = useState(0);
   const [todayBookings, setTodayBookings] = useState(0);
+  const [editVisible, setEditVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [form, setForm] = useState<DoctorEditForm>(emptyEditForm);
 
   const isDoctor = session?.role === "doctor";
 
@@ -133,6 +162,56 @@ const ProviderProfileScreen = () => {
     else Alert.alert(title, body);
   };
 
+  const openEditProfile = () => {
+    if (!session || session.role !== "doctor") return;
+    setEditError("");
+    setForm({
+      name: profile?.name ?? session.name ?? "",
+      email: profile?.email ?? session.email ?? "",
+      specialization: profile?.title ?? session.title ?? "",
+      clinic: profile?.clinic ?? "",
+      fee: profile?.fee ? String(profile.fee) : "",
+      experienceYears: profile?.experienceYears ? String(profile.experienceYears) : "0",
+      experienceMonths: profile?.experienceMonths ? String(profile.experienceMonths) : "0",
+      about: profile?.about ?? "",
+    });
+    setEditVisible(true);
+  };
+
+  const saveProfile = async () => {
+    if (!session || session.role !== "doctor") return;
+    if (!form.name.trim()) {
+      setEditError("Full name is required");
+      return;
+    }
+    if (!form.specialization.trim()) {
+      setEditError("Specialization is required");
+      return;
+    }
+    setSaving(true);
+    setEditError("");
+    try {
+      // The id comes from the signed-in session, so a doctor can only update their own record.
+      const updated = await updateDoctorProfile(session.id, {
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        specialization: form.specialization.trim(),
+        clinic: form.clinic.trim(),
+        about: form.about.trim(),
+        fee: form.fee.trim() ? Number(form.fee) : undefined,
+        experience_years: form.experienceYears.trim() ? Number(form.experienceYears) : undefined,
+        experience_months: form.experienceMonths.trim() ? Number(form.experienceMonths) : undefined,
+      });
+      enterAsProvider(updated);
+      setEditVisible(false);
+      await load();
+    } catch (e: any) {
+      setEditError(e?.message ?? "Failed to update profile");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const workRows: MenuRow[] = useMemo(
     () => [
       {
@@ -190,6 +269,17 @@ const ProviderProfileScreen = () => {
 
   const accountRows: MenuRow[] = useMemo(
     () => [
+      ...(isDoctor
+        ? [
+            {
+              id: "edit-profile",
+              icon: "account-edit-outline" as const,
+              label: "Edit profile",
+              hint: "Update your name, specialization & details",
+              onPress: openEditProfile,
+            },
+          ]
+        : []),
       {
         id: "contact",
         icon: "email-outline",
@@ -214,7 +304,7 @@ const ProviderProfileScreen = () => {
           notify("Help", "Reach Cuure support for provider account help."),
       },
     ],
-    [profile, session]
+    [profile, session, isDoctor]
   );
 
   if (!session || session.role === "patient") {
@@ -456,6 +546,85 @@ const ProviderProfileScreen = () => {
           </Text>
         </ScrollView>
       )}
+      {isDoctor && (
+        <Modal
+          visible={editVisible}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setEditVisible(false)}
+        >
+          <View style={styles.modalBackdrop}>
+            <Surface style={styles.modalCard} elevation={3}>
+              <Text variant="titleMedium" style={styles.modalTitle}>
+                Edit profile
+              </Text>
+              <ScrollView
+                style={styles.modalScroll}
+                contentContainerStyle={styles.modalScrollContent}
+                showsVerticalScrollIndicator={false}
+              >
+                <Text style={styles.modalHint}>Doctor ID · {display.id}</Text>
+
+                {(
+                  [
+                    { key: "name", label: "Full name", keyboard: "default" },
+                    { key: "email", label: "Email", keyboard: "email-address" },
+                    { key: "specialization", label: "Specialization", keyboard: "default" },
+                    { key: "clinic", label: "Clinic / practice", keyboard: "default" },
+                    { key: "fee", label: "Consultation fee (₹)", keyboard: "numeric" },
+                    { key: "experienceYears", label: "Experience (years)", keyboard: "numeric" },
+                    { key: "experienceMonths", label: "Experience (months)", keyboard: "numeric" },
+                  ] as const
+                ).map((field) => (
+                  <View key={field.key}>
+                    <Text style={styles.modalLabel}>{field.label}</Text>
+                    <TextInput
+                      value={form[field.key]}
+                      onChangeText={(v) => setForm((prev) => ({ ...prev, [field.key]: v }))}
+                      style={styles.modalInput}
+                      keyboardType={field.keyboard}
+                      autoCapitalize={field.key === "email" ? "none" : "sentences"}
+                      placeholderTextColor={colors.gray}
+                    />
+                  </View>
+                ))}
+
+                <Text style={styles.modalLabel}>About</Text>
+                <TextInput
+                  value={form.about}
+                  onChangeText={(v) => setForm((prev) => ({ ...prev, about: v }))}
+                  style={[styles.modalInput, styles.modalTextarea]}
+                  multiline
+                  placeholderTextColor={colors.gray}
+                />
+
+                {!!editError && <Text style={styles.error}>{editError}</Text>}
+              </ScrollView>
+
+              <View style={styles.modalActions}>
+                <Pressable
+                  style={[styles.modalBtn, styles.modalBtnGhost]}
+                  disabled={saving}
+                  onPress={() => setEditVisible(false)}
+                >
+                  <Text style={styles.modalBtnGhostText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.modalBtn, styles.modalBtnPrimary, saving && { opacity: 0.6 }]}
+                  disabled={saving}
+                  onPress={saveProfile}
+                >
+                  {saving ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <Text style={styles.modalBtnPrimaryText}>Save</Text>
+                  )}
+                </Pressable>
+              </View>
+            </Surface>
+          </View>
+        </Modal>
+      )}
       <FloatingCallFab mode="support" stackIndex={0} />
     </SafeAreaView>
   );
@@ -614,4 +783,45 @@ const styles = StyleSheet.create({
   logoutText: { color: colors.danger, fontWeight: "700", marginLeft: 8 },
   footerDivider: { marginTop: 20, marginBottom: 10 },
   footerMeta: { textAlign: "center", color: colors.textMuted, marginBottom: 8 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    justifyContent: "center",
+    padding: 18,
+  },
+  modalCard: {
+    backgroundColor: colors.surface ?? "#FFFFFF",
+    borderRadius: radii.lg,
+    padding: 18,
+    maxHeight: "88%",
+  },
+  modalTitle: { fontWeight: "800", marginBottom: 10 },
+  modalScroll: { flexGrow: 0 },
+  modalScrollContent: { paddingBottom: 8 },
+  modalHint: { color: colors.textMuted, marginBottom: 10, fontSize: 12 },
+  modalLabel: { color: colors.textMuted, fontSize: 12, marginBottom: 4, marginTop: 8 },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: colors.text,
+    backgroundColor: "#F8FAFC",
+  },
+  modalTextarea: { minHeight: 80, textAlignVertical: "top" },
+  modalActions: { flexDirection: "row", justifyContent: "flex-end", marginTop: 14 },
+  modalBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: radii.md,
+    marginLeft: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 96,
+  },
+  modalBtnGhost: { backgroundColor: "#F1F5F9" },
+  modalBtnGhostText: { color: colors.text, fontWeight: "700" },
+  modalBtnPrimary: { backgroundColor: colors.primary },
+  modalBtnPrimaryText: { color: "#FFFFFF", fontWeight: "700" },
 });
