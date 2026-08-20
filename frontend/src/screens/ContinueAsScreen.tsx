@@ -98,40 +98,6 @@ const ContinueAsScreen = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const canSubmit = useMemo(() => {
-    if (!password.trim()) return false;
-
-    if (mode === "signup") {
-      if (!name.trim()) return false;
-      if (password.length < 6) return false;
-      if (password !== confirmPassword) return false;
-
-      if (role === "patient" && !phone.trim()) return false;
-      if (role === "doctor" && !specialization.trim()) return false; // Doctors must enter specialization
-      // For signup, no lookup required - they're creating a new profile
-    }
-
-    if (mode === "login" && role === "care" && !providerLookup.trim()) {
-      // Care staff still log in with their nurse id or email
-      return false;
-    }
-
-    if (role === "patient" && !isValidPhone(phone)) return false;
-    if (!isValidEmail(email)) return false;
-
-    return true;
-  }, [
-    email,
-    password,
-    mode,
-    name,
-    confirmPassword,
-    role,
-    phone,
-    specialization,
-    providerLookup,
-  ]);
-
   const clearAuthError = () => {
     if (error) setError("");
   };
