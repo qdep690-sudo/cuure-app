@@ -11,6 +11,7 @@ import { paperTheme } from "./src/theme/paperTheme";
 import { logger } from "./src/utils/logger";
 import { UserProvider } from "./src/context/UserContext";
 import { SessionProvider } from "./src/context/SessionContext";
+import { runApiConnectivityTest } from "./src/services/apiDiagnostics";
 
 export default function App() {
   const navRef = useRef<NavigationContainerRef<Record<string, object | undefined>> | null>(null);
@@ -18,6 +19,7 @@ export default function App() {
 
   useEffect(() => {
     logger.info("app", `Boot platform=${Platform.OS}`);
+    runApiConnectivityTest();
     if (Platform.OS === "web" && typeof document !== "undefined") {
       document.documentElement.style.backgroundColor = paperTheme.colors.background;
       document.body.style.backgroundColor = paperTheme.colors.background;

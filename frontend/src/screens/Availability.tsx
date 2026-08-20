@@ -22,6 +22,7 @@ import TimeSlotsGrid, { TimeSlot } from "../components/TimeSlot";
 import type { Doctor } from "../data/doctors";
 import { getAvailableSlots } from "../services/bookingApi";
 import { API_ROOT_URL } from "../services/apiConfig";
+import { loggedFetch } from "../services/apiDiagnostics";
 import { colors, radii } from "../styles/colors";
 
 const DAYS_TO_SHOW = 7;
@@ -131,9 +132,8 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
       const withBookingStatus = await Promise.all(
         candidates.map(async (doc) => {
           try {
-            const res = await fetch(
-              `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doc.id)}/available-slots?date=${encodeURIComponent(selectedDateKey)}`
-            );
+            const url = `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doc.id)}/available-slots?date=${encodeURIComponent(selectedDateKey)}`;
+            const res = await loggedFetch("Availability", "GET", url);
             if (!res.ok) {
               return { doc, blocked: true };
             }
@@ -238,9 +238,8 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
     let cancelled = false;
     const fetchDoctors = async () => {
       try {
-        const r = await fetch(
-          `${API_ROOT_URL}/api/doctors?date=${selectedDateKey}&mode=${encodeURIComponent(mode)}`
-        );
+        const url = `${API_ROOT_URL}/api/doctors?date=${selectedDateKey}&mode=${encodeURIComponent(mode)}`;
+        const r = await loggedFetch("Availability", "GET", url);
         const payload = await r.json();
         if (!cancelled && r.ok) setDoctors(payload.doctors ?? []);
       } catch {

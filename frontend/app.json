@@ -21,6 +21,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
+      "permissions": ["INTERNET"],
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.cuure.health"
@@ -30,7 +31,13 @@
     },
     "plugins": [
       "@react-native-community/datetimepicker",
-      "expo-font"
-    ]
+      "expo-font",
+      "./plugins/withAndroidCleartextTraffic"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "89aef160-0baf-44ae-80d2-82a1ee3e23aa"
+      }
+    }
   }
 }

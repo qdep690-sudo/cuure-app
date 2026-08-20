@@ -13,6 +13,7 @@ import {
 import DoctorCard from "../components/DoctorCard";
 import type { Doctor } from "../services/api";
 import { API_ROOT_URL } from "../services/apiConfig";
+import { loggedFetch } from "../services/apiDiagnostics";
 
 type DoctorsProfileProps = {
   navigation: {
@@ -34,7 +35,9 @@ const DoctorsProfile = ({ navigation }: DoctorsProfileProps) => {
     setLoading(true);
     setError("");
 
-    fetch(`${API_ROOT_URL}/api/doctors`)
+    const url = `${API_ROOT_URL}/api/doctors`;
+
+    loggedFetch("DoctorsProfile", "GET", url)
       .then((res) => {
         if (!res.ok) throw new Error(`Server error: ${res.status}`);
         return res.json();
@@ -94,7 +97,8 @@ const DoctorsProfile = ({ navigation }: DoctorsProfileProps) => {
           onPress={() => {
             setLoading(true);
             setError("");
-            fetch(`${API_ROOT_URL}/api/doctors`)
+            const url = `${API_ROOT_URL}/api/doctors`;
+            loggedFetch("DoctorsProfile", "GET", url)
               .then((res) => res.json())
               .then((data) => {
                 const list = Array.isArray(data) ? data : data.results ?? data.doctors ?? [];
