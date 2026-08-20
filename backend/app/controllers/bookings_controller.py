@@ -122,7 +122,7 @@ def create_booking(
         payload.date,
         payload.slot,
         payload.mode,
-        payload.patient_email,
+        payload.patient_email or "(none)",
     )
 
     doctor = db.get(Doctor, payload.doctor_id)
@@ -147,10 +147,7 @@ def create_booking(
         )
         raise HTTPException(status_code=409, detail="This slot is already booked")
 
-    patient_email = payload.patient_email.strip()
-    if not patient_email:
-        logger.warning("Booking failed - missing patient email")
-        raise HTTPException(status_code=400, detail="Patient email is required for confirmation")
+    patient_email = (payload.patient_email or "").strip()
 
     booking = AppointmentRequest(
         doctor_id=payload.doctor_id,
@@ -169,17 +166,18 @@ def create_booking(
 
     symptoms = (payload.symptoms or "").strip()
     mode_label = payload.mode + (f" · Symptoms: {symptoms}" if symptoms else "")
-    logger.info("Booking created id=%s - queueing confirmation emails", booking.id)
-    background_tasks.add_task(
-        send_booking_confirmation_emails,
-        doctor_email=(doctor.email or "").strip(),
-        doctor_name=doctor.name,
-        patient_email=patient_email,
-        patient_name=payload.patient_name.strip(),
-        date=str(payload.date),
-        slot=payload.slot,
-        mode=mode_label,
-    )
+    if patient_email or (doctor.email or "").strip():
+        logger.info("Booking created id=%s - queueing confirmation emails", booking.id)
+        background_tasks.add_task(
+            send_booking_confirmation_emails,
+            doctor_email=(doctor.email or "").strip(),
+            doctor_name=doctor.name,
+            patient_email=patient_email,
+            patient_name=payload.patient_name.strip(),
+            date=str(payload.date),
+            slot=payload.slot,
+            mode=mode_label,
+        )
     return _to_booking_out(booking)
 
 

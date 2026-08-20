@@ -64,6 +64,9 @@ const writeStoredAccounts = (accounts: LocalAuthAccount[]) => {
 };
 
 const normalizeEmail = (value: string) => value.trim().toLowerCase();
+const isValidEmail = (value: string) =>
+  !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+const isValidPhone = (value: string) => /^[0-9]{10}$/.test(value.trim());
 
 const roleToProviderRole = (role: RoleChoice): ProviderRole | null => {
   if (role === "doctor") return "doctor";
@@ -96,7 +99,7 @@ const ContinueAsScreen = () => {
   const [error, setError] = useState("");
 
   const canSubmit = useMemo(() => {
-    if (!email.trim() || !password.trim()) return false;
+    if (!password.trim()) return false;
 
     if (mode === "signup") {
       if (!name.trim()) return false;
@@ -112,6 +115,9 @@ const ContinueAsScreen = () => {
       // Care staff still log in with their nurse id or email
       return false;
     }
+
+    if (role === "patient" && !isValidPhone(phone)) return false;
+    if (!isValidEmail(email)) return false;
 
     return true;
   }, [
@@ -135,9 +141,37 @@ const ContinueAsScreen = () => {
     writeStoredAccounts(next);
   };
 
-  const findExisting = (targetRole: RoleChoice, targetEmail: string) => {
+  const findExisting = (targetRole: RoleChoice, targetEmail: string, targetPhone = "") => {
     const emailKey = normalizeEmail(targetEmail);
-    return accounts.find((a) => a.role === targetRole && normalizeEmail(a.email) === emailKey);
+    const phoneKey = targetPhone.trim();
+    return accounts.find(
+      (a) =>
+        a.role === targetRole &&
+        ((emailKey && normalizeEmail(a.email) === emailKey) ||
+          (phoneKey && a.phone.trim() === phoneKey))
+    );
+  };
+
+  const validateForm = () => {
+    if (mode === "signup" && !name.trim()) return "Name is required.";
+    if (role === "patient" && !isValidPhone(phone)) {
+      return "Phone number must contain exactly 10 digits.";
+    }
+    if (role !== "patient" && mode === "signup" && !email.trim()) {
+      return "Email is required for provider registration.";
+    }
+    if (role === "doctor" && mode === "login" && !email.trim()) {
+      return "Email is required for doctor login.";
+    }
+    if (!isValidEmail(email)) return "Enter a valid email address or leave it blank.";
+    if (!password.trim()) return "Password is required.";
+    if (password.length < 6) return "Password must be at least 6 characters.";
+    if (mode === "signup" && !confirmPassword.trim()) return "Confirm password is required.";
+    if (mode === "signup" && password !== confirmPassword) return "Passwords do not match.";
+    if (mode === "login" && role === "care" && !providerLookup.trim()) {
+      return "Enter your nurse ID or email.";
+    }
+    return "";
   };
 
   const resolveProviderMatch = async (targetRole: ProviderRole, lookup: string) => {
@@ -167,8 +201,9 @@ const ContinueAsScreen = () => {
   const onSubmit = async () => {
     clearAuthError();
 
-    if (!canSubmit) {
-      setError("Please complete all required fields");
+    const validationError = validateForm();
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
@@ -176,7 +211,7 @@ const ContinueAsScreen = () => {
     setLoading(true);
     try {
       if (mode === "signup") {
-        if (findExisting(role, emailKey)) {
+        if (findExisting(role, emailKey, phone)) {
           throw new Error("An account with this email already exists for this role");
         }
 
@@ -230,7 +265,7 @@ const ContinueAsScreen = () => {
         return;
       }
 
-      const account = findExisting(role, emailKey);
+      const account = findExisting(role, emailKey, phone);
 
       if (role === "doctor") {
         // Doctors registered on this platform authenticate against the backend.
@@ -440,7 +475,9 @@ const ContinueAsScreen = () => {
           </>
         )}
 
-        <Text style={styles.fieldLabel}>Email</Text>
+        <Text style={styles.fieldLabel}>
+          Email {role === "patient" ? "(optional)" : "(required)"}
+        </Text>
         <TextInput
           value={email}
           onChangeText={(v) => {
@@ -454,13 +491,13 @@ const ContinueAsScreen = () => {
           style={styles.input}
         />
 
-        {mode === "signup" && role === "patient" && (
+        {role === "patient" && (
           <>
             <Text style={styles.fieldLabel}>Phone</Text>
             <TextInput
               value={phone}
               onChangeText={(v) => {
-                setPhone(v);
+                setPhone(v.replace(/\D/g, "").slice(0, 10));
                 clearAuthError();
               }}
               placeholder="Enter phone number"
@@ -543,8 +580,8 @@ const ContinueAsScreen = () => {
         {!!error && <Text style={styles.error}>{error}</Text>}
 
         <Pressable
-          disabled={!canSubmit || loading}
-          style={[styles.submitBtn, (!canSubmit || loading) && styles.submitBtnDisabled]}
+          disabled={loading}
+          style={[styles.submitBtn, loading && styles.submitBtnDisabled]}
           onPress={onSubmit}
         >
           {loading ? (

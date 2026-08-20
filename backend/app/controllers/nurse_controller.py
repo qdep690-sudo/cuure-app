@@ -144,9 +144,7 @@ def create_nurse_booking(
     if existing:
         raise HTTPException(status_code=409, detail="This slot is already booked")
 
-    patient_email = payload.patient_email.strip()
-    if not patient_email:
-        raise HTTPException(status_code=400, detail="Patient email is required for confirmation")
+    patient_email = (payload.patient_email or "").strip()
 
     booking = NurseBooking(
         nurse_id=payload.nurse_id,
@@ -171,18 +169,19 @@ def create_nurse_booking(
     notes_bit = ""
     if payload.patient_notes:
         notes_bit = f" · Notes: {payload.patient_notes.strip()[:120]}"
-    background_tasks.add_task(
-        send_booking_confirmation_emails,
-        doctor_email=(nurse.email or "").strip(),
-        doctor_name=f"{nurse.name} ({nurse.role})",
-        patient_email=patient_email,
-        patient_name=payload.patient_name.strip(),
-        date=str(payload.date),
-        slot=payload.slot,
-        mode=f"{payload.mode} · {package_label}"
-        + (f" · {payload.care_needs}" if payload.care_needs else "")
-        + notes_bit,
-    )
+    if patient_email or (nurse.email or "").strip():
+        background_tasks.add_task(
+            send_booking_confirmation_emails,
+            doctor_email=(nurse.email or "").strip(),
+            doctor_name=f"{nurse.name} ({nurse.role})",
+            patient_email=patient_email,
+            patient_name=payload.patient_name.strip(),
+            date=str(payload.date),
+            slot=payload.slot,
+            mode=f"{payload.mode} · {package_label}"
+            + (f" · {payload.care_needs}" if payload.care_needs else "")
+            + notes_bit,
+        )
     logger.info("Nurse booking created id=%s", booking.id)
     return booking
 

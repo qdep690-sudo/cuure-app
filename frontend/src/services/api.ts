@@ -1,7 +1,6 @@
 import axios, { AxiosError } from "axios";
 import { logger } from "../utils/logger";
 import { API_BASE_URL } from "./apiConfig";
-import { logApiConfigOnce } from "./apiDiagnostics";
 
 /**
  * Central API Service
@@ -16,7 +15,6 @@ const api = axios.create({
   },
 });
 
-logApiConfigOnce();
 logger.info("api", `Axios baseURL=${api.defaults.baseURL}`);
 
 api.interceptors.request.use((config) => {

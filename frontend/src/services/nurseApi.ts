@@ -1,7 +1,6 @@
 import { Platform } from "react-native";
 import { logger } from "../utils/logger";
 import { API_ROOT_URL } from "./apiConfig";
-import { loggedFetch } from "./apiDiagnostics";
 
 export type Nurse = {
   id: string;
@@ -57,7 +56,7 @@ export const nurseApi = {
     const qs = role ? `?role=${encodeURIComponent(role)}` : "";
     const url = `${API_ROOT_URL}/api/nurses${qs}`;
     logger.info("nurseApi", `→ GET ${url}`);
-    const res = await loggedFetch("nurseApi", "GET", url);
+    const res = await fetch(url);
     const body = await res.json();
     if (!res.ok) throw new Error(body?.detail ?? "Failed to load nurses");
     const list = Array.isArray(body?.nurses) ? body.nurses : [];
@@ -71,7 +70,7 @@ export const getNurseAvailableSlots = async (
 ): Promise<string[]> => {
   const url = `${API_ROOT_URL}/api/nurses/${encodeURIComponent(nurseId)}/available-slots?date=${encodeURIComponent(date)}`;
   logger.info("nurseBooking", `→ GET slots nurse=${nurseId} date=${date}`);
-  const res = await loggedFetch("nurseBooking", "GET", url);
+  const res = await fetch(url);
   const body = await res.json();
   if (!res.ok) throw new Error(body?.detail ?? "Failed to load available slots");
   return Array.isArray(body?.slots) ? body.slots : [];
@@ -125,7 +124,7 @@ export const getNurseBookings = async (opts?: {
   const qs = params.toString();
   const url = `${API_ROOT_URL}/api/nurse-bookings${qs ? `?${qs}` : ""}`;
   logger.info("nurseBooking", `→ GET bookings ${qs || "(all)"}`);
-  const res = await loggedFetch("nurseBooking", "GET", url);
+  const res = await fetch(url);
   const body = await res.json();
   if (!res.ok) {
     logger.error("nurseBooking", `List failed: ${body?.detail ?? res.status}`);
@@ -146,7 +145,7 @@ export const createNurseBooking = async (payload: CreateNurseBookingPayload) => 
   });
 
   const url = `${API_ROOT_URL}/api/nurse-bookings`;
-  const res = await loggedFetch("nurseBooking", "POST", url, {
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

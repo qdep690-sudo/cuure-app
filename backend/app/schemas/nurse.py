@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 from typing import List, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class NurseOut(BaseModel):
@@ -31,7 +31,7 @@ class NurseBookingCreate(BaseModel):
     nurse_id: str
     patient_name: str = Field(min_length=1, max_length=80)
     patient_phone: str = Field(min_length=6, max_length=20)
-    patient_email: str = Field(min_length=5, max_length=120)
+    patient_email: Optional[str] = Field(default=None, max_length=120)
     date: date
     slot: str = Field(min_length=1, max_length=20)
     mode: str = Field(min_length=1, max_length=40)  # Hospital Care | Home Care
@@ -40,6 +40,16 @@ class NurseBookingCreate(BaseModel):
     patient_age: str = Field(default="", max_length=10)
     patient_address: str = Field(default="", max_length=300)
     patient_notes: str = Field(default="", max_length=800)
+
+    @field_validator("patient_email")
+    @classmethod
+    def validate_patient_email(cls, value):
+        if value is None or not value.strip():
+            return ""
+        normalized = value.strip().lower()
+        if "@" not in normalized or "." not in normalized.rsplit("@", 1)[-1]:
+            raise ValueError("Invalid email format")
+        return normalized
 
 
 class NurseBookingOut(BaseModel):

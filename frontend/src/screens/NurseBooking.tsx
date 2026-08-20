@@ -19,6 +19,7 @@ import {
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { Nurse } from "../services/nurseApi";
 import { createNurseBooking, getNurseApiBaseUrl } from "../services/nurseApi";
+import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
 import IconBubble from "../components/common/IconBubble";
 import {
@@ -58,7 +59,8 @@ type Props = {
   };
 };
 
-const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+const isValidEmail = (value: string) =>
+  !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 const isValidPhone = (value: string) => /^[0-9]{10}$/.test(value.trim());
 
 const NurseBookingScreen = ({ route, navigation }: Props) => {
@@ -69,6 +71,8 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
     careLocation: initialLocation,
     carePackage: initialPackage,
   } = route.params;
+  const { session } = useSession();
+  const patientSession = session?.role === "patient" ? session : null;
 
   const [careLocation, setCareLocation] = useState<CareLocation>(
     initialLocation || "Home Care"
@@ -80,9 +84,9 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
     initialPackage || "Weekly"
   );
 
-  const [patientName, setPatientName] = useState("");
+  const [patientName, setPatientName] = useState(patientSession?.name ?? "");
   const [patientAge, setPatientAge] = useState("");
-  const [patientPhone, setPatientPhone] = useState("");
+  const [patientPhone, setPatientPhone] = useState(patientSession?.phone ?? "");
   const [patientEmail, setPatientEmail] = useState("");
   const [patientAddress, setPatientAddress] = useState("");
   const [patientNotes, setPatientNotes] = useState("");
@@ -130,7 +134,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
       ? "Enter a valid 10-digit phone number"
       : "";
   const emailError =
-    touched.email && !isValidEmail(patientEmail)
+    touched.email && patientEmail.trim() && !isValidEmail(patientEmail)
       ? "Enter a valid email address"
       : "";
   const isFormValid =
@@ -159,7 +163,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
       if (!careNeedIds.length) {
         notify("Select care type", "Please choose at least one care option (e.g. post-operative care).");
       } else {
-        notify("Missing details", "Please enter valid patient name, phone, and email.");
+        notify("Missing details", "Please enter a valid patient name and 10-digit phone number.");
       }
       return;
     }
@@ -209,7 +213,9 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
               Care booking confirmed
             </Text>
             <Text variant="bodyMedium" style={styles.successSubtitle}>
-              Confirmation sent to {patientEmail.trim()}
+              {patientEmail.trim()
+                ? `Confirmation sent to ${patientEmail.trim()}`
+                : "Your care booking details have been saved."}
             </Text>
           </View>
           <Surface style={styles.successCard} elevation={1}>
@@ -385,7 +391,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
               mode="outlined"
               label="Phone *"
               value={patientPhone}
-              onChangeText={setPatientPhone}
+              onChangeText={(value) => setPatientPhone(value.replace(/\D/g, "").slice(0, 10))}
               onBlur={() => setTouched((p) => ({ ...p, phone: true }))}
               keyboardType="phone-pad"
               error={!!phoneError}
@@ -403,7 +409,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
 
           <TextInput
             mode="outlined"
-            label="Email for confirmation *"
+            label="Email for confirmation (optional)"
             value={patientEmail}
             onChangeText={setPatientEmail}
             onBlur={() => setTouched((p) => ({ ...p, email: true }))}

@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { FlatList, StyleSheet, View, useWindowDimensions } from "react-native";
+import { FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import {
   ActivityIndicator,
   Button,
-  Chip,
   Searchbar,
   Surface,
   Text,
@@ -127,33 +126,33 @@ const DoctorScreen = () => {
         />
 
         {specializations.length > 0 && (
-          <FlatList
+          <ScrollView
             horizontal
-            data={[{ id: "__all", label: "All" }, ...specializations.map((s) => ({ id: s, label: s }))]}
-            keyExtractor={(item) => item.id}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.chipRow}
-            renderItem={({ item }) => {
+          >
+            {[{ id: "__all", label: "All" }, ...specializations.map((s) => ({ id: s, label: s }))].map((item) => {
               const selected = item.id === "__all" ? !activeSpec : activeSpec === item.id;
               return (
-                <Chip
-                  selected={selected}
-                  showSelectedCheck={false}
+                <Pressable
+                  key={item.id}
                   onPress={() => setActiveSpec(item.id === "__all" ? null : item.id)}
-                  style={[
-                    styles.chip,
-                    { backgroundColor: selected ? colors.primary : colors.primarySoft },
-                  ]}
-                  textStyle={{
-                    color: selected ? colors.onDark : colors.primary,
-                    fontWeight: "700",
-                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[styles.chip, selected ? styles.chipSelected : styles.chipIdle]}
                 >
-                  {item.label}
-                </Chip>
+                  <Text
+                    variant="labelLarge"
+                    style={[styles.chipText, selected && styles.chipTextSelected]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
               );
-            }}
-          />
+            })}
+          </ScrollView>
         )}
 
         <Text variant="labelLarge" style={styles.countLabel}>
@@ -276,9 +275,31 @@ const styles = StyleSheet.create({
   chipRow: {
     gap: 8,
     paddingBottom: 10,
+    paddingRight: 8,
   },
   chip: {
     borderRadius: radii.pill,
+    height: 30,
+    minWidth: 42,
+    maxWidth: 142,
+    paddingHorizontal: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chipSelected: {
+    backgroundColor: colors.primary,
+  },
+  chipIdle: {
+    backgroundColor: colors.primarySoft,
+  },
+  chipText: {
+    color: colors.primary,
+    fontWeight: "700",
+    fontSize: 13,
+    lineHeight: 16,
+  },
+  chipTextSelected: {
+    color: colors.onDark,
   },
   countLabel: {
     color: colors.textMuted,

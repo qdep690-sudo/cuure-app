@@ -15,11 +15,21 @@ class AppointmentRequestCreate(BaseModel):
     doctor_id: str
     patient_name: str = Field(min_length=1, max_length=80)
     patient_phone: str = Field(min_length=6, max_length=20)
-    patient_email: str = Field(min_length=5, max_length=120)
+    patient_email: Optional[str] = Field(default=None, max_length=120)
     date: DateType
     slot: str = Field(min_length=1, max_length=20)
     mode: str = Field(min_length=1, max_length=20)
     symptoms: str = Field(default="", max_length=800)
+
+    @field_validator("patient_email")
+    @classmethod
+    def validate_patient_email(cls, value):
+        if value is None or not value.strip():
+            return ""
+        normalized = value.strip().lower()
+        if "@" not in normalized or "." not in normalized.rsplit("@", 1)[-1]:
+            raise ValueError("Invalid email format")
+        return normalized
 
 
 class AppointmentRequestOut(BaseModel):

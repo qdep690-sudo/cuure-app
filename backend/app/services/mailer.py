@@ -170,17 +170,25 @@ def send_booking_confirmation_emails(
         f"— Cuure.health\n"
     )
 
-    patient_ok = _send_email(
+    patient_ok = (
+      _send_email(
         to_email=patient_email,
         subject=subject,
         text_body=patient_text,
         html_body=_patient_html(patient_name, doctor_name, date, slot, mode),
+      )
+      if patient_email
+      else False
     )
-    doctor_ok = _send_email(
+    doctor_ok = (
+      _send_email(
         to_email=doctor_email,
         subject=f"New appointment — {date} · {slot}",
         text_body=doctor_text,
         html_body=_doctor_html(doctor_name, patient_name, date, slot, mode),
+      )
+      if doctor_email
+      else False
     )
 
     logger.info(

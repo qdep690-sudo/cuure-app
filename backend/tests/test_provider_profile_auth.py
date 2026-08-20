@@ -188,3 +188,41 @@ def test_nurse_token_cannot_update_doctor_profile(client):
         headers={"Authorization": f"Bearer {nurse.json()['access_token']}"},
     )
     assert res.status_code == 403
+
+
+def test_nurse_can_update_own_profile(client):
+    nurse = client.post(
+        "/api/nurses/register",
+        json={"name": "Nina", "email": "nina@example.com", "role": "Nurse"},
+    )
+    assert nurse.status_code == 201, nurse.text
+    identity = nurse.json()
+
+    res = client.put(
+        f"/api/nurses/{identity['id']}",
+        json={"name": "Nina Updated", "role": "Caretaker", "fee": 650},
+        headers={"Authorization": f"Bearer {identity['access_token']}"},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["name"] == "Nina Updated"
+    assert res.json()["title"] == "Caretaker"
+
+
+def test_nurse_cannot_update_another_nurse(client):
+    victim = client.post(
+        "/api/nurses/register",
+        json={"name": "Victim", "email": "victim@example.com"},
+    )
+    attacker = client.post(
+        "/api/nurses/register",
+        json={"name": "Attacker", "email": "attacker@example.com"},
+    )
+    assert victim.status_code == 201, victim.text
+    assert attacker.status_code == 201, attacker.text
+
+    res = client.put(
+        f"/api/nurses/{victim.json()['id']}",
+        json={"name": "Owned"},
+        headers={"Authorization": f"Bearer {attacker.json()['access_token']}"},
+    )
+    assert res.status_code == 403

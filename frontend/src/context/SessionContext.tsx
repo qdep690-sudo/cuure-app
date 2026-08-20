@@ -8,6 +8,7 @@ import React, {
   type ReactNode,
 } from "react";
 import { Platform } from "react-native";
+import * as SecureStore from "expo-secure-store";
 import type { ProviderIdentity, ProviderRole } from "../services/providerApi";
 
 export type AppRole = "patient" | ProviderRole;
@@ -75,25 +76,33 @@ const STORAGE_KEY = "cuure_session_v1";
 
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
 
-const readStored = (): Session | null => {
+const readStored = async (): Promise<Session | null> => {
   try {
-    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return null;
-      return normalizeSession(JSON.parse(raw));
-    }
+    const raw =
+      Platform.OS === "web"
+        ? typeof localStorage !== "undefined"
+          ? localStorage.getItem(STORAGE_KEY)
+          : null
+        : await SecureStore.getItemAsync(STORAGE_KEY);
+    if (!raw) return null;
+    return normalizeSession(JSON.parse(raw));
   } catch {
     /* ignore */
   }
   return null;
 };
 
-const writeStored = (session: Session | null) => {
+const writeStored = async (session: Session | null) => {
   try {
-    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
+    if (Platform.OS === "web") {
+      if (typeof localStorage === "undefined") return;
       if (!session) localStorage.removeItem(STORAGE_KEY);
       else localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+      return;
     }
+
+    if (!session) await SecureStore.deleteItemAsync(STORAGE_KEY);
+    else await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(session));
   } catch {
     /* ignore */
   }
@@ -104,8 +113,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setSession(readStored());
-    setReady(true);
+    let cancelled = false;
+    readStored().then((stored) => {
+      if (cancelled) return;
+      setSession(stored);
+      setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const enterAsPatient = useCallback((opts?: { name?: string; phone?: string }) => {
@@ -114,7 +130,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       name: cleanText(opts?.name, "Cuure Member"),
       phone: cleanText(opts?.phone, ""),
     };
-    writeStored(next);
+    void writeStored(next);
     setSession(next);
   }, []);
 
@@ -134,22 +150,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         title: cleanText(identity.title, titleFallback),
         accessToken: cleanText(identity.access_token, carriedToken),
       };
-      writeStored(next);
+      void writeStored(next);
       return next;
     });
   }, []);
 
   const switchAccount = useCallback(() => {
-    writeStored(null);
+    void writeStored(null);
     setSession(null);
-    // Ensure UI resets even if a stale stored value was read somehow
-    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-      } catch {
-        /* ignore */
-      }
-    }
   }, []);
 
   const value = useMemo(

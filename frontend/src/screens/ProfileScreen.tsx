@@ -1,7 +1,7 @@
 import React, { useContext } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Avatar, Divider, Surface, Text } from "react-native-paper";
+import { Avatar, Button, Divider, Surface, Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
@@ -10,6 +10,7 @@ import IconBubble from "../components/common/IconBubble";
 import FloatingCallFab from "../components/common/FloatingCallFab";
 import { UserContext } from "../context/UserContext";
 import { useSession } from "../context/SessionContext";
+import { SUPPORT_PHONE } from "../components/common/FloatingCallFab";
 
 type TabParamList = {
   Home: undefined | { screen?: string };
@@ -23,7 +24,7 @@ type MenuRow = {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
   label: string;
   hint: string;
-  action: "doctors" | "reports" | "home" | "alert" | "appointments";
+  action: "doctors" | "reports" | "home" | "alert" | "appointments" | "support" | "profile";
   alertTitle?: string;
   alertBody?: string;
 };
@@ -60,9 +61,7 @@ const ACCOUNT_ROWS: MenuRow[] = [
     icon: "account-outline",
     label: "Personal details",
     hint: "Name, phone & contact info",
-    action: "alert",
-    alertTitle: "Personal details",
-    alertBody: "Profile editing will be available soon.",
+    action: "profile",
   },
   {
     id: "payments",
@@ -87,19 +86,23 @@ const ACCOUNT_ROWS: MenuRow[] = [
     icon: "help-circle-outline",
     label: "Help & support",
     hint: "FAQs and WhatsApp help",
-    action: "home",
+    action: "support",
   },
 ];
 
 const ProfileScreen = () => {
   const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
   const userCtx = useContext(UserContext);
-  const { session, switchAccount } = useSession();
-  const user = userCtx?.user ?? {
-    name: session?.role === "patient" ? session.name : "Cuure Member",
-    phone: session?.role === "patient" ? session.phone || "+91 ··· ·····" : "+91 ··· ·····",
-    membership: false,
-  };
+  const { session, switchAccount, enterAsPatient } = useSession();
+  const [profileVisible, setProfileVisible] = React.useState(false);
+  const [supportVisible, setSupportVisible] = React.useState(false);
+  const [profileName, setProfileName] = React.useState("");
+  const [profilePhone, setProfilePhone] = React.useState("");
+  const [profileError, setProfileError] = React.useState("");
+  const [expandedFaq, setExpandedFaq] = React.useState<number | null>(null);
+  const user = session?.role === "patient"
+    ? { name: session.name, phone: session.phone || "+91 ··· ·····", membership: false }
+    : userCtx?.user ?? { name: "Cuure Member", phone: "+91 ··· ·····", membership: false };
 
   const initials = user.name
     .split(" ")
@@ -110,6 +113,12 @@ const ProfileScreen = () => {
 
   const handleRow = (row: MenuRow) => {
     switch (row.action) {
+      case "profile":
+        setProfileName(session?.role === "patient" ? session.name : user.name);
+        setProfilePhone(session?.role === "patient" ? session.phone : user.phone.replace(/\D/g, "").slice(-10));
+        setProfileError("");
+        setProfileVisible(true);
+        break;
       case "appointments":
         navigation.navigate("Home", { screen: "AppointmentsHistory" });
         break;
@@ -122,10 +131,43 @@ const ProfileScreen = () => {
       case "home":
         navigation.navigate("Home");
         break;
+      case "support":
+        setSupportVisible(true);
+        break;
       case "alert":
         Alert.alert(row.alertTitle ?? row.label, row.alertBody ?? "");
         break;
     }
+  };
+
+  const saveProfile = () => {
+    const name = profileName.trim();
+    const phone = profilePhone.replace(/\D/g, "");
+    if (!name) {
+      setProfileError("Name is required.");
+      return;
+    }
+    if (!/^[0-9]{10}$/.test(phone)) {
+      setProfileError("Phone number must contain exactly 10 digits.");
+      return;
+    }
+    enterAsPatient({ name, phone });
+    setProfileVisible(false);
+  };
+
+  const openWhatsApp = async () => {
+    const waUrl = `whatsapp://send?phone=91${SUPPORT_PHONE}`;
+    const webUrl = `https://wa.me/91${SUPPORT_PHONE}`;
+    try {
+      const supported = await Linking.canOpenURL(waUrl);
+      await Linking.openURL(supported ? waUrl : webUrl);
+    } catch {
+      await Linking.openURL(webUrl);
+    }
+  };
+
+  const openCall = async () => {
+    await Linking.openURL(`tel:${SUPPORT_PHONE}`);
   };
 
   const handleSwitchAccount = () => {
@@ -293,6 +335,61 @@ const ProfileScreen = () => {
         </Text>
       </ScrollView>
       <FloatingCallFab mode="emergency" stackIndex={0} />
+
+      <Modal visible={profileVisible} transparent animationType="slide" onRequestClose={() => setProfileVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <Surface style={styles.modalCard} elevation={4}>
+            <Text variant="titleLarge" style={styles.modalTitle}>Personal details</Text>
+            <TextInput
+              label="Name"
+              value={profileName}
+              onChangeText={(value) => { setProfileName(value); setProfileError(""); }}
+              mode="outlined"
+              style={styles.modalInput}
+            />
+            <TextInput
+              label="Phone number"
+              value={profilePhone}
+              onChangeText={(value) => { setProfilePhone(value.replace(/\D/g, "").slice(0, 10)); setProfileError(""); }}
+              keyboardType="phone-pad"
+              mode="outlined"
+              style={styles.modalInput}
+            />
+            {!!profileError && <Text style={styles.errorText}>{profileError}</Text>}
+            <View style={styles.modalActions}>
+              <Button onPress={() => setProfileVisible(false)}>Cancel</Button>
+              <Button mode="contained" onPress={saveProfile}>Save changes</Button>
+            </View>
+          </Surface>
+        </View>
+      </Modal>
+
+      <Modal visible={supportVisible} transparent animationType="slide" onRequestClose={() => setSupportVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <Surface style={styles.modalCard} elevation={4}>
+            <Text variant="titleLarge" style={styles.modalTitle}>Help & support</Text>
+            <Text variant="bodyMedium" style={styles.modalHint}>Quick answers and direct help from Cuure support.</Text>
+            {[
+              ["How do I book a doctor?", "Open Doctors, choose a specialist, select a date and time, then confirm your booking."],
+              ["Can I reschedule an appointment?", "Open Appointments from your profile and choose the reschedule option on an upcoming visit."],
+              ["How do I contact support?", `Use WhatsApp or call ${SUPPORT_PHONE}.`],
+            ].map(([question, answer], index) => (
+              <Pressable key={question} style={styles.faqRow} onPress={() => setExpandedFaq(expandedFaq === index ? null : index)}>
+                <View style={styles.faqHeader}>
+                  <Text variant="titleSmall" style={styles.faqQuestion}>{question}</Text>
+                  <MaterialCommunityIcons name={expandedFaq === index ? "chevron-up" : "chevron-down"} size={20} color={colors.gray} />
+                </View>
+                {expandedFaq === index && <Text variant="bodySmall" style={styles.faqAnswer}>{answer}</Text>}
+              </Pressable>
+            ))}
+            <View style={styles.supportActions}>
+              <Button mode="contained" icon="whatsapp" onPress={openWhatsApp}>WhatsApp</Button>
+              <Button mode="outlined" icon="phone" onPress={openCall}>Call {SUPPORT_PHONE}</Button>
+            </View>
+            <Button onPress={() => setSupportVisible(false)}>Close</Button>
+          </Surface>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -493,4 +590,26 @@ const styles = StyleSheet.create({
     color: colors.gray,
     marginBottom: 4,
   },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(15,23,42,0.48)",
+  },
+  modalCard: {
+    backgroundColor: colors.card,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    padding: 20,
+    gap: 12,
+  },
+  modalTitle: { color: colors.text, fontWeight: "700" },
+  modalHint: { color: colors.textMuted },
+  modalInput: { backgroundColor: colors.card },
+  modalActions: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 8 },
+  errorText: { color: colors.danger, fontWeight: "600" },
+  faqRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 12 },
+  faqHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  faqQuestion: { flex: 1, color: colors.text, fontWeight: "700" },
+  faqAnswer: { color: colors.textMuted, lineHeight: 20, marginTop: 8 },
+  supportActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
 });

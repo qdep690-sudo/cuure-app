@@ -19,7 +19,6 @@ import type { HomeStackParamList } from "../navigation/HomeStackNavigator";
 import type { PatientBooking } from "../services/bookingApi";
 import { getAvailableSlots, updateBooking } from "../services/bookingApi";
 import { API_ROOT_URL } from "../services/apiConfig";
-import { loggedFetch } from "../services/apiDiagnostics";
 import { colors, radii } from "../styles/colors";
 
 const DAYS_TO_SHOW = 14;
@@ -78,7 +77,7 @@ export default function RescheduleScreen() {
     (async () => {
       try {
         const url = `${API_ROOT_URL}/api/doctors`;
-        const res = await loggedFetch("Reschedule", "GET", url);
+        const res = await fetch(url);
         const body = await res.json();
         const list: DoctorRow[] = Array.isArray(body?.doctors) ? body.doctors : [];
         if (!cancelled) setDoctors(list);

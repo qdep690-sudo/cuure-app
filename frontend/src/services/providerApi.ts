@@ -2,7 +2,6 @@ import { Platform } from "react-native";
 import { logger } from "../utils/logger";
 import localAppointments from "../data/appointments.json";
 import { API_ROOT_URL } from "./apiConfig";
-import { loggedFetch } from "./apiDiagnostics";
 
 export type ProviderRole = "doctor" | "care";
 
@@ -172,7 +171,7 @@ export const resolveIdentity = async (
   const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
   const url = `${API_ROOT_URL}/api/identity/resolve${qs}`;
   logger.info("identity", `→ GET ${url}`);
-  const res = await loggedFetch("identity", "GET", url);
+  const res = await fetch(url);
   const body = await res.json();
   if (!res.ok) throw new Error(body?.detail ?? "Could not resolve identity");
   return {
@@ -223,7 +222,7 @@ export type NurseRegistrationData = {
 export const registerDoctor = async (data: DoctorRegistrationData): Promise<ProviderIdentity> => {
   const url = `${API_ROOT_URL}/api/doctors/register`;
   logger.info("identity", `→ POST ${url} (doctor registration)`);
-  const res = await loggedFetch("identity", "POST", url, {
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -254,7 +253,7 @@ export const loginDoctor = async (
 ): Promise<ProviderIdentity> => {
   const url = `${API_ROOT_URL}/api/doctors/login`;
   logger.info("identity", `→ POST ${url} (doctor login)`);
-  const res = await loggedFetch("identity", "POST", url, {
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
@@ -292,7 +291,7 @@ export const updateDoctorProfile = async (
   if (!accessToken) {
     throw new Error("Please sign in again to update your profile");
   }
-  const res = await loggedFetch("provider", "PUT", url, {
+  const res = await fetch(url, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -305,10 +304,36 @@ export const updateDoctorProfile = async (
   return body as ProviderIdentity;
 };
 
+export const updateCareProfile = async (
+  nurseId: string,
+  data: DoctorProfileUpdateData,
+  accessToken?: string
+): Promise<ProviderIdentity> => {
+  const url = `${API_ROOT_URL}/api/nurses/${encodeURIComponent(nurseId)}`;
+  logger.info("provider", `→ PUT ${url} (care profile update)`);
+  if (!accessToken) {
+    throw new Error("Please sign in again to update your profile");
+  }
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      ...data,
+      role: data.specialization,
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(errorMessage(body, "Failed to update care profile"));
+  return body as ProviderIdentity;
+};
+
 export const registerNurse = async (data: NurseRegistrationData): Promise<ProviderIdentity> => {
   const url = `${API_ROOT_URL}/api/nurses/register`;
   logger.info("identity", `→ POST ${url} (nurse registration)`);
-  const res = await loggedFetch("identity", "POST", url, {
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -333,7 +358,7 @@ export const registerNurse = async (data: NurseRegistrationData): Promise<Provid
 export const getDoctorProfile = async (doctorId: string): Promise<ProviderProfile | null> => {
   const url = `${API_ROOT_URL}/api/doctors`;
   logger.info("provider", `→ GET doctors for profile ${doctorId}`);
-  const res = await loggedFetch("provider", "GET", url);
+  const res = await fetch(url);
   const body = await res.json();
   if (!res.ok) throw new Error(body?.detail ?? "Failed to load doctor profile");
   const list = Array.isArray(body?.doctors) ? body.doctors : Array.isArray(body) ? body : [];
@@ -362,7 +387,7 @@ export const getDoctorProfile = async (doctorId: string): Promise<ProviderProfil
 export const getCareProfile = async (nurseId: string): Promise<ProviderProfile | null> => {
   const url = `${API_ROOT_URL}/api/nurses`;
   logger.info("provider", `→ GET nurses for profile ${nurseId}`);
-  const res = await loggedFetch("provider", "GET", url);
+  const res = await fetch(url);
   const body = await res.json();
   if (!res.ok) throw new Error(body?.detail ?? "Failed to load care profile");
   const list = Array.isArray(body?.nurses) ? body.nurses : Array.isArray(body) ? body : [];
@@ -393,7 +418,7 @@ export const getDoctorBookings = async (doctorId: string): Promise<DoctorBooking
   logger.info("provider", `→ GET doctor bookings ${doctorId}`);
   const localRows = loadLocalDoctorBookings(doctorId);
   try {
-    const res = await loggedFetch("provider", "GET", url);
+    const res = await fetch(url);
     const body = await res.json();
     if (!res.ok) throw new Error(body?.detail ?? "Failed to load bookings");
     const backendRows = Array.isArray(body) ? body : [];
@@ -410,7 +435,7 @@ export const getDoctorBookings = async (doctorId: string): Promise<DoctorBooking
 export const getCareBookings = async (nurseId: string): Promise<CareBooking[]> => {
   const url = `${API_ROOT_URL}/api/nurse-bookings/nurse/${encodeURIComponent(nurseId)}`;
   logger.info("provider", `→ GET care bookings ${nurseId}`);
-  const res = await loggedFetch("provider", "GET", url);
+  const res = await fetch(url);
   const body = await res.json();
   if (!res.ok) throw new Error(body?.detail ?? "Failed to load care bookings");
   return Array.isArray(body) ? body : [];

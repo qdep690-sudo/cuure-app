@@ -1,7 +1,6 @@
 import { Platform } from "react-native";
 import { logger } from "../utils/logger";
 import { API_ROOT_URL } from "./apiConfig";
-import { loggedFetch } from "./apiDiagnostics";
 
 export type CreateBookingPayload = {
   doctorId: string;
@@ -26,7 +25,7 @@ export const getAvailableSlots = async (
   }
   const url = `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doctorId)}/available-slots?${params}`;
   logger.info("booking", `→ GET slots doctor=${doctorId} date=${date}`);
-  const res = await loggedFetch("booking", "GET", url);
+  const res = await fetch(url);
   const body = await res.json();
   if (!res.ok) {
     logger.error("booking", `Slots failed: ${body?.detail ?? res.status}`);
@@ -53,7 +52,7 @@ export const createBooking = async (payload: CreateBookingPayload) => {
   }
 
   const url = `${API_ROOT_URL}/api/bookings`;
-  const res = await loggedFetch("booking", "POST", url, {
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -143,7 +142,7 @@ export const getPatientBookings = async (opts?: {
   const qs = params.toString();
   const url = `${API_ROOT_URL}/api/bookings${qs ? `?${qs}` : ""}`;
   logger.info("booking", `-> GET bookings ${qs || "(all)"}`);
-  const res = await loggedFetch("booking", "GET", url);
+  const res = await fetch(url);
   const body = await res.json();
   if (!res.ok) {
     logger.error("booking", `List failed: ${body?.detail ?? res.status}`);
@@ -177,7 +176,7 @@ export const updateBooking = async (
 ): Promise<PatientBooking> => {
   const url = `${API_ROOT_URL}/api/bookings/${bookingId}`;
   logger.info("booking", `-> PATCH booking ${bookingId}`, payload);
-  const res = await loggedFetch("booking", "PATCH", url, {
+  const res = await fetch(url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -221,7 +220,7 @@ export const uploadBookingMedia = async (
     } as any);
   }
 
-  const res = await loggedFetch("booking", "POST", url, { method: "POST", body: form });
+  const res = await fetch(url, { method: "POST", body: form });
   const body = await res.json();
   if (!res.ok) {
     throw new Error(body?.detail ?? "Failed to upload file");

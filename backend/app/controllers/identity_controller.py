@@ -8,7 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.auth import CurrentProvider, DOCTOR_ROLE, get_current_provider, require_provider_self
+from app.core.auth import CARE_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_provider, require_provider_self
 from app.core.logging_config import get_logger
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.database import get_db
@@ -83,6 +83,30 @@ class DoctorProfileUpdateRequest(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     email: Optional[str] = Field(default=None, min_length=5, max_length=120)
     specialization: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    clinic: Optional[str] = Field(default=None, max_length=100)
+    initials: Optional[str] = Field(default=None, max_length=10)
+    fee: Optional[float] = Field(default=None, ge=0, le=10000)
+    experience_years: Optional[int] = Field(default=None, ge=0, le=60)
+    experience_months: Optional[int] = Field(default=None, ge=0, le=11)
+    about: Optional[str] = Field(default=None, max_length=500)
+    available_from: Optional[str] = Field(default=None, description="HH:MM format")
+    available_to: Optional[str] = Field(default=None, description="HH:MM format")
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v):
+        if v is None:
+            return v
+        if "@" not in v:
+            raise ValueError("Invalid email format")
+        return v.strip().lower()
+
+
+class NurseProfileUpdateRequest(BaseModel):
+    """Editable fields of a nurse/caretaker profile."""
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    email: Optional[str] = Field(default=None, min_length=5, max_length=120)
+    role: Optional[str] = Field(default=None, min_length=1, max_length=50)
     clinic: Optional[str] = Field(default=None, max_length=100)
     initials: Optional[str] = Field(default=None, max_length=10)
     fee: Optional[float] = Field(default=None, ge=0, le=10000)
@@ -334,6 +358,54 @@ def login_doctor(
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     return _authenticated(_doctor_identity(doctor))
+
+
+@router.put("/nurses/{nurse_id}", response_model=IdentityOut)
+def update_nurse_profile(
+    nurse_id: str,
+    payload: NurseProfileUpdateRequest,
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
+):
+    """Update the authenticated nurse/caretaker's own profile."""
+    require_provider_self(current, CARE_ROLE, nurse_id)
+
+    nurse = db.query(Nurse).filter(Nurse.id == nurse_id).first()
+    if not nurse:
+        raise HTTPException(status_code=404, detail="Nurse not found")
+
+    data = payload.model_dump(exclude_unset=True, exclude_none=True)
+    new_email = data.pop("email", None)
+    if new_email and new_email != (nurse.email or "").lower():
+        taken = db.query(Nurse).filter(
+            func.lower(Nurse.email) == new_email,
+            Nurse.id != nurse.id,
+        ).first()
+        if taken:
+            raise HTTPException(status_code=409, detail="Email already registered as a nurse")
+        nurse.email = new_email
+
+    available_from = _parse_time(data.pop("available_from")) if "available_from" in data else nurse.available_from
+    available_to = _parse_time(data.pop("available_to")) if "available_to" in data else nurse.available_to
+    if available_from and available_to and available_from >= available_to:
+        raise HTTPException(status_code=400, detail="available_from must be before available_to")
+    nurse.available_from = available_from
+    nurse.available_to = available_to
+
+    for field in ("name", "role", "clinic", "initials", "about"):
+        if field in data:
+            value = str(data[field]).strip()
+            if field in ("name", "role") and not value:
+                raise HTTPException(status_code=400, detail=f"{field} cannot be empty")
+            setattr(nurse, field, value)
+
+    for field in ("fee", "experience_years", "experience_months"):
+        if field in data:
+            setattr(nurse, field, data[field])
+
+    db.commit()
+    db.refresh(nurse)
+    return _nurse_identity(nurse)
 
 
 @router.put("/doctors/{doctor_id}", response_model=IdentityOut)
