@@ -76,7 +76,8 @@ export default function RescheduleScreen() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${API_ROOT_URL}/api/doctors`);
+        const url = `${API_ROOT_URL}/api/doctors`;
+        const res = await fetch(url);
         const body = await res.json();
         const list: DoctorRow[] = Array.isArray(body?.doctors) ? body.doctors : [];
         if (!cancelled) setDoctors(list);

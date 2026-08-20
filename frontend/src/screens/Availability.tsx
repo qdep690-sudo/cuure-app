@@ -131,9 +131,8 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
       const withBookingStatus = await Promise.all(
         candidates.map(async (doc) => {
           try {
-            const res = await fetch(
-              `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doc.id)}/available-slots?date=${encodeURIComponent(selectedDateKey)}`
-            );
+            const url = `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doc.id)}/available-slots?date=${encodeURIComponent(selectedDateKey)}`;
+            const res = await fetch(url);
             if (!res.ok) {
               return { doc, blocked: true };
             }
@@ -238,9 +237,8 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
     let cancelled = false;
     const fetchDoctors = async () => {
       try {
-        const r = await fetch(
-          `${API_ROOT_URL}/api/doctors?date=${selectedDateKey}&mode=${encodeURIComponent(mode)}`
-        );
+        const url = `${API_ROOT_URL}/api/doctors?date=${selectedDateKey}&mode=${encodeURIComponent(mode)}`;
+        const r = await fetch(url);
         const payload = await r.json();
         if (!cancelled && r.ok) setDoctors(payload.doctors ?? []);
       } catch {

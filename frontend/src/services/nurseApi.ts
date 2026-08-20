@@ -144,7 +144,8 @@ export const createNurseBooking = async (payload: CreateNurseBookingPayload) => 
     carePackage: payload.carePackage,
   });
 
-  const res = await fetch(`${API_ROOT_URL}/api/nurse-bookings`, {
+  const url = `${API_ROOT_URL}/api/nurse-bookings`;
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

@@ -33,6 +33,8 @@ api.interceptors.response.use(
   },
   (error: AxiosError<{ detail?: string; message?: string }>) => {
     let message: string;
+    const method = (error.config?.method ?? "get").toUpperCase();
+    const url = `${error.config?.baseURL ?? ""}${error.config?.url ?? ""}`;
 
     if (error.response) {
       const data = error.response.data;
@@ -43,11 +45,11 @@ api.interceptors.response.use(
         `Server error ${error.response.status}`;
       logger.error(
         "api",
-        `← ${error.response.status} ${error.config?.url ?? ""} — ${message}`
+        `← ${method} ${url} ${error.response.status} — ${message}`
       );
     } else if (error.request) {
       message = "No response from server – check your backend or IP.";
-      logger.error("api", message, error.config?.url);
+      logger.error("api", `NETWORK ERROR ${method} ${url} — ${message}`);
     } else {
       message = error.message ?? "Unexpected error";
       logger.error("api", message);

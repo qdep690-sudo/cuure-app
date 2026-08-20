@@ -51,7 +51,8 @@ export const createBooking = async (payload: CreateBookingPayload) => {
     throw new Error("Missing doctor id for this booking");
   }
 
-  const res = await fetch(`${API_ROOT_URL}/api/bookings`, {
+  const url = `${API_ROOT_URL}/api/bookings`;
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

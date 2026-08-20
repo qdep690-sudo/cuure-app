@@ -48,7 +48,8 @@ type BookingRouteParams = {
   };
 };
 
-const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+const isValidEmail = (value: string) =>
+  !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 const isValidPhone = (value: string) => /^[0-9]{10}$/.test(value.trim());
 
 type BookingScreenProps = {
@@ -136,7 +137,9 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const phoneError =
     touched.phone && !isValidPhone(patientPhone) ? "Enter a valid 10-digit phone number" : "";
   const emailError =
-    touched.email && !isValidEmail(patientEmail) ? "Enter a valid email address" : "";
+    touched.email && patientEmail.trim() && !isValidEmail(patientEmail)
+      ? "Enter a valid email address"
+      : "";
   const isFormValid =
     !!patientName.trim() && isValidPhone(patientPhone) && isValidEmail(patientEmail);
 
@@ -148,7 +151,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const onConfirmBooking = async () => {
     if (!isFormValid) {
       setTouched({ name: true, phone: true, email: true });
-      notify("Missing details", "Please enter valid name, phone number, and email.");
+      notify("Missing details", "Please enter a valid name and 10-digit phone number.");
       return;
     }
     try {
@@ -193,7 +196,9 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
               Booking confirmed
             </Text>
             <Text variant="bodyMedium" style={styles.successSubtitle}>
-              A confirmation email was sent to {patientEmail.trim()}
+              {patientEmail.trim()
+                ? `A confirmation email was sent to ${patientEmail.trim()}`
+                : "Your appointment details have been saved."}
             </Text>
           </View>
 
@@ -437,7 +442,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
             mode="outlined"
             label="Phone number"
             value={patientPhone}
-            onChangeText={setPatientPhone}
+            onChangeText={(value) => setPatientPhone(value.replace(/\D/g, "").slice(0, 10))}
             onBlur={() => setTouched((prev) => ({ ...prev, phone: true }))}
             keyboardType="phone-pad"
             error={!!phoneError}
@@ -450,7 +455,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
 
           <TextInput
             mode="outlined"
-            label="Email"
+            label="Email (optional)"
             value={patientEmail}
             onChangeText={setPatientEmail}
             onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
@@ -547,7 +552,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
           icon="check-bold"
           onPress={onConfirmBooking}
           loading={submitting}
-          disabled={submitting || !isFormValid}
+          disabled={submitting}
           style={styles.confirmBtn}
           contentStyle={{ height: 52 }}
           labelStyle={{ fontWeight: "700", letterSpacing: 0.2 }}

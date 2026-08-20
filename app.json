@@ -1,7 +1,8 @@
 {
   "expo": {
     "android": {
-      "package": "com.cuure.health"
+      "package": "com.cuure.health",
+      "permissions": ["INTERNET"]
     }
   }
 }

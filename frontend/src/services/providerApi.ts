@@ -304,6 +304,32 @@ export const updateDoctorProfile = async (
   return body as ProviderIdentity;
 };
 
+export const updateCareProfile = async (
+  nurseId: string,
+  data: DoctorProfileUpdateData,
+  accessToken?: string
+): Promise<ProviderIdentity> => {
+  const url = `${API_ROOT_URL}/api/nurses/${encodeURIComponent(nurseId)}`;
+  logger.info("provider", `→ PUT ${url} (care profile update)`);
+  if (!accessToken) {
+    throw new Error("Please sign in again to update your profile");
+  }
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      ...data,
+      role: data.specialization,
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(errorMessage(body, "Failed to update care profile"));
+  return body as ProviderIdentity;
+};
+
 export const registerNurse = async (data: NurseRegistrationData): Promise<ProviderIdentity> => {
   const url = `${API_ROOT_URL}/api/nurses/register`;
   logger.info("identity", `→ POST ${url} (nurse registration)`);

@@ -25,6 +25,7 @@ import {
   getDoctorBookings,
   getDoctorProfile,
   updateDoctorProfile,
+  updateCareProfile,
   type ProviderProfile,
 } from "../services/providerApi";
 import { colors, radii } from "../styles/colors";
@@ -163,7 +164,7 @@ const ProviderProfileScreen = () => {
   };
 
   const openEditProfile = () => {
-    if (!session || session.role !== "doctor") return;
+    if (!session || session.role === "patient") return;
     setEditError("");
     setForm({
       name: profile?.name ?? session.name ?? "",
@@ -179,7 +180,7 @@ const ProviderProfileScreen = () => {
   };
 
   const saveProfile = async () => {
-    if (!session || session.role !== "doctor") return;
+    if (!session || session.role === "patient") return;
     if (!form.name.trim()) {
       setEditError("Full name is required");
       return;
@@ -193,20 +194,19 @@ const ProviderProfileScreen = () => {
     try {
       // The id comes from the signed-in session, and the backend re-verifies ownership
       // from the bearer token before applying any change.
-      const updated = await updateDoctorProfile(
-        session.id,
-        {
-          name: form.name.trim(),
-          email: form.email.trim().toLowerCase(),
-          specialization: form.specialization.trim(),
-          clinic: form.clinic.trim(),
-          about: form.about.trim(),
-          fee: form.fee.trim() ? Number(form.fee) : undefined,
-          experience_years: form.experienceYears.trim() ? Number(form.experienceYears) : undefined,
-          experience_months: form.experienceMonths.trim() ? Number(form.experienceMonths) : undefined,
-        },
-        session.accessToken
-      );
+      const updateData = {
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        specialization: form.specialization.trim(),
+        clinic: form.clinic.trim(),
+        about: form.about.trim(),
+        fee: form.fee.trim() ? Number(form.fee) : undefined,
+        experience_years: form.experienceYears.trim() ? Number(form.experienceYears) : undefined,
+        experience_months: form.experienceMonths.trim() ? Number(form.experienceMonths) : undefined,
+      };
+      const updated = isDoctor
+        ? await updateDoctorProfile(session.id, updateData, session.accessToken)
+        : await updateCareProfile(session.id, updateData, session.accessToken);
       enterAsProvider(updated);
       setEditVisible(false);
       await load();
@@ -274,13 +274,16 @@ const ProviderProfileScreen = () => {
 
   const accountRows: MenuRow[] = useMemo(
     () => [
-      ...(isDoctor
+      ...(
+        session?.role !== "patient"
         ? [
             {
               id: "edit-profile",
               icon: "account-edit-outline" as const,
               label: "Edit profile",
-              hint: "Update your name, specialization & details",
+              hint: isDoctor
+                ? "Update your name, specialization & details"
+                : "Update your name, role & details",
               onPress: openEditProfile,
             },
           ]
@@ -551,7 +554,7 @@ const ProviderProfileScreen = () => {
           </Text>
         </ScrollView>
       )}
-      {isDoctor && (
+      {editVisible && (
         <Modal
           visible={editVisible}
           transparent
@@ -568,13 +571,19 @@ const ProviderProfileScreen = () => {
                 contentContainerStyle={styles.modalScrollContent}
                 showsVerticalScrollIndicator={false}
               >
-                <Text style={styles.modalHint}>Doctor ID · {display.id}</Text>
+                <Text style={styles.modalHint}>
+                  {isDoctor ? "Doctor" : "Nurse / caretaker"} ID · {display.id}
+                </Text>
 
                 {(
                   [
                     { key: "name", label: "Full name", keyboard: "default" },
                     { key: "email", label: "Email", keyboard: "email-address" },
-                    { key: "specialization", label: "Specialization", keyboard: "default" },
+                    {
+                      key: "specialization",
+                      label: isDoctor ? "Specialization" : "Role",
+                      keyboard: "default",
+                    },
                     { key: "clinic", label: "Clinic / practice", keyboard: "default" },
                     { key: "fee", label: "Consultation fee (₹)", keyboard: "numeric" },
                     { key: "experienceYears", label: "Experience (years)", keyboard: "numeric" },
@@ -795,7 +804,7 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   modalCard: {
-    backgroundColor: colors.surface ?? "#FFFFFF",
+    backgroundColor: colors.card,
     borderRadius: radii.lg,
     padding: 18,
     maxHeight: "88%",
