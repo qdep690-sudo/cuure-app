@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     SECRET_KEY: str = ""
     ACCESS_TOKEN_TTL_SECONDS: int = 60 * 60 * 12
 
+    # Google OAuth — comma-separated list of allowed Google OAuth client IDs
+    # used as accepted audiences when verifying Google ID tokens.
+    GOOGLE_OAUTH_CLIENT_IDS: str = ""
+
     # SMTP — required for booking confirmation emails
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
