@@ -12,7 +12,7 @@ type Props = {
   disabled?: boolean;
   requireDoctorLicense?: boolean;
   hasDoctorLicense?: boolean;
-  onSuccess: (payload: { email: string; name: string }) => Promise<void> | void;
+  onSuccess: (payload: { idToken: string; email: string; name: string }) => Promise<void> | void;
   onError: (message: string) => void;
 };
 
@@ -82,7 +82,7 @@ function ConfiguredGoogleButton({
   disabled: boolean;
   requireDoctorLicense: boolean;
   hasDoctorLicense: boolean;
-  onSuccess: (payload: { email: string; name: string }) => Promise<void> | void;
+  onSuccess: (payload: { idToken: string; email: string; name: string }) => Promise<void> | void;
   onError: (message: string) => void;
   loading: boolean;
   setLoading: (v: boolean) => void;
@@ -106,6 +106,10 @@ function ConfiguredGoogleButton({
       }
 
       try {
+        const idToken =
+          response.authentication?.idToken || String((response as any)?.params?.id_token || "");
+        if (!idToken) throw new Error("Google sign-in did not return an ID token");
+
         const token = response.authentication?.accessToken;
         if (!token) throw new Error("Google sign-in did not return an access token");
 
@@ -120,7 +124,7 @@ function ConfiguredGoogleButton({
         const name = String(profile?.name || "").trim();
         if (!email) throw new Error("Google account has no email");
 
-        await onSuccess({ email, name });
+        await onSuccess({ idToken, email, name });
       } catch (e: any) {
         if (!cancelled) onError(e?.message || "Google authentication failed");
       } finally {

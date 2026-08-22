@@ -219,6 +219,14 @@ export type NurseRegistrationData = {
   available_to?: string;
 };
 
+export type GoogleProviderAuthData = {
+  idToken: string;
+  role: ProviderRole;
+  mode: "login" | "signup";
+  name?: string;
+  specialization?: string;
+};
+
 export const registerDoctor = async (data: DoctorRegistrationData): Promise<ProviderIdentity> => {
   const url = `${API_ROOT_URL}/api/doctors/register`;
   logger.info("identity", `→ POST ${url} (doctor registration)`);
@@ -352,6 +360,27 @@ export const registerNurse = async (data: NurseRegistrationData): Promise<Provid
   });
   const body = await res.json();
   if (!res.ok) throw new Error(body?.detail ?? "Nurse registration failed");
+  return body as ProviderIdentity;
+};
+
+export const googleAuthenticateProvider = async (
+  data: GoogleProviderAuthData
+): Promise<ProviderIdentity> => {
+  const url = `${API_ROOT_URL}/api/auth/google/provider`;
+  logger.info("identity", `→ POST ${url} (google provider auth)`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id_token: data.idToken,
+      role: data.role,
+      mode: data.mode,
+      name: data.name || undefined,
+      specialization: data.specialization || undefined,
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(errorMessage(body, "Google authentication failed"));
   return body as ProviderIdentity;
 };
 

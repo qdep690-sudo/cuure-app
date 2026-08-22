@@ -16,6 +16,7 @@ import {
   registerDoctor,
   registerNurse,
   loginDoctor,
+  googleAuthenticateProvider,
   DoctorPasswordUnsupportedError,
   type ProviderRole,
 } from "../services/providerApi";
@@ -276,7 +277,15 @@ const ContinueAsScreen = () => {
     }
   };
 
-  const onGoogleSuccess = async (googleEmail: string, googleName: string) => {
+  const onGoogleSuccess = async ({
+    idToken,
+    googleEmail,
+    googleName,
+  }: {
+    idToken: string;
+    googleEmail: string;
+    googleName: string;
+  }) => {
     const emailKey = normalizeEmail(googleEmail);
     const existing = findExisting(role, emailKey);
 
@@ -284,12 +293,12 @@ const ContinueAsScreen = () => {
       throw new Error("An account with this email already exists for this role");
     }
 
-    if (existing) {
-      await continueAsRole(existing);
-      return;
-    }
-
     if (role === "patient") {
+      if (existing) {
+        enterAsPatient({ name: existing.name, phone: existing.phone });
+        return;
+      }
+
       const next: LocalAuthAccount = {
         role,
         name: googleName.trim() || "Cuure Member",
@@ -303,64 +312,36 @@ const ContinueAsScreen = () => {
       return;
     }
 
-    // For doctor/nurse signup with Google
-    if (mode === "signup") {
-      const providerRole = roleToProviderRole(role);
-      if (!providerRole) throw new Error("Invalid provider role");
-
-      let registeredProvider;
-      if (role === "doctor") {
-        if (!specialization.trim()) {
-          throw new Error("Please enter your specialization");
-        }
-        registeredProvider = await registerDoctor({
-          name: googleName.trim(),
-          email: emailKey,
-          password: `google-oauth-${emailKey}`,
-          specialization: specialization.trim(),
-        });
-      } else {
-        registeredProvider = await registerNurse({
-          name: googleName.trim(),
-          email: emailKey,
-        });
-      }
-
-      const next: LocalAuthAccount = {
-        role,
-        name: googleName.trim(),
-        email: emailKey,
-        phone: phone.trim(),
-        password: "google-oauth",
-        providerLookup: registeredProvider.id,
-        authProvider: "google",
-      };
-      persistAccounts([...accounts, next]);
-      enterAsProvider(registeredProvider);
-      return;
-    }
-
-    // For provider login, must provide lookup
-    if (!providerLookup.trim()) {
-      throw new Error(
-        `Please enter your ${role === "doctor" ? "doctor" : "nurse"} ID or email to login`
-      );
-    }
-
     const providerRole = roleToProviderRole(role);
     if (!providerRole) throw new Error("Invalid provider role");
-    const match = await resolveProviderMatch(providerRole, providerLookup);
+
+    if (mode === "signup" && role === "doctor" && !specialization.trim()) {
+      throw new Error("Please enter your specialization");
+    }
+
+    const authenticated = await googleAuthenticateProvider({
+      idToken,
+      role: providerRole,
+      mode,
+      name: googleName.trim(),
+      specialization: role === "doctor" && mode === "signup" ? specialization.trim() : undefined,
+    });
+
     const next: LocalAuthAccount = {
       role,
-      name: googleName.trim() || match.name,
+      name: googleName.trim() || authenticated.name,
       email: emailKey,
       phone: phone.trim(),
       password: "google-oauth",
-      providerLookup: providerLookup.trim(),
+      providerLookup: authenticated.id,
       authProvider: "google",
     };
-    persistAccounts([...accounts, next]);
-    enterAsProvider(match);
+
+    const withoutDuplicate = accounts.filter(
+      (a) => !(a.role === role && normalizeEmail(a.email) === emailKey)
+    );
+    persistAccounts([...withoutDuplicate, next]);
+    enterAsProvider(authenticated);
   };
 
   return (
@@ -569,10 +550,10 @@ const ContinueAsScreen = () => {
           roleLabel={roleLabel(role)}
           disabled={loading}
           onError={(msg) => setError(msg)}
-          onSuccess={async ({ email: gEmail, name: gName }) => {
+          onSuccess={async ({ idToken, email: gEmail, name: gName }) => {
             setError("");
             try {
-              await onGoogleSuccess(gEmail, gName);
+              await onGoogleSuccess({ idToken, googleEmail: gEmail, googleName: gName });
             } catch (e: any) {
               setError(e?.message ?? "Google authentication failed");
             }
