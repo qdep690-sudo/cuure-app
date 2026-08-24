@@ -35,10 +35,6 @@ SMTP_USER=your-email@gmail.com
 SMTP_PASSWORD=your-app-password
 SMTP_USE_TLS=true
 SMTP_FROM=Cuure Health <your-email@gmail.com>
-
-# Comma-separated list of allowed Google OAuth client IDs
-# (web/android/ios/expo) used to verify Google ID token audience.
-GOOGLE_OAUTH_CLIENT_IDS=
 ```
 
 For Gmail, use an [App Password](https://myaccount.google.com/apppasswords) (not your normal password).
@@ -81,10 +77,6 @@ Create `frontend/.env` if needed:
 ```env
 EXPO_PUBLIC_API_BASE_URL=http://localhost:8000/api
 EXPO_PUBLIC_GEMINI_API_KEY=your_key_here
-EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
-EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=your-android-client-id.apps.googleusercontent.com
-EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=your-ios-client-id.apps.googleusercontent.com
-EXPO_PUBLIC_GOOGLE_EXPO_CLIENT_ID=your-expo-client-id.apps.googleusercontent.com
 ```
 
 Use your machine’s LAN IP instead of `localhost` only when testing on a physical device.

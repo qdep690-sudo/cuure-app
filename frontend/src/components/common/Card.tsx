@@ -1,7 +1,6 @@
 import React from "react";
 import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { Card as PaperCard } from "react-native-paper";
-import { colors, radii } from "../../styles/colors";
 
 type CardProps = {
   children: React.ReactNode;

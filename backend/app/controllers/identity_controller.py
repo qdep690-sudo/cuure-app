@@ -1,4 +1,4 @@
-from typing import List, Optional, Literal
+from typing import List, Optional
 from datetime import time
 from uuid import uuid4
 
@@ -7,11 +7,8 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from google.auth.transport import requests as google_requests
-from google.oauth2 import id_token as google_id_token
 
 from app.core.auth import CARE_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_provider, require_provider_self
-from app.core.config import settings
 from app.core.logging_config import get_logger
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.database import get_db
@@ -152,19 +149,6 @@ class NurseRegisterRequest(BaseModel):
         return v.strip().lower()
 
 
-class GoogleProviderAuthRequest(BaseModel):
-    id_token: str = Field(min_length=20)
-    role: Literal["doctor", "care"]
-    mode: Literal["login", "signup"] = "login"
-    name: Optional[str] = Field(default=None, max_length=100)
-    specialization: Optional[str] = Field(default=None, max_length=100)
-
-
-class GoogleTokenClaims(BaseModel):
-    email: str
-    name: str
-
-
 class IdentityResolveResponse(BaseModel):
     match: Optional[IdentityOut] = None
     doctors: List[IdentityOut] = []
@@ -196,46 +180,6 @@ def _authenticated(identity: IdentityOut) -> AuthenticatedIdentityOut:
         **identity.model_dump(),
         access_token=create_access_token(identity.id, identity.role),
     )
-
-
-def _google_audiences() -> list[str]:
-    return [x.strip() for x in (settings.GOOGLE_OAUTH_CLIENT_IDS or "").split(",") if x.strip()]
-
-
-def _verify_google_id_token(id_token_value: str) -> GoogleTokenClaims:
-    audiences = _google_audiences()
-    if not audiences:
-        raise HTTPException(
-            status_code=503,
-            detail="Google OAuth is not configured on backend",
-        )
-
-    try:
-        info = google_id_token.verify_oauth2_token(
-            id_token_value,
-            google_requests.Request(),
-            audience=None,
-        )
-    except Exception:
-        raise HTTPException(status_code=401, detail="Invalid Google ID token")
-
-    issuer = str(info.get("iss") or "")
-    if issuer not in ("accounts.google.com", "https://accounts.google.com"):
-        raise HTTPException(status_code=401, detail="Invalid Google token issuer")
-
-    aud = str(info.get("aud") or "")
-    if aud not in audiences:
-        raise HTTPException(status_code=401, detail="Google token audience is not allowed")
-
-    if info.get("email_verified") is not True:
-        raise HTTPException(status_code=401, detail="Google email is not verified")
-
-    email = str(info.get("email") or "").strip().lower()
-    if not email or "@" not in email:
-        raise HTTPException(status_code=401, detail="Google account email is unavailable")
-
-    name = str(info.get("name") or "").strip()
-    return GoogleTokenClaims(email=email, name=name)
 
 
 @router.get("/identity/resolve", response_model=IdentityResolveResponse)
@@ -414,115 +358,6 @@ def login_doctor(
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     return _authenticated(_doctor_identity(doctor))
-
-
-@router.post("/auth/google/provider", response_model=AuthenticatedIdentityOut)
-def google_auth_provider(
-    payload: GoogleProviderAuthRequest,
-    db: Session = Depends(get_db),
-):
-    """Authenticate doctor/care provider with a verified Google ID token."""
-    claims = _verify_google_id_token(payload.id_token)
-    email_normalized = claims.email
-    display_name = (payload.name or claims.name or "").strip()
-
-    if payload.role == "doctor":
-        doctor = db.query(Doctor).filter(func.lower(Doctor.email) == email_normalized).first()
-
-        if payload.mode == "login":
-            if not doctor:
-                raise HTTPException(
-                    status_code=404,
-                    detail="No doctor account found for this Google email. Please sign up first.",
-                )
-            return _authenticated(_doctor_identity(doctor))
-
-        if doctor:
-            raise HTTPException(status_code=409, detail="Email already registered as a doctor")
-
-        specialization = (payload.specialization or "").strip()
-        if not specialization:
-            raise HTTPException(status_code=400, detail="Specialization is required for doctor signup")
-
-        doctor_name = display_name or "Doctor"
-        base_fields = dict(
-            name=doctor_name,
-            email=email_normalized,
-            password_hash=None,
-            specialization=specialization,
-            clinic="",
-            initials="",
-            fee=500,
-            experience_years=0,
-            experience_months=0,
-            about="",
-            available_from=_parse_time("09:00"),
-            available_to=_parse_time("18:00"),
-            rating=0.0,
-            recommendation=0,
-            photo=None,
-            resume_image=None,
-            certificate_image=None,
-        )
-
-        created: Optional[Doctor] = None
-        for _ in range(5):
-            candidate = Doctor(id=_next_doctor_id(db), **base_fields)
-            db.add(candidate)
-            try:
-                db.commit()
-            except IntegrityError:
-                db.rollback()
-                existing = db.query(Doctor).filter(func.lower(Doctor.email) == email_normalized).first()
-                if existing:
-                    raise HTTPException(status_code=409, detail="Email already registered as a doctor")
-                continue
-            db.refresh(candidate)
-            created = candidate
-            break
-
-        if created is None:
-            raise HTTPException(status_code=500, detail="Could not allocate a doctor id, please retry")
-
-        return _authenticated(_doctor_identity(created))
-
-    nurse = db.query(Nurse).filter(func.lower(Nurse.email) == email_normalized).first()
-
-    if payload.mode == "login":
-        if not nurse:
-            raise HTTPException(
-                status_code=404,
-                detail="No nurse/caretaker account found for this Google email. Please sign up first.",
-            )
-        return _authenticated(_nurse_identity(nurse))
-
-    if nurse:
-        raise HTTPException(status_code=409, detail="Email already registered as a nurse/caretaker")
-
-    nurse_name = display_name or "Care staff"
-    new_nurse = Nurse(
-        id=f"nurse-{str(uuid4())[:8]}",
-        name=nurse_name,
-        email=email_normalized,
-        role="Nurse",
-        clinic="",
-        initials="",
-        fee=400,
-        experience_years=0,
-        experience_months=0,
-        about="",
-        available_from=_parse_time("09:00"),
-        available_to=_parse_time("18:00"),
-        rating=0.0,
-        recommendation=0,
-        photo=None,
-        certificate_image=None,
-    )
-
-    db.add(new_nurse)
-    db.commit()
-    db.refresh(new_nurse)
-    return _authenticated(_nurse_identity(new_nurse))
 
 
 @router.put("/nurses/{nurse_id}", response_model=IdentityOut)

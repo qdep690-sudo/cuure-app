@@ -315,7 +315,7 @@ const ProfileScreen = () => {
         </Surface>
 
         {/* Account section */}
-        <Text variant="labelLarge" style={[styles.sectionLabel, { marginTop: 18 }]}> 
+        <Text variant="labelLarge" style={[styles.sectionLabel, { marginTop: 18 }]}>
           Account
         </Text>
         <Surface style={styles.card} elevation={1}>
