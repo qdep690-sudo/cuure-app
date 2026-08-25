@@ -149,7 +149,7 @@ def check_nginx():
         # Get EC2 public IP from instance metadata (if available)
         # This is a fallback check
         print("⚠️  Note: Run this on EC2 machine for accurate Nginx check")
-        print("   From remote machine, test: curl http://3.111.58.90/api/doctors")
+        print("   From remote machine, test: curl https://api.cuurehealth.co.in/api/doctors")
         print("   Should return: {\"doctors\": [list of doctors]}")
         
         return None
@@ -202,7 +202,7 @@ def main():
         print("\n🟢 ALL CHECKS PASSED")
         print("\nYour backend is working correctly!")
         print("If frontend still shows no data:")
-        print("  1. Check frontend .env: EXPO_PUBLIC_API_BASE_URL=http://3.111.58.90/api")
+        print("  1. Check frontend .env: EXPO_PUBLIC_API_BASE_URL=https://api.cuurehealth.co.in/api")
         print("  2. Restart the Expo app or rebuild it")
         print("  3. Check browser console for any API errors")
     else:
