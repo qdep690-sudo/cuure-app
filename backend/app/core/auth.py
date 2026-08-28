@@ -16,6 +16,7 @@ logger = get_logger("auth")
 
 DOCTOR_ROLE = "doctor"
 CARE_ROLE = "care"
+ADMIN_ROLE = "admin"
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,25 @@ def get_current_provider(
         raise unauthenticated
 
     return CurrentProvider(id=subject_id, role=role)
+
+
+def get_current_admin(request: Request) -> CurrentProvider:
+    """Resolve the caller as the admin portal user from the Authorization bearer token.
+
+    The admin account is not a DB row (single shared operator login), so unlike
+    get_current_provider this only needs to verify the signed token's role claim.
+    """
+    unauthenticated = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Admin authentication required",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    payload = decode_access_token(_bearer_token(request))
+    if not payload or str(payload.get("role")) != ADMIN_ROLE:
+        raise unauthenticated
+
+    return CurrentProvider(id=str(payload["sub"]), role=ADMIN_ROLE)
 
 
 def require_provider_self(current: CurrentProvider, role: str, target_id: str) -> None:

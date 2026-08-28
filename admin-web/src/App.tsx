@@ -15,6 +15,7 @@ import PaymentsPage from "./pages/PaymentsPage";
 import ReviewsPage from "./pages/ReviewsPage";
 import ReportsPage from "./pages/ReportsPage";
 import AdminPage from "./pages/AdminPage";
+import LoginPage from "./pages/LoginPage";
 
 export default function App() {
   const { mode } = useAuth();
@@ -23,6 +24,7 @@ export default function App() {
   return (
     <ThemeProvider theme={theme}>
       <Routes>
+        <Route path="/login" element={<LoginPage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<AdminLayout />}>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />

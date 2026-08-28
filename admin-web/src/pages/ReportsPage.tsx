@@ -1,8 +1,10 @@
-import { Box, Button, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { BarChart, PieChart } from "@mui/x-charts";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import { reportHighlights, services } from "../data/mockData";
+
+// Growth/revenue reporting has no backing model yet, so this page still shows sample data.
 
 const exportCsv = () => {
   const rows = [
@@ -33,6 +35,7 @@ export default function ReportsPage() {
           </Stack>
         }
       />
+      <Alert severity="info">Demo data — revenue/growth reporting has no backing model yet, so this page is not connected to real data.</Alert>
       <Box display="grid" gridTemplateColumns={{ xs: "1fr", md: "repeat(4, 1fr)" }} gap={3}>
         {reportHighlights.map((item) => (
           <SectionCard key={item.label} title={item.label}><Typography variant="h5">{item.value}</Typography></SectionCard>
