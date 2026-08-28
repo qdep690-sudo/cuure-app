@@ -11,8 +11,6 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  MenuItem,
-  Select,
   Stack,
   Toolbar,
   Tooltip,
@@ -38,7 +36,6 @@ import {
 } from "@mui/icons-material";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../state/AuthContext";
-import type { UserRole } from "../types";
 
 const drawerWidth = 286;
 
@@ -60,7 +57,7 @@ export default function AdminLayout() {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up("lg"));
   const [open, setOpen] = useState(false);
-  const { user, mode, toggleMode, switchRole, logout } = useAuth();
+  const { user, mode, toggleMode, logout } = useAuth();
   const navigate = useNavigate();
 
   const title = useMemo(() => navItems.find((item) => pathname.startsWith(item.path))?.label ?? "Dashboard", [pathname]);
@@ -146,18 +143,6 @@ export default function AdminLayout() {
             spacing={1.25}
             sx={{ width: { xs: "100%", sm: "auto" } }}
           >
-            <Select
-              size="small"
-              value={user.role}
-              onChange={(e) => switchRole(e.target.value as UserRole)}
-              sx={{ minWidth: { xs: "100%", sm: 168 }, bgcolor: "background.paper" }}
-            >
-              <MenuItem value="super_admin">Super Admin</MenuItem>
-              <MenuItem value="ops_manager">Ops Manager</MenuItem>
-              <MenuItem value="finance_admin">Finance Admin</MenuItem>
-              <MenuItem value="clinical_admin">Clinical Admin</MenuItem>
-              <MenuItem value="support_admin">Support Admin</MenuItem>
-            </Select>
             <Tooltip title={mode === "light" ? "Dark mode" : "Light mode"}>
               <IconButton color="inherit" onClick={toggleMode}>
                 {mode === "light" ? <DarkMode /> : <LightMode />}

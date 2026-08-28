@@ -15,29 +15,22 @@ class Settings(BaseSettings):
     SECRET_KEY: str = ""
     ACCESS_TOKEN_TTL_SECONDS: int = 60 * 60 * 12
 
-    # Admin portal login — shared admin accounts (no admin DB table yet).
-    # ADMIN_USERNAME/ADMIN_PASSWORD is the primary account; ADMIN_EXTRA_CREDENTIALS
-    # holds additional "user:pass" pairs separated by commas, e.g. "a:pw1,b:pw2".
-    # Override both via the environment for any non-local deployment.
-    ADMIN_USERNAME: str = "admin"
-    ADMIN_PASSWORD: str = ""
-    ADMIN_EXTRA_CREDENTIALS: str = "Sushmitha:Sushmitha@123,Nikhil:Nikhil@123"
+    # Admin portal login — credentials must be supplied by the server environment.
+    SUSHMITHA_ADMIN_PASSWORD: str = ""
+    NIKHIL_ADMIN_PASSWORD: str = ""
     ADMIN_TOKEN_TTL_SECONDS: int = 60 * 60 * 8
+    CORS_ALLOWED_ORIGINS: str = "https://admin.cuurehealth.co.in,https://cuurehealth.co.in,https://www.cuurehealth.co.in"
 
     def admin_credentials(self) -> dict[str, str]:
-        """All valid admin username -> password pairs."""
-        creds: dict[str, str] = {}
-        if self.ADMIN_USERNAME and self.ADMIN_PASSWORD:
-            creds[self.ADMIN_USERNAME] = self.ADMIN_PASSWORD
-        for pair in self.ADMIN_EXTRA_CREDENTIALS.split(","):
-            pair = pair.strip()
-            if not pair or ":" not in pair:
-                continue
-            user, _, pwd = pair.partition(":")
-            user, pwd = user.strip(), pwd.strip()
-            if user and pwd:
-                creds[user] = pwd
-        return creds
+        """Return only the two authorized admin accounts."""
+        return {
+            username: password
+            for username, password in (
+                ("Sushmitha", self.SUSHMITHA_ADMIN_PASSWORD),
+                ("Nikhil", self.NIKHIL_ADMIN_PASSWORD),
+            )
+            if password.strip()
+        }
 
     # SMTP — required for booking confirmation emails
     SMTP_HOST: str = ""
@@ -49,3 +42,18 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def validate_production_settings() -> None:
+    """Fail closed when production is started without required security settings."""
+    if settings.DEBUG:
+        return
+    missing = []
+    if not settings.SECRET_KEY.strip():
+        missing.append("SECRET_KEY")
+    if not settings.admin_credentials():
+        missing.append("SUSHMITHA_ADMIN_PASSWORD or NIKHIL_ADMIN_PASSWORD")
+    if not settings.CORS_ALLOWED_ORIGINS.strip():
+        missing.append("CORS_ALLOWED_ORIGINS")
+    if missing:
+        raise RuntimeError(f"Missing required production settings: {', '.join(missing)}")

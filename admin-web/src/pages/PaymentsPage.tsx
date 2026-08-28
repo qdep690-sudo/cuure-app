@@ -3,10 +3,9 @@ import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import StatusChip from "../components/StatusChip";
-import { payments } from "../data/mockData";
+import type { Payment } from "../types";
 
-// The backend has no Payment model yet, so this page still shows sample data.
-// See the integration report for the endpoint that would need to be added.
+const payments: Payment[] = [];
 
 export default function PaymentsPage() {
   const totalRevenue = payments.reduce((sum, item) => sum + item.amount, 0);
@@ -28,7 +27,7 @@ export default function PaymentsPage() {
   return (
     <Stack spacing={3}>
       <PageHeader title="Payments" eyebrow="Finance" subtitle="Monitor transactions, platform revenue, provider commission, payouts, and refunds with clean finance operations visibility." />
-      <Alert severity="info">Demo data — the backend does not have a payments model yet, so this page is not connected to real transactions.</Alert>
+      <Alert severity="info">The backend does not expose a payments ledger yet, so no transaction data is shown.</Alert>
       <Box display="grid" gridTemplateColumns={{ xs: "1fr", md: "repeat(3, 1fr)" }} gap={3}>
         <SectionCard title="Revenue"><Typography variant="h4">${totalRevenue.toLocaleString()}</Typography><Typography color="text.secondary">Collected across active transactions</Typography></SectionCard>
         <SectionCard title="Commission"><Typography variant="h4">${totalCommission.toLocaleString()}</Typography><Typography color="text.secondary">Platform fee across bookings</Typography></SectionCard>
