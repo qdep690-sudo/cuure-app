@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { Alert, Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
 import PageHeader from "../components/PageHeader";
 import ViewModeToggle, { type ViewMode } from "../components/ViewModeToggle";
 import { services } from "../data/mockData";
+
+// The backend has no service-catalog model yet, so this page still shows sample data.
 
 export default function ServicesPage() {
   const theme = useTheme();
@@ -18,6 +20,7 @@ export default function ServicesPage() {
         subtitle="Healthcare home services are managed as reusable commercial offerings with pricing, provider capacity, and monthly booking demand."
         actions={<ViewModeToggle value={activeViewMode} onChange={setViewMode} allowTable={false} />}
       />
+      <Alert severity="info">Demo data — the backend does not have a service catalog model yet, so this page is not connected to real data.</Alert>
       {activeViewMode === "grid" ? (
         <Box display="grid" gridTemplateColumns={{ xs: "1fr", md: "repeat(2, 1fr)", xl: "repeat(3, 1fr)" }} gap={3}>
           {services.map((service) => (

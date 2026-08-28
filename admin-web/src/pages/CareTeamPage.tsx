@@ -1,66 +1,59 @@
 import { useMemo, useState } from "react";
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import ViewModeToggle, { type ViewMode } from "../components/ViewModeToggle";
-import { careProviders } from "../data/mockData";
+import QueryState from "../components/QueryState";
+import { useAdminQuery } from "../hooks/useAdminQuery";
+import { adminApi, type AdminNurse } from "../services/adminApi";
+
+function formatTime(value: string | null) {
+  if (!value) return "—";
+  return value.slice(0, 5);
+}
 
 export default function CareTeamPage() {
   const theme = useTheme();
   const isCompact = useMediaQuery(theme.breakpoints.down("lg"));
   const [query, setQuery] = useState("");
-  const [providerType, setProviderType] = useState("All");
+  const [roleFilter, setRoleFilter] = useState("All");
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const activeViewMode = isCompact && viewMode === "table" ? "grid" : viewMode;
 
-  const filtered = useMemo(
-    () => {
-      const normalizedQuery = query.trim().toLowerCase();
+  const { data, loading, error, reload } = useAdminQuery(() => adminApi.getNurses(), []);
+  const nurses = data ?? [];
+  const roles = useMemo(() => Array.from(new Set(nurses.map((n) => n.role))).sort(), [nurses]);
 
-      return careProviders.filter((provider) => {
-        const searchableText = [
-          provider.id,
-          provider.name,
-          provider.providerType,
-          provider.verification,
-          provider.pricing,
-          provider.availability,
-          ...provider.services,
-        ]
-          .join(" ")
-          .toLowerCase();
-        const hit = normalizedQuery.length === 0 || searchableText.includes(normalizedQuery);
-        const typeOk = providerType === "All" || provider.providerType === providerType;
-        return hit && typeOk;
-      });
-    },
-    [query, providerType]
-  );
+  const filtered = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return nurses.filter((nurse) => {
+      const searchableText = [nurse.id, nurse.name, nurse.role, nurse.clinic, nurse.email].join(" ").toLowerCase();
+      const hit = normalizedQuery.length === 0 || searchableText.includes(normalizedQuery);
+      const roleOk = roleFilter === "All" || nurse.role === roleFilter;
+      return hit && roleOk;
+    });
+  }, [nurses, query, roleFilter]);
 
-  const selected = careProviders.find((provider) => provider.id === selectedId) ?? null;
+  const selected = nurses.find((nurse) => nurse.id === selectedId) ?? null;
 
-  const columns: GridColDef[] = [
+  const columns: GridColDef<AdminNurse>[] = [
     { field: "name", headerName: "Provider", minWidth: 170, flex: 1 },
-    { field: "providerType", headerName: "Type", minWidth: 110 },
-    { field: "pricing", headerName: "Pricing", minWidth: 130, flex: 0.8 },
-    { field: "availability", headerName: "Availability", minWidth: 160, flex: 1 },
-    { field: "assignedPatients", headerName: "Assigned Patients", minWidth: 120 },
-    { field: "bookingsCompleted", headerName: "Completed", minWidth: 110 },
-    { field: "verification", headerName: "Verification", minWidth: 110 },
+    { field: "role", headerName: "Role", minWidth: 110 },
+    { field: "fee", headerName: "Fee", minWidth: 100, valueFormatter: (value) => `₹${value}` },
+    { field: "clinic", headerName: "Clinic", minWidth: 150, flex: 0.8 },
+    { field: "bookings_total", headerName: "Bookings", minWidth: 110 },
+    { field: "bookings_completed", headerName: "Completed", minWidth: 110 },
     {
       field: "actions",
       headerName: "Actions",
-      minWidth: 160,
-      flex: 1,
+      minWidth: 110,
       sortable: false,
       renderCell: (params) => (
-        <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" sx={{ py: 0.5, width: "100%" }}>
-          <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => setSelectedId(params.row.id)}>Details</Button>
-          <Button size="small" sx={{ minWidth: 0, px: 1 }} color="success">Verify</Button>
-          <Button size="small" sx={{ minWidth: 0, px: 1 }} color="error">Suspend</Button>
-        </Stack>
+        <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => setSelectedId(params.row.id)}>
+          Details
+        </Button>
       ),
     },
   ];
@@ -70,67 +63,59 @@ export default function CareTeamPage() {
       <PageHeader
         title="Nurses & Caretakers"
         eyebrow="Care Operations"
-        subtitle="Manage credential verification, service pricing, assigned patients, and booking histories for the care team."
+        subtitle="Every nurse/caretaker currently registered on the Cuure platform, fetched live from the backend."
         actions={<ViewModeToggle value={activeViewMode} onChange={setViewMode} allowTable={!isCompact} />}
       />
-      <SectionCard title="Care team roster" subtitle="Supports nurses and caretakers with verification and assignment workflows.">
+      <SectionCard title="Care team roster" subtitle="New self-registrations from the app appear here immediately.">
         <Stack direction={{ xs: "column", md: "row" }} spacing={2} mb={2} useFlexGap flexWrap="wrap">
           <TextField fullWidth label="Search care team" value={query} onChange={(e) => setQuery(e.target.value)} sx={{ flex: 1, minWidth: { md: 260 } }} />
-          <TextField select label="Type" value={providerType} onChange={(e) => setProviderType(e.target.value)} sx={{ minWidth: { xs: "100%", sm: 180 } }}>
+          <TextField select label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} sx={{ minWidth: { xs: "100%", sm: 180 } }}>
             <MenuItem value="All">All</MenuItem>
-            <MenuItem value="Nurse">Nurse</MenuItem>
-            <MenuItem value="Caretaker">Caretaker</MenuItem>
+            {roles.map((role) => (
+              <MenuItem key={role} value={role}>{role}</MenuItem>
+            ))}
           </TextField>
-          <Button variant="outlined" fullWidth={isCompact} sx={{ minWidth: { sm: 160 } }} onClick={() => {
-            setQuery("");
-            setProviderType("All");
-          }}>
+          <Button variant="outlined" fullWidth={isCompact} onClick={() => { setQuery(""); setRoleFilter("All"); }}>
             Reset filters
           </Button>
         </Stack>
-        <Typography variant="body2" color="text.secondary" mb={2}>
-          Showing {filtered.length} of {careProviders.length} providers
-        </Typography>
-        {activeViewMode === "table" ? (
-          <Box sx={{ height: 560 }}>
-            <DataGrid rows={filtered} columns={columns} getRowId={(row) => row.id} rowHeight={88} pageSizeOptions={[10]} disableRowSelectionOnClick onRowClick={(params) => setSelectedId(params.row.id)} />
-          </Box>
-        ) : activeViewMode === "grid" ? (
-          <Box display="grid" gridTemplateColumns={{ xs: "1fr", lg: "repeat(2, 1fr)", xl: "repeat(3, 1fr)" }} gap={2}>
-            {filtered.map((provider) => (
-              <SectionCard key={provider.id} title={provider.name} subtitle={provider.providerType}>
-                <Stack spacing={1.25} sx={{ minWidth: 0 }}>
-                  <Chip size="small" label={provider.verification} color={provider.verification === "Approved" ? "success" : provider.verification === "Pending" ? "warning" : "error"} sx={{ width: "fit-content" }} />
-                  <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}><strong>Services:</strong> {provider.services.join(", ")}</Typography>
-                  <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}><strong>Pricing:</strong> {provider.pricing}</Typography>
-                  <Typography variant="body2"><strong>Patients:</strong> {provider.assignedPatients}</Typography>
-                  <Button size="small" variant="contained" fullWidth={isCompact} onClick={() => setSelectedId(provider.id)}>View details</Button>
-                </Stack>
-              </SectionCard>
-            ))}
-          </Box>
-        ) : (
-          <Stack spacing={2}>
-            {filtered.map((provider) => (
-              <Box key={provider.id} p={2} borderRadius={3} bgcolor="background.paper" sx={{ overflow: "hidden" }}>
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={2} justifyContent="space-between">
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography fontWeight={700}>{provider.name}</Typography>
-                    <Typography color="text.secondary">{provider.providerType} · {provider.id}</Typography>
-                    <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{provider.availability}</Typography>
-                  </Box>
-                  <Chip size="small" label={provider.verification} color={provider.verification === "Approved" ? "success" : provider.verification === "Pending" ? "warning" : "error"} sx={{ alignSelf: "flex-start" }} />
-                </Stack>
-                <Stack direction={{ xs: "column", md: "row" }} spacing={2} mt={2}>
-                  <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}><strong>Services:</strong> {provider.services.join(", ")}</Typography>
-                  <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}><strong>Pricing:</strong> {provider.pricing}</Typography>
-                  <Typography variant="body2"><strong>Completed:</strong> {provider.bookingsCompleted}</Typography>
-                </Stack>
-                <Button sx={{ mt: 2 }} size="small" variant="outlined" fullWidth={isCompact} onClick={() => setSelectedId(provider.id)}>Open provider</Button>
-              </Box>
-            ))}
-          </Stack>
-        )}
+        <QueryState
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          isEmpty={filtered.length === 0}
+          emptyMessage="No nurses or caretakers are registered yet."
+        >
+          <Typography variant="body2" color="text.secondary" mb={2}>
+            Showing {filtered.length} of {nurses.length} providers
+          </Typography>
+          {activeViewMode === "table" ? (
+            <Box sx={{ height: 560 }}>
+              <DataGrid
+                rows={filtered}
+                columns={columns}
+                getRowId={(row) => row.id}
+                rowHeight={72}
+                pageSizeOptions={[10]}
+                disableRowSelectionOnClick
+                onRowClick={(params) => setSelectedId(params.row.id)}
+              />
+            </Box>
+          ) : (
+            <Box display="grid" gridTemplateColumns={{ xs: "1fr", lg: "repeat(2, 1fr)", xl: "repeat(3, 1fr)" }} gap={2}>
+              {filtered.map((nurse) => (
+                <SectionCard key={nurse.id} title={nurse.name} subtitle={nurse.role}>
+                  <Stack spacing={1.25} sx={{ minWidth: 0 }}>
+                    <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}><strong>Clinic:</strong> {nurse.clinic || "—"}</Typography>
+                    <Typography variant="body2"><strong>Fee:</strong> ₹{nurse.fee}</Typography>
+                    <Typography variant="body2"><strong>Bookings:</strong> {nurse.bookings_total}</Typography>
+                    <Button size="small" variant="contained" fullWidth={isCompact} onClick={() => setSelectedId(nurse.id)}>View details</Button>
+                  </Stack>
+                </SectionCard>
+              ))}
+            </Box>
+          )}
+        </QueryState>
       </SectionCard>
 
       <Dialog open={!!selected} onClose={() => setSelectedId(null)} maxWidth="md" scroll="paper">
@@ -139,27 +124,26 @@ export default function CareTeamPage() {
             <DialogTitle>{selected.name}</DialogTitle>
             <DialogContent dividers>
               <Box display="grid" gridTemplateColumns={{ xs: "1fr", md: "repeat(2, 1fr)" }} gap={3} mt={1} sx={{ overflow: "hidden" }}>
-                <SectionCard title="Verification and services">
+                <SectionCard title="Provider summary">
                   <Stack spacing={1.25}>
-                    <Typography><strong>Role:</strong> {selected.providerType}</Typography>
-                    <Typography><strong>Verification:</strong> {selected.verification}</Typography>
-                    <Typography sx={{ overflowWrap: "anywhere" }}><strong>Services:</strong> {selected.services.join(", ")}</Typography>
-                    <Typography sx={{ overflowWrap: "anywhere" }}><strong>Pricing:</strong> {selected.pricing}</Typography>
+                    <Typography><strong>Role:</strong> {selected.role}</Typography>
+                    <Typography><strong>Experience:</strong> {selected.experience_years} yrs {selected.experience_months} mo</Typography>
+                    <Typography sx={{ overflowWrap: "anywhere" }}><strong>Clinic:</strong> {selected.clinic || "—"}</Typography>
+                    <Typography sx={{ overflowWrap: "anywhere" }}><strong>Email:</strong> {selected.email || "—"}</Typography>
                   </Stack>
                 </SectionCard>
                 <SectionCard title="Load and availability">
                   <Stack spacing={1.25}>
-                    <Typography><strong>Assigned patients:</strong> {selected.assignedPatients}</Typography>
-                    <Typography><strong>Bookings completed:</strong> {selected.bookingsCompleted}</Typography>
-                    <Typography sx={{ overflowWrap: "anywhere" }}><strong>Availability:</strong> {selected.availability}</Typography>
+                    <Typography><strong>Total bookings:</strong> {selected.bookings_total}</Typography>
+                    <Typography><strong>Completed bookings:</strong> {selected.bookings_completed}</Typography>
+                    <Typography><strong>Availability:</strong> {formatTime(selected.available_from)} – {formatTime(selected.available_to)}</Typography>
+                    <Typography><strong>Fee:</strong> ₹{selected.fee}</Typography>
                   </Stack>
                 </SectionCard>
               </Box>
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 3, flexDirection: { xs: "column", sm: "row" }, gap: 1 }}>
-              <Button fullWidth={isCompact} onClick={() => setSelectedId(null)}>Close</Button>
-              <Button fullWidth={isCompact} color="warning">Reassign patients</Button>
-              <Button fullWidth={isCompact} variant="contained">Approve provider</Button>
+            <DialogActions sx={{ px: 3, pb: 3 }}>
+              <Button onClick={() => setSelectedId(null)}>Close</Button>
             </DialogActions>
           </>
         )}

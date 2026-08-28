@@ -1,9 +1,11 @@
-import { Box, FormControlLabel, Stack, Switch, Typography } from "@mui/material";
+import { Alert, Box, FormControlLabel, Stack, Switch, Typography } from "@mui/material";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import StatusChip from "../components/StatusChip";
 import { adminUsers, auditLogs } from "../data/mockData";
+
+// There is no admin-user/audit-log model in the backend yet, so this page still shows sample data.
 
 export default function AdminPage() {
   const adminColumns: GridColDef[] = [
@@ -25,6 +27,7 @@ export default function AdminPage() {
   return (
     <Stack spacing={3}>
       <PageHeader title="Admin & Governance" eyebrow="Platform Control" subtitle="Manage admin users, permissions, audit trails, operational notifications, and environment-level settings." />
+      <Alert severity="info">Demo data — there is no admin-user/audit-log model in the backend yet, so this page is not connected to real data.</Alert>
       <Box display="grid" gridTemplateColumns={{ xs: "1fr", xl: "1.3fr 1fr" }} gap={3}>
         <SectionCard title="Admin users and roles" subtitle="Role-based access control is enforced at the route level.">
           <Box sx={{ height: 360 }}>

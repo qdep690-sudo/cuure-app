@@ -36,7 +36,7 @@ import {
   ReceiptLong,
   SpaceDashboard,
 } from "@mui/icons-material";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../state/AuthContext";
 import type { UserRole } from "../types";
 
@@ -60,7 +60,8 @@ export default function AdminLayout() {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up("lg"));
   const [open, setOpen] = useState(false);
-  const { user, mode, toggleMode, switchRole } = useAuth();
+  const { user, mode, toggleMode, switchRole, logout } = useAuth();
+  const navigate = useNavigate();
 
   const title = useMemo(() => navItems.find((item) => pathname.startsWith(item.path))?.label ?? "Dashboard", [pathname]);
 
@@ -162,7 +163,17 @@ export default function AdminLayout() {
                 {mode === "light" ? <DarkMode /> : <LightMode />}
               </IconButton>
             </Tooltip>
-            <Chip icon={<Logout />} label="Audit On" color="primary" variant="outlined" sx={{ alignSelf: { xs: "flex-start", sm: "center" } }} />
+            <Chip
+              icon={<Logout />}
+              label="Sign out"
+              color="primary"
+              variant="outlined"
+              onClick={() => {
+                logout();
+                navigate("/login", { replace: true });
+              }}
+              sx={{ alignSelf: { xs: "flex-start", sm: "center" }, cursor: "pointer" }}
+            />
             <Stack direction="row" spacing={1.2} alignItems="center" sx={{ pl: 1 }}>
               <Avatar sx={{ bgcolor: "primary.main" }}>{user.name[0]}</Avatar>
               <Box display={{ xs: "none", md: "block" }}>

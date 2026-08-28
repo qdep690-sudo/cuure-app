@@ -9,7 +9,11 @@ type Props = {
 
 export default function ProtectedRoute({ allowedRoles }: Props) {
   const location = useLocation();
-  const { hasAccess } = useAuth();
+  const { hasAccess, isAuthenticated } = useAuth();
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
 
   if (!location.pathname.startsWith("/")) {
     return <Navigate to="/dashboard" replace />;

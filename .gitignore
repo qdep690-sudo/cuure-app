@@ -36,7 +36,7 @@ expo-env.d.ts
 
 # ======================
 
-**pycache**/
+**/__pycache__/
 *.py[cod]
 *$py.class
 *.pyc
@@ -82,7 +82,11 @@ yarn-error.*
 # ======================
 
 *.db
+*.db.*
 *.sqlite3
+
+# Runtime-uploaded files
+backend/uploads/*
 
 # ======================
 
