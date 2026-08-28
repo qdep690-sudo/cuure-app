@@ -2,9 +2,11 @@ import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { BarChart, PieChart } from "@mui/x-charts";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
-import { reportHighlights, services } from "../data/mockData";
+import type { ServiceOffering } from "../types";
 
-// Growth/revenue reporting has no backing model yet, so this page still shows sample data.
+type ReportHighlight = { label: string; value: string };
+const reportHighlights: ReportHighlight[] = [];
+const services: ServiceOffering[] = [];
 
 const exportCsv = () => {
   const rows = [
@@ -35,7 +37,7 @@ export default function ReportsPage() {
           </Stack>
         }
       />
-      <Alert severity="info">Demo data — revenue/growth reporting has no backing model yet, so this page is not connected to real data.</Alert>
+      <Alert severity="info">The backend does not expose reporting data yet, so no report is available.</Alert>
       <Box display="grid" gridTemplateColumns={{ xs: "1fr", md: "repeat(4, 1fr)" }} gap={3}>
         {reportHighlights.map((item) => (
           <SectionCard key={item.label} title={item.label}><Typography variant="h5">{item.value}</Typography></SectionCard>

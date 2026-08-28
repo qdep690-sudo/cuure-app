@@ -3,9 +3,9 @@ import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, 
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
-import { reviews } from "../data/mockData";
+import type { Review } from "../types";
 
-// The backend has no Review model yet, so this page still shows sample data.
+const reviews: Review[] = [];
 
 export default function ReviewsPage() {
   const theme = useTheme();
@@ -39,7 +39,7 @@ export default function ReviewsPage() {
   return (
     <Stack spacing={3}>
       <PageHeader title="Reviews" eyebrow="Trust & Quality" subtitle="Moderate patient reviews, evaluate ratings, and hide or flag problematic content before it becomes visible in the product." />
-      <Alert severity="info">Demo data — the backend does not have a reviews model yet, so this page is not connected to real data.</Alert>
+      <Alert severity="info">The backend does not expose reviews yet, so no moderation records are shown.</Alert>
       <SectionCard title="Review moderation queue" subtitle="Designed for safe moderation workflows and future server-side audit enforcement.">
         <Box sx={{ height: 520 }}>
           <DataGrid rows={reviews} columns={columns} getRowId={(row) => row.id} rowHeight={88} pageSizeOptions={[10]} onRowClick={(params) => setSelectedId(params.row.id)} />

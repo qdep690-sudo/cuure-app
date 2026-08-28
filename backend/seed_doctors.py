@@ -6,9 +6,6 @@ from sqlalchemy.orm import Session
 from app.db.database import SessionLocal
 from app.models.doctor import Doctor
 from app.models.doctor_slot import DoctorSlot
-from app.models.patient import Patient
-from app.models.prescription import Prescription
-from app.models.document import Document
 from app.models.nurse import Nurse
 
 
@@ -124,13 +121,13 @@ def seed(db: Session) -> None:
         },
         {
             "id": "doc-6",
-            "name": "Dr Neah Naidu",
+            "name": "Dr Neha Naidu",
             "specialization": "General Physician",
             "rating": 4.6,
             "fee": 700,
             "clinic": "Care Clinic",
             "initials": "NN",
-            "email": "neah@careclinic.com",
+            "email": "neha@careclinic.com",
             "available_from": "08:00",
             "available_to": "18:00",
             "recommendation": 90,
@@ -231,97 +228,6 @@ def seed(db: Session) -> None:
                     group=group,
                 )
             )
-
-    # ---------------- Seed Patients ----------------
-    patient_payloads = [
-        {
-            "id": 1,
-            "name": "Tarun Ravi",
-            "age": 22,
-            "phone_no": "9876543210",
-            "symptoms": "Fever, headache",
-            "address": "Hyderabad",
-        },
-        {
-            "id": 2,
-            "name": "Ananya R",
-            "age": 27,
-            "phone_no": "9123456780",
-            "symptoms": "Skin rash",
-            "address": "Bengaluru",
-        },
-    ]
-
-    for payload in patient_payloads:
-        existing = db.query(Patient).filter(Patient.id == payload["id"]).first()
-        if existing:
-            for k, v in payload.items():
-                setattr(existing, k, v)
-        else:
-            db.add(Patient(**payload))
-
-    # ---------------- Seed Prescriptions & Documents ----------------
-    prescription_payloads = [
-        {
-            "id": 1,
-            "patient_id": 1,
-            "doctor_id": "doc-1",
-            "date": "1 Apr 2026",
-            "title": "Prescription",
-            "detail": "Paracetamol 500mg, 1 tab after food",
-            "doctor_name": "Dr Shreyas",
-            "documents": [
-                {
-                    "id": 1,
-                    "file_name": "prescription_apr_01.pdf",
-                    "file_url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-                }
-            ],
-        },
-        {
-            "id": 2,
-            "patient_id": 1,
-            "doctor_id": "doc-4",
-            "date": "16 Apr 2026",
-            "title": "Report",
-            "detail": "Blood test report reviewed, continue hydration.",
-            "doctor_name": "Dr Chandrashekar",
-            "documents": [
-                {
-                    "id": 2,
-                    "file_name": "blood_report_apr_16.pdf",
-                    "file_url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-                }
-            ],
-        },
-    ]
-
-    for payload in prescription_payloads:
-        docs = payload.pop("documents")
-        existing = db.query(Prescription).filter(Prescription.id == payload["id"]).first()
-        if existing:
-            for k, v in payload.items():
-                setattr(existing, k, v)
-            prescription_row = existing
-        else:
-            prescription_row = Prescription(**payload)
-            db.add(prescription_row)
-
-        for doc_payload in docs:
-            existing_doc = db.query(Document).filter(Document.id == doc_payload["id"]).first()
-            if existing_doc:
-                existing_doc.prescription_id = prescription_row.id
-                existing_doc.file_name = doc_payload["file_name"]
-                existing_doc.file_url = doc_payload["file_url"]
-            else:
-                db.add(
-                    Document(
-                        id=doc_payload["id"],
-                        prescription_id=prescription_row.id,
-                        file_name=doc_payload["file_name"],
-                        file_url=doc_payload["file_url"],
-                    )
-                )
 
     db.commit()
 

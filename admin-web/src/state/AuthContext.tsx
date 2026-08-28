@@ -8,7 +8,6 @@ import {
   type PropsWithChildren,
 } from "react";
 import type { PaletteMode } from "@mui/material";
-import { currentAdmin } from "../data/mockData";
 import type { AdminUser, UserRole } from "../types";
 import { adminApi } from "../services/adminApi";
 import { clearAdminToken, getAdminToken, setAdminToken } from "../services/apiClient";
@@ -20,7 +19,6 @@ type AuthContextValue = {
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
   toggleMode: () => void;
-  switchRole: (role: UserRole) => void;
   hasAccess: (roles?: UserRole[]) => boolean;
 };
 
@@ -29,7 +27,14 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 const STORAGE_KEY = "cuure-admin-theme-mode";
 
 export function AuthProvider({ children }: PropsWithChildren) {
-  const [user, setUser] = useState<AdminUser>(currentAdmin);
+  const [user, setUser] = useState<AdminUser>({
+    id: "admin-session",
+    name: "Admin",
+    email: "",
+    role: "super_admin",
+    lastActive: "",
+    status: "active",
+  });
   const [mode, setMode] = useState<PaletteMode>("light");
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => !!getAdminToken());
 
@@ -46,10 +51,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       window.localStorage.setItem(STORAGE_KEY, next);
       return next;
     });
-  }, []);
-
-  const switchRole = useCallback((role: UserRole) => {
-    setUser((prev) => ({ ...prev, role }));
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
@@ -74,8 +75,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const value = useMemo(
-    () => ({ user, mode, isAuthenticated, login, logout, toggleMode, switchRole, hasAccess }),
-    [user, mode, isAuthenticated, login, logout, toggleMode, switchRole, hasAccess]
+    () => ({ user, mode, isAuthenticated, login, logout, toggleMode, hasAccess }),
+    [user, mode, isAuthenticated, login, logout, toggleMode, hasAccess]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
