@@ -321,9 +321,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dayPill: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: "88%",
+    maxWidth: 36,
+    aspectRatio: 1,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
   },

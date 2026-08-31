@@ -5,13 +5,13 @@ import {
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { RouteProp } from "@react-navigation/native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import ConsultationModeToggle, { ConsultMode } from "../components/ConsultationMode";
@@ -274,32 +274,33 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.hero}>
-        <View style={styles.heroGlow} />
-        <View style={styles.heroIcon}>
-          <MaterialCommunityIcons name="calendar-clock" size={22} color={colors.primary} />
-        </View>
-        <Text style={styles.title}>Pick your slot</Text>
-        <Text style={styles.subtitle}>Step 1 of 2 · Date, mode & time</Text>
-      </View>
-
-      <ConsultationModeToggle value={mode} onChange={setMode} />
-
-      <View style={styles.dateSection}>
-        <Text style={styles.dateSectionLabel}>Select date</Text>
-      </View>
-      <DateSelector
-        dates={upcomingDates}
-        selectedDateKey={selectedDateKey}
-        onSelectDate={setSelectedDateKey}
-      />
-
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
+        <View style={styles.hero}>
+          <View style={styles.heroGlow} />
+          <View style={styles.heroIcon}>
+            <MaterialCommunityIcons name="calendar-clock" size={22} color={colors.primary} />
+          </View>
+          <Text style={styles.title}>Pick your slot</Text>
+          <Text style={styles.subtitle}>Step 1 of 2 · Date, mode & time</Text>
+        </View>
+
+        <ConsultationModeToggle value={mode} onChange={setMode} />
+
+        <View style={styles.dateSection}>
+          <Text style={styles.dateSectionLabel}>Select date</Text>
+        </View>
+        <DateSelector
+          dates={upcomingDates}
+          selectedDateKey={selectedDateKey}
+          onSelectDate={setSelectedDateKey}
+        />
+
         {!selectedDoctor ? (
           <View style={styles.feedbackBox}>
             <MaterialCommunityIcons name="stethoscope" size={28} color={colors.primary} />
@@ -452,7 +453,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   scroll: { flex: 1 },
-  scrollContent: { paddingBottom: 140 },
+  scrollContent: { paddingBottom: 32 },
   selectedDoctorBlock: { paddingHorizontal: 16, paddingTop: 20 },
   feedbackBox: {
     backgroundColor: colors.card,
@@ -467,20 +468,14 @@ const styles = StyleSheet.create({
   },
   feedbackText: { color: colors.textMuted, fontSize: 13, textAlign: "center" },
   bottomBar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: 28,
+    paddingBottom: 18,
     backgroundColor: colors.white,
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    zIndex: 20,
-    elevation: 20,
   },
   selectionRow: {
     flexDirection: "row",
