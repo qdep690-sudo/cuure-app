@@ -343,6 +343,7 @@ const ProviderBookingsScreen = () => {
 
   const isDoctor = session?.role === "doctor";
   const providerId = session && session.role !== "patient" ? session.id : "";
+  const providerToken = session && session.role !== "patient" ? session.accessToken : "";
   const highlightBookingId = route?.params?.highlightBookingId as number | undefined;
 
   useEffect(() => {
@@ -365,10 +366,10 @@ const ProviderBookingsScreen = () => {
     setError("");
     try {
       if (session.role === "doctor") {
-        setDoctorRows(await getDoctorBookings(providerId));
+        setDoctorRows(await getDoctorBookings(providerId, providerToken));
         setCareRows([]);
       } else {
-        setCareRows(await getCareBookings(providerId));
+        setCareRows(await getCareBookings(providerId, providerToken));
         setDoctorRows([]);
       }
     } catch (e: any) {
@@ -377,7 +378,7 @@ const ProviderBookingsScreen = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [providerId, session]);
+  }, [providerId, providerToken, session]);
 
   useFocusEffect(
     useCallback(() => {
@@ -515,7 +516,7 @@ const ProviderBookingsScreen = () => {
       const updated = await updateBooking(bookingId, {
         outcome,
         marked_by: "doctor",
-      });
+      }, { accessToken: providerToken });
       applyDoctorUpdate(updated);
       notifyUser("Saved", "Visit cancelled. Visible on patient side too.");
     } catch (e: any) {
@@ -537,7 +538,7 @@ const ProviderBookingsScreen = () => {
         doctor_note: note,
         outcome: "completed",
         marked_by: "doctor",
-      });
+      }, { accessToken: providerToken });
       applyDoctorUpdate(updated);
       notifyUser("Saved as Consulted", "Note saved and visit marked Consulted.");
     } catch (e: any) {
@@ -555,7 +556,7 @@ const ProviderBookingsScreen = () => {
         uri,
         name: file.name,
         type: file.type || "application/octet-stream",
-      });
+      }, { accessToken: providerToken });
       applyDoctorUpdate(updated);
       notifyUser("Uploaded", "Attachment saved and visit marked Consulted.");
     } catch (e: any) {
@@ -719,7 +720,7 @@ const ProviderBookingsScreen = () => {
                 try {
                   const updated = await updateBooking(b.rawId, {
                     reschedule_notice: "",
-                  });
+                  }, { accessToken: providerToken });
                   applyDoctorUpdate(updated);
                 } catch (e: any) {
                   notifyUser("Update failed", e?.message ?? "Try again");

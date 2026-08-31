@@ -1,5 +1,6 @@
 import os
 import sys
+from datetime import date, timedelta
 from datetime import time
 
 import pytest
@@ -131,13 +132,14 @@ def booking_client():
 
 
 def test_booking_endpoints_accept_omitted_email(booking_client):
+    future_date = (date.today() + timedelta(days=14)).isoformat()
     doctor_booking = booking_client.post(
         "/api/bookings",
         json={
             "doctor_id": "doc-1",
             "patient_name": "Patient",
             "patient_phone": "1234567890",
-            "date": "2026-08-20",
+            "date": future_date,
             "slot": "10:00 AM",
             "mode": "Video",
         },
@@ -151,7 +153,7 @@ def test_booking_endpoints_accept_omitted_email(booking_client):
             "nurse_id": "nurse-1",
             "patient_name": "Patient",
             "patient_phone": "1234567890",
-            "date": "2026-08-20",
+            "date": future_date,
             "slot": "11:00 AM",
             "mode": "Home Care",
         },

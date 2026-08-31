@@ -5,6 +5,7 @@ load_dotenv()
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +20,8 @@ setup_logging(settings.LOG_LEVEL if not settings.DEBUG else "DEBUG")
 logger = get_logger("main")
 
 from app.core.request_logging import RequestLoggingMiddleware
+from app.core.rate_limit import RateLimitMiddleware, RateLimitRule
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.db.database import Base, engine
 
 from app.controllers.availability_controller import router as doctors_router
@@ -207,12 +210,26 @@ def _ensure_required_columns():
             logger.info("DB schema columns already up to date")
 
 
+def _redact_db_url(raw_url: str) -> str:
+    """Redact DB credentials when emitting startup logs."""
+    try:
+        parts = urlsplit(raw_url)
+        if not parts.netloc:
+            return raw_url
+        if "@" not in parts.netloc:
+            return raw_url
+        _, host = parts.netloc.rsplit("@", 1)
+        return urlunsplit((parts.scheme, f"***:***@{host}", parts.path, parts.query, parts.fragment))
+    except Exception:
+        return "<redacted>"
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logger.info("=" * 48)
     logger.info("Starting %s", settings.APP_NAME)
     logger.info("DEBUG=%s | LOG_LEVEL=%s", settings.DEBUG, settings.LOG_LEVEL)
-    logger.info("DATABASE_URL=%s", settings.DATABASE_URL)
+    logger.info("DATABASE_URL=%s", _redact_db_url(settings.DATABASE_URL))
     smtp_ok = bool(settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
     logger.info("SMTP configured=%s (host=%s)", smtp_ok, settings.SMTP_HOST or "-")
     api_routes = [
@@ -242,6 +259,19 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+app.add_middleware(
+    RateLimitMiddleware,
+    rules=[
+        RateLimitRule(method="POST", path_prefix="/api/admin/login", limit=20, window_seconds=15 * 60),
+        RateLimitRule(method="POST", path_prefix="/api/doctors/login", limit=30, window_seconds=15 * 60),
+        RateLimitRule(method="POST", path_prefix="/api/doctors/register", limit=20, window_seconds=60 * 60),
+        RateLimitRule(method="POST", path_prefix="/api/nurses/register", limit=20, window_seconds=60 * 60),
+        RateLimitRule(method="POST", path_prefix="/api/bookings", limit=80, window_seconds=15 * 60),
+        RateLimitRule(method="POST", path_prefix="/api/nurse-bookings", limit=80, window_seconds=15 * 60),
+        RateLimitRule(method="POST", path_prefix="/api/account/delete-patient-data", limit=5, window_seconds=60 * 60),
+    ],
+)
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 
 app.include_router(doctors_router)

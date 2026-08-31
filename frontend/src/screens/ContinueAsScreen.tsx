@@ -19,54 +19,36 @@ import {
   DoctorPasswordUnsupportedError,
   type ProviderRole,
 } from "../services/providerApi";
+import {
+  readStoredAccounts,
+  writeStoredAccounts,
+  type AuthProviderType,
+  type LocalAuthAccount,
+  type RoleChoice,
+} from "../services/localAuthStorage";
 import { colors, radii } from "../styles/colors";
 import GoogleRoleAuthButton from "../components/auth/GoogleRoleAuthButton";
+import AppleRoleAuthButton from "../components/auth/AppleRoleAuthButton";
 
 type AuthMode = "login" | "signup";
-type RoleChoice = "patient" | "doctor" | "care";
-type AuthProviderType = "password" | "google";
-
-type LocalAuthAccount = {
-  role: RoleChoice;
-  name: string;
-  email: string;
-  phone: string;
-  password: string;
-  licenseNumber?: string;
-  providerLookup?: string;
-  authProvider?: AuthProviderType;
-};
-
-const STORAGE_KEY = "cuure_auth_accounts_v1";
-
-const readStoredAccounts = (): LocalAuthAccount[] => {
-  try {
-    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    }
-  } catch {
-    // Ignore malformed local data
-  }
-  return [];
-};
-
-const writeStoredAccounts = (accounts: LocalAuthAccount[]) => {
-  try {
-    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
-    }
-  } catch {
-    // Ignore storage write failures
-  }
-};
 
 const normalizeEmail = (value: string) => value.trim().toLowerCase();
 const isValidEmail = (value: string) =>
   !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 const isValidPhone = (value: string) => /^[0-9]{10}$/.test(value.trim());
+
+const hashLocalPassword = async (raw: string): Promise<string> => {
+  const input = raw.trim();
+  if (!input) return "";
+  if (Platform.OS === "web" && typeof globalThis.crypto?.subtle !== "undefined") {
+    const bytes = new TextEncoder().encode(input);
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  return input;
+};
 
 const roleToProviderRole = (role: RoleChoice): ProviderRole | null => {
   if (role === "doctor") return "doctor";
@@ -116,6 +98,12 @@ const ContinueAsScreen = () => {
         ((emailKey && normalizeEmail(a.email) === emailKey) ||
           (phoneKey && a.phone.trim() === phoneKey))
     );
+  };
+
+  const findByAppleUserId = (targetRole: RoleChoice, appleUserId: string) => {
+    const key = appleUserId.trim();
+    if (!key) return undefined;
+    return accounts.find((a) => a.role === targetRole && a.appleUserId === key);
   };
 
   const validateForm = () => {
@@ -185,12 +173,13 @@ const ContinueAsScreen = () => {
         if (password !== confirmPassword) throw new Error("Passwords do not match");
 
         if (role === "patient") {
+          const passwordHash = await hashLocalPassword(password);
           const account: LocalAuthAccount = {
             role,
             name: name.trim(),
             email: emailKey,
             phone: phone.trim(),
-            password,
+            passwordHash,
             authProvider: "password",
           };
           persistAccounts([...accounts, account]);
@@ -222,7 +211,6 @@ const ContinueAsScreen = () => {
           name: name.trim(),
           email: emailKey,
           phone: phone.trim(),
-          password,
           providerLookup: registeredProvider.id,
           authProvider: "password",
         };
@@ -244,7 +232,6 @@ const ContinueAsScreen = () => {
               name: match.name,
               email: emailKey,
               phone: account?.phone ?? phone.trim(),
-              password,
               providerLookup: match.id,
               authProvider: "password",
             },
@@ -258,7 +245,14 @@ const ContinueAsScreen = () => {
       }
 
       if (!account) throw new Error("No account found. Please sign up first.");
-      if (account.password !== password) throw new Error("Incorrect password");
+      if (account.authProvider === "google") {
+        throw new Error("Use Continue with Google for this account");
+      }
+
+      const submittedHash = await hashLocalPassword(password);
+      if (!account.passwordHash || account.passwordHash !== submittedHash) {
+        throw new Error("Incorrect password");
+      }
 
       if (role !== "patient") {
         // For login as doctor/nurse: look them up by provided ID/email
@@ -276,9 +270,17 @@ const ContinueAsScreen = () => {
     }
   };
 
-  const onGoogleSuccess = async (googleEmail: string, googleName: string) => {
-    const emailKey = normalizeEmail(googleEmail);
-    const existing = findExisting(role, emailKey);
+  const onSocialSuccess = async (
+    authProvider: AuthProviderType,
+    socialEmail: string,
+    socialName: string,
+    appleUserId?: string
+  ) => {
+    const emailKey = normalizeEmail(socialEmail);
+    const canMatchByEmail = emailKey.length > 0;
+    const existing = (authProvider === "apple" && appleUserId
+      ? findByAppleUserId(role, appleUserId)
+      : undefined) || (canMatchByEmail ? findExisting(role, emailKey) : undefined);
 
     if (mode === "signup" && existing) {
       throw new Error("An account with this email already exists for this role");
@@ -289,14 +291,18 @@ const ContinueAsScreen = () => {
       return;
     }
 
+    if (!emailKey) {
+      throw new Error("Apple did not provide an email for this account. Use the same Apple account that created it first, or sign up again with email sharing enabled.");
+    }
+
     if (role === "patient") {
       const next: LocalAuthAccount = {
         role,
-        name: googleName.trim() || "Cuure Member",
+        name: socialName.trim() || "Cuure Member",
         email: emailKey,
         phone: phone.trim(),
-        password: "google-oauth",
-        authProvider: "google",
+        authProvider,
+        appleUserId,
       };
       persistAccounts([...accounts, next]);
       enterAsPatient({ name: next.name, phone: next.phone });
@@ -314,26 +320,26 @@ const ContinueAsScreen = () => {
           throw new Error("Please enter your specialization");
         }
         registeredProvider = await registerDoctor({
-          name: googleName.trim(),
+          name: socialName.trim(),
           email: emailKey,
-          password: `google-oauth-${emailKey}`,
+          password: `${authProvider}-oauth-${emailKey}`,
           specialization: specialization.trim(),
         });
       } else {
         registeredProvider = await registerNurse({
-          name: googleName.trim(),
+          name: socialName.trim(),
           email: emailKey,
         });
       }
 
       const next: LocalAuthAccount = {
         role,
-        name: googleName.trim(),
+        name: socialName.trim(),
         email: emailKey,
         phone: phone.trim(),
-        password: "google-oauth",
         providerLookup: registeredProvider.id,
-        authProvider: "google",
+        authProvider,
+        appleUserId,
       };
       persistAccounts([...accounts, next]);
       enterAsProvider(registeredProvider);
@@ -352,15 +358,27 @@ const ContinueAsScreen = () => {
     const match = await resolveProviderMatch(providerRole, providerLookup);
     const next: LocalAuthAccount = {
       role,
-      name: googleName.trim() || match.name,
+      name: socialName.trim() || match.name,
       email: emailKey,
       phone: phone.trim(),
-      password: "google-oauth",
       providerLookup: providerLookup.trim(),
-      authProvider: "google",
+      authProvider,
+      appleUserId,
     };
     persistAccounts([...accounts, next]);
     enterAsProvider(match);
+  };
+
+  const onGoogleSuccess = async (googleEmail: string, googleName: string) => {
+    await onSocialSuccess("google", googleEmail, googleName);
+  };
+
+  const onAppleSuccess = async (payload: {
+    email: string;
+    name: string;
+    userId: string;
+  }) => {
+    await onSocialSuccess("apple", payload.email, payload.name, payload.userId);
   };
 
   return (
@@ -579,13 +597,27 @@ const ContinueAsScreen = () => {
           }}
         />
 
+        <AppleRoleAuthButton
+          roleLabel={roleLabel(role)}
+          disabled={loading}
+          onError={(msg) => setError(msg)}
+          onSuccess={async (payload) => {
+            setError("");
+            try {
+              await onAppleSuccess(payload);
+            } catch (e: any) {
+              setError(e?.message ?? "Apple authentication failed");
+            }
+          }}
+        />
+
         <Text style={styles.helperText}>
           {mode === "signup" && role !== "patient"
             ? `New ${role === "doctor" ? "doctors" : "nurses/caretakers"} can register here. You'll get a unique provider ID.`
             : "Doctor and Nurse/Caretaker roles require provider ID or email for login."}
         </Text>
         <Text style={styles.helperTextMuted}>
-          Add Google client ids in frontend .env to enable Google auth on each platform.
+          Add Google client ids in frontend .env to enable Google auth. Apple sign-in is available on supported iOS devices.
         </Text>
       </View>
     </SafeAreaView>

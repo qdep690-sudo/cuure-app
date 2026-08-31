@@ -140,7 +140,7 @@ export default function DoctorHomeScreen() {
     try {
       const [doctorProfile, doctorBookings] = await Promise.all([
         getDoctorProfile(session.id),
-        getDoctorBookings(session.id),
+        getDoctorBookings(session.id, session.accessToken),
       ]);
 
       setProfile(

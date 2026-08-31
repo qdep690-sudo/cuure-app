@@ -172,13 +172,18 @@ export const updateBooking = async (
     mode?: string;
     symptoms?: string;
     reschedule_notice?: string;
-  }
+  },
+  options?: { accessToken?: string }
 ): Promise<PatientBooking> => {
   const url = `${API_ROOT_URL}/api/bookings/${bookingId}`;
   logger.info("booking", `-> PATCH booking ${bookingId}`, payload);
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (options?.accessToken) {
+    headers.Authorization = `Bearer ${options.accessToken}`;
+  }
   const res = await fetch(url, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify(payload),
   });
   const body = await res.json();
@@ -199,7 +204,8 @@ export const updateBooking = async (
 
 export const uploadBookingMedia = async (
   bookingId: number,
-  file: { uri: string; name: string; type: string }
+  file: { uri: string; name: string; type: string },
+  options?: { accessToken?: string }
 ): Promise<PatientBooking> => {
   const url = `${API_ROOT_URL}/api/bookings/${bookingId}/media`;
   logger.info("booking", `-> POST media booking ${bookingId} file=${file.name}`);
@@ -220,7 +226,16 @@ export const uploadBookingMedia = async (
     } as any);
   }
 
-  const res = await fetch(url, { method: "POST", body: form });
+  const headers: Record<string, string> = {};
+  if (options?.accessToken) {
+    headers.Authorization = `Bearer ${options.accessToken}`;
+  }
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers,
+    body: form,
+  });
   const body = await res.json();
   if (!res.ok) {
     throw new Error(body?.detail ?? "Failed to upload file");

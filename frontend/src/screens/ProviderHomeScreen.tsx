@@ -55,15 +55,16 @@ const ProviderHomeScreen = () => {
 
   const isDoctor = session?.role === "doctor";
   const providerId = session && session.role !== "patient" ? session.id : "";
+  const providerToken = session && session.role !== "patient" ? session.accessToken : "";
 
   const load = useCallback(async () => {
     if (!providerId || !session || session.role === "patient") return;
     try {
       if (session.role === "doctor") {
-        setDoctorRows(await getDoctorBookings(providerId));
+        setDoctorRows(await getDoctorBookings(providerId, providerToken));
         setCareRows([]);
       } else {
-        setCareRows(await getCareBookings(providerId));
+        setCareRows(await getCareBookings(providerId, providerToken));
         setDoctorRows([]);
       }
     } catch {
@@ -72,7 +73,7 @@ const ProviderHomeScreen = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [providerId, session]);
+  }, [providerId, providerToken, session]);
 
   useFocusEffect(
     useCallback(() => {

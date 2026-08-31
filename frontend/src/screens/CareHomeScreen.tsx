@@ -141,7 +141,7 @@ export default function CareHomeScreen() {
     try {
       const [careProfile, careBookings] = await Promise.all([
         getCareProfile(session.id),
-        getCareBookings(session.id),
+        getCareBookings(session.id, session.accessToken),
       ]);
 
       setProfile(

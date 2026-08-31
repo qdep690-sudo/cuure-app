@@ -7,6 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Qu
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.auth import CurrentProvider, DOCTOR_ROLE, get_current_provider, get_optional_current_provider, require_provider_self
 from app.core.logging_config import get_logger
 from app.core.timeutils import ensure_not_past_date
 from ..db.database import get_db
@@ -31,6 +32,24 @@ MISSED_OUTCOMES = ("doctor_unavailable", "patient_no_show", "not_consulted")
 
 def _phone_digits(value: str) -> str:
     return "".join(ch for ch in str(value or "") if ch.isdigit())
+
+
+def _normalized_email(value: str) -> str:
+    return (value or "").strip().lower()
+
+
+def _same_patient_identity(row: AppointmentRequest, phone: str | None, email: str | None) -> bool:
+    phone_claim = _phone_digits(phone or "")
+    email_claim = _normalized_email(email or "")
+
+    row_phone = _phone_digits(row.patient_phone or "")
+    row_email = _normalized_email(row.patient_email or "")
+
+    if phone_claim and row_phone and phone_claim[-10:] == row_phone[-10:]:
+        return True
+    if email_claim and row_email and email_claim == row_email:
+        return True
+    return False
 
 
 def _to_booking_out(row: AppointmentRequest) -> AppointmentRequestOut:
@@ -212,8 +231,13 @@ def list_bookings(
 
 
 @router.get("/bookings/doctor/{doctor_id}", response_model=List[AppointmentRequestOut])
-def list_bookings_for_doctor(doctor_id: str, db: Session = Depends(get_db)):
+def list_bookings_for_doctor(
+    doctor_id: str,
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
+):
     logger.info("Listing bookings for doctor=%s", doctor_id)
+    require_provider_self(current, DOCTOR_ROLE, doctor_id)
     if not db.get(Doctor, doctor_id):
         logger.warning("Doctor not found: %s", doctor_id)
         raise HTTPException(status_code=404, detail="Doctor not found")
@@ -232,6 +256,7 @@ def list_bookings_for_doctor(doctor_id: str, db: Session = Depends(get_db)):
 def update_booking(
     booking_id: int,
     payload: AppointmentUpdate,
+    current: CurrentProvider | None = Depends(get_optional_current_provider),
     db: Session = Depends(get_db),
 ):
     """Mark visit outcome and/or add doctor notes - visible on patient and doctor sides."""
@@ -242,6 +267,35 @@ def update_booking(
         payload.outcome,
         payload.marked_by,
     )
+
+    provider_only_change = any(
+        getattr(payload, field) is not None
+        for field in (
+            "outcome",
+            "outcome_note",
+            "doctor_note",
+            "doctor_media_url",
+            "doctor_media_name",
+        )
+    ) or payload.marked_by == "doctor"
+
+    if provider_only_change:
+        if not current or current.role != DOCTOR_ROLE or current.id != booking.doctor_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the assigned doctor can add clinical updates",
+            )
+    else:
+        # Public patient actions (reschedule/cancel) must prove booking ownership by phone or email.
+        if not current and not _same_patient_identity(
+            booking,
+            payload.patient_phone,
+            payload.patient_email,
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Provide the booking phone or email to modify this appointment",
+            )
 
     if payload.outcome is not None:
         if payload.outcome not in ALLOWED_OUTCOMES:
@@ -358,10 +412,16 @@ def update_booking(
 async def upload_booking_media(
     booking_id: int,
     file: UploadFile = File(...),
+    current: CurrentProvider = Depends(get_optional_current_provider),
     db: Session = Depends(get_db),
 ):
     """Doctor uploads image/PDF for an appointment - reflects on patient side."""
     booking = _load_booking(db, booking_id)
+    if not current or current.role != DOCTOR_ROLE or current.id != booking.doctor_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the assigned doctor can upload appointment files",
+        )
     if (booking.outcome or "") in MISSED_OUTCOMES:
         raise HTTPException(
             status_code=400,
@@ -377,6 +437,18 @@ async def upload_booking_media(
         raise HTTPException(status_code=400, detail="Empty file")
     if len(content) > 8 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 8MB)")
+    allowed_types = {
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "application/pdf",
+    }
+    file_type = (file.content_type or "").lower().strip()
+    if file_type and file_type not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported file type. Allowed: JPG, PNG, PDF",
+        )
 
     dest.write_bytes(content)
     booking.doctor_media_url = f"/uploads/{stored}"

@@ -20,6 +20,7 @@ import { useSession } from "../context/SessionContext";
 import IconBubble from "../components/common/IconBubble";
 import FloatingCallFab from "../components/common/FloatingCallFab";
 import {
+  deleteProviderAccount,
   getCareBookings,
   getCareProfile,
   getDoctorBookings,
@@ -28,6 +29,7 @@ import {
   updateCareProfile,
   type ProviderProfile,
 } from "../services/providerApi";
+import { removeStoredAccount } from "../services/localAuthStorage";
 import { colors, radii } from "../styles/colors";
 
 type ProviderTabs = {
@@ -90,6 +92,7 @@ const ProviderProfileScreen = () => {
   const [todayBookings, setTodayBookings] = useState(0);
   const [editVisible, setEditVisible] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [editError, setEditError] = useState("");
   const [form, setForm] = useState<DoctorEditForm>(emptyEditForm);
 
@@ -104,8 +107,8 @@ const ProviderProfileScreen = () => {
           ? getDoctorProfile(session.id)
           : getCareProfile(session.id),
         session.role === "doctor"
-          ? getDoctorBookings(session.id)
-          : getCareBookings(session.id),
+          ? getDoctorBookings(session.id, session.accessToken)
+          : getCareBookings(session.id, session.accessToken),
       ]);
       setProfile(
         p ?? {
@@ -161,6 +164,43 @@ const ProviderProfileScreen = () => {
   const notify = (title: string, body: string) => {
     if (Platform.OS === "web") window.alert(`${title}\n\n${body}`);
     else Alert.alert(title, body);
+  };
+
+  const runDeleteAccount = async () => {
+    if (!session || session.role === "patient") return;
+    setDeleting(true);
+    try {
+      await deleteProviderAccount(session.accessToken);
+      removeStoredAccount(
+        (account) =>
+          account.role === session.role &&
+          ((account.providerLookup && account.providerLookup === session.id) ||
+            (!!account.email && !!session.email && account.email.toLowerCase() === session.email.toLowerCase()))
+      );
+      switchAccount();
+      if (Platform.OS === "web") {
+        window.alert("Your provider account has been deleted.");
+      } else {
+        Alert.alert("Account deleted", "Your provider account has been deleted.");
+      }
+    } catch (e: any) {
+      notify("Delete failed", e?.message ?? "Could not delete your account");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleDeleteAccount = () => {
+    const message = "Delete this provider account and its related bookings? This cannot be undone.";
+    if (Platform.OS === "web") {
+      const ok = typeof window === "undefined" || window.confirm(message);
+      if (ok) void runDeleteAccount();
+      return;
+    }
+    Alert.alert("Delete account", message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => void runDeleteAccount() },
+    ]);
   };
 
   const openEditProfile = () => {
@@ -548,6 +588,17 @@ const ProviderProfileScreen = () => {
             </Text>
           </Pressable>
 
+          <Pressable
+            style={[styles.logoutBtn, styles.deleteBtn, deleting && { opacity: 0.6 }]}
+            onPress={handleDeleteAccount}
+            disabled={deleting}
+          >
+            <MaterialCommunityIcons name="delete-outline" size={18} color={colors.danger} />
+            <Text variant="titleSmall" style={styles.logoutText}>
+              {deleting ? "Deleting account..." : "Delete account"}
+            </Text>
+          </Pressable>
+
           <Divider style={styles.footerDivider} />
           <Text variant="bodySmall" style={styles.footerMeta}>
             Cuure Health · {isDoctor ? "Doctor" : "Care"} profile
@@ -794,6 +845,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#F4D8D8",
   },
+  deleteBtn: { marginTop: 10 },
   logoutText: { color: colors.danger, fontWeight: "700", marginLeft: 8 },
   footerDivider: { marginTop: 20, marginBottom: 10 },
   footerMeta: { textAlign: "center", color: colors.textMuted, marginBottom: 8 },

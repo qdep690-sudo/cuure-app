@@ -8,6 +8,8 @@ import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { colors, radii } from "../styles/colors";
 import IconBubble from "../components/common/IconBubble";
 import FloatingCallFab from "../components/common/FloatingCallFab";
+import { removeStoredAccount } from "../services/localAuthStorage";
+import { deletePatientData } from "../services/providerApi";
 import { UserContext } from "../context/UserContext";
 import { useSession } from "../context/SessionContext";
 import { SUPPORT_PHONE } from "../components/common/FloatingCallFab";
@@ -100,6 +102,7 @@ const ProfileScreen = () => {
   const [profilePhone, setProfilePhone] = React.useState("");
   const [profileError, setProfileError] = React.useState("");
   const [expandedFaq, setExpandedFaq] = React.useState<number | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
   const user = session?.role === "patient"
     ? { name: session.name, phone: session.phone || "+91 ··· ·····", membership: false }
     : userCtx?.user ?? { name: "Cuure Member", phone: "+91 ··· ·····", membership: false };
@@ -189,6 +192,40 @@ const ProfileScreen = () => {
         { text: "Switch", style: "destructive", onPress: () => switchAccount() },
       ]
     );
+  };
+
+  const runDeleteAccount = async () => {
+    if (session?.role !== "patient") return;
+    setDeleting(true);
+    try {
+      const phone = session.phone || "";
+      const result = await deletePatientData({ phone });
+      removeStoredAccount(
+        (account) => account.role === "patient" && account.phone.replace(/\D/g, "") === phone.replace(/\D/g, "")
+      );
+      switchAccount();
+      Alert.alert(
+        "Account deleted",
+        `Removed ${result.deleted_doctor_bookings} doctor booking(s) and ${result.deleted_nurse_bookings} care booking(s).`
+      );
+    } catch (e: any) {
+      Alert.alert("Delete failed", e?.message ?? "Could not delete your account data");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleDeleteAccount = () => {
+    const message = "Delete your patient account data from this device and remove matching booking records? This cannot be undone.";
+    if (Platform.OS === "web") {
+      const ok = typeof window === "undefined" || window.confirm(message);
+      if (ok) void runDeleteAccount();
+      return;
+    }
+    Alert.alert("Delete account", message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => void runDeleteAccount() },
+    ]);
   };
 
   const renderRow = (row: MenuRow, isLast: boolean) => (
@@ -326,6 +363,17 @@ const ProfileScreen = () => {
           <MaterialCommunityIcons name="account-switch-outline" size={18} color={colors.danger} />
           <Text variant="titleSmall" style={styles.logoutText}>
             Switch account
+          </Text>
+        </Pressable>
+
+        <Pressable
+          style={[styles.logoutBtn, styles.deleteBtn, deleting && { opacity: 0.6 }]}
+          onPress={handleDeleteAccount}
+          disabled={deleting}
+        >
+          <MaterialCommunityIcons name="delete-outline" size={18} color={colors.danger} />
+          <Text variant="titleSmall" style={styles.logoutText}>
+            {deleting ? "Deleting account..." : "Delete account"}
           </Text>
         </Pressable>
 
@@ -575,6 +623,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderWidth: 1,
     borderColor: "#FECACA",
+  },
+  deleteBtn: {
+    marginTop: 10,
   },
   logoutText: {
     color: colors.danger,

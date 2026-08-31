@@ -23,6 +23,7 @@ import {
   visitStatus,
   PATIENT_CANCEL_OPTION,
 } from "../../utils/visitOutcome";
+import { useSession } from "../../context/SessionContext";
 
 export type AppointmentTimelineItem = {
   id: string;
@@ -73,6 +74,7 @@ const openUrl = async (url: string) => {
 };
 
 export default function AppointmentsTimeline({ items, onUpdated }: Props) {
+  const { session } = useSession();
   const [savingId, setSavingId] = useState<number | null>(null);
 
   const markOutcome = async (bookingId: number, outcome: VisitOutcome) => {
@@ -82,6 +84,7 @@ export default function AppointmentsTimeline({ items, onUpdated }: Props) {
         outcome,
         marked_by: "patient",
         outcome_note: "",
+        ...(session?.role === "patient" && session.phone ? { patient_phone: session.phone } : {}),
       });
       onUpdated();
     } catch (e: any) {

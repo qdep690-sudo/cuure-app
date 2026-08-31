@@ -122,6 +122,11 @@ export interface Prescription {
   documents: ApiDocument[];
 }
 
+type PatientIdentityClaim = {
+  phone?: string;
+  email?: string;
+};
+
 export const doctorApi = {
   getAll: async (): Promise<Doctor[]> => {
     logger.info("doctors", "Fetching all doctors");
@@ -161,9 +166,12 @@ export const patientApi = {
 };
 
 export const prescriptionApi = {
-  getAll: async (): Promise<Prescription[]> => {
-    logger.info("prescriptions", "Fetching all prescriptions");
-    const { data } = await api.get("/prescriptions");
+  getAll: async (identity?: PatientIdentityClaim): Promise<Prescription[]> => {
+    logger.info("prescriptions", "Fetching prescriptions");
+    const params: Record<string, string> = {};
+    if (identity?.phone) params.phone = identity.phone;
+    if (identity?.email) params.email = identity.email;
+    const { data } = await api.get("/prescriptions", { params });
     logger.info("prescriptions", `Loaded ${Array.isArray(data) ? data.length : 0} prescriptions`);
     return data;
   },
@@ -176,9 +184,12 @@ export const prescriptionApi = {
 };
 
 export const documentApi = {
-  getByPrescription: async (prescriptionId: number) => {
+  getByPrescription: async (prescriptionId: number, identity?: PatientIdentityClaim) => {
     logger.info("documents", `Fetching for prescription ${prescriptionId}`);
-    const { data } = await api.get(`/documents/prescription/${prescriptionId}`);
+    const params: Record<string, string> = {};
+    if (identity?.phone) params.phone = identity.phone;
+    if (identity?.email) params.email = identity.email;
+    const { data } = await api.get(`/documents/prescription/${prescriptionId}`, { params });
     return data;
   },
 };

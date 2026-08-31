@@ -4,6 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.auth import CARE_ROLE, CurrentProvider, get_current_provider, require_provider_self
 from app.core.logging_config import get_logger
 from app.core.timeutils import ensure_not_past_date
 from app.db.database import get_db
@@ -193,8 +194,13 @@ def create_nurse_booking(
     "/nurse-bookings/nurse/{nurse_id}",
     response_model=List[NurseBookingOut],
 )
-def list_bookings_for_nurse(nurse_id: str, db: Session = Depends(get_db)):
+def list_bookings_for_nurse(
+    nurse_id: str,
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
+):
     logger.info("Listing nurse bookings nurse=%s", nurse_id)
+    require_provider_self(current, CARE_ROLE, nurse_id)
     if not db.get(Nurse, nurse_id):
         raise HTTPException(status_code=404, detail="Nurse not found")
     rows = (

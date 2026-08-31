@@ -104,6 +104,22 @@ frontend/    Expo React Native app
 scripts/     Cross-platform start helpers
 ```
 
+## Testing
+
+Run the scenario-based API end-to-end suite from the repo root:
+
+```bash
+npm run test:e2e
+```
+
+The same command now runs automatically in GitHub Actions on pushes and pull requests through [.github/workflows/e2e.yml](.github/workflows/e2e.yml).
+
+This executes pytest against [backend/tests/test_end_to_end_flows.py](backend/tests/test_end_to_end_flows.py) and covers:
+
+- doctor registration, discovery, booking, rescheduling, clinical update, and media upload
+- nurse registration, discovery, booking, and patient-data deletion
+- provider self-delete and directory cleanup
+
 ## Features
 
 - Browse doctors by specialization

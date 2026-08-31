@@ -12,8 +12,10 @@ from app.core.auth import CARE_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_p
 from app.core.logging_config import get_logger
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.database import get_db
+from app.models.AppointmentRequest import AppointmentRequest
 from app.models.doctor import Doctor
 from app.models.nurse import Nurse
+from app.models.nurse_booking import NurseBooking
 
 router = APIRouter(prefix="/api", tags=["identity"])
 logger = get_logger("identity")
@@ -155,6 +157,21 @@ class IdentityResolveResponse(BaseModel):
     care_staff: List[IdentityOut] = []
 
 
+class PatientDataDeletionRequest(BaseModel):
+    phone: str = Field(default="", max_length=20)
+    email: str = Field(default="", max_length=120)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v):
+        return (v or "").strip().lower()
+
+
+class PatientDataDeletionResponse(BaseModel):
+    deleted_doctor_bookings: int
+    deleted_nurse_bookings: int
+
+
 def _doctor_identity(d: Doctor) -> IdentityOut:
     return IdentityOut(
         role="doctor",
@@ -221,6 +238,71 @@ def resolve_identity(
     raise HTTPException(status_code=404, detail="No doctor or care staff found for that id/email")
 
 
+@router.delete("/account/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_provider_account(
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
+):
+    if current.role == DOCTOR_ROLE:
+        provider = db.query(Doctor).filter(Doctor.id == current.id).first()
+        provider_label = "doctor"
+    else:
+        provider = db.query(Nurse).filter(Nurse.id == current.id).first()
+        provider_label = "care"
+
+    if not provider:
+        raise HTTPException(status_code=404, detail=f"{provider_label.title()} account not found")
+
+    db.delete(provider)
+    db.commit()
+    logger.warning("Deleted %s self-service account id=%s", provider_label, current.id)
+
+
+@router.post("/account/delete-patient-data", response_model=PatientDataDeletionResponse)
+def delete_patient_data(
+    payload: PatientDataDeletionRequest,
+    db: Session = Depends(get_db),
+):
+    phone = _normalized_phone(payload.phone)
+    email = _normalized_email(payload.email)
+    if not phone and not email:
+        raise HTTPException(status_code=400, detail="Phone or email is required to delete patient data")
+
+    doctor_rows = db.query(AppointmentRequest).all()
+    nurse_rows = db.query(NurseBooking).all()
+    doctor_matches = [
+        row for row in doctor_rows
+        if (phone and _normalized_phone(row.patient_phone) == phone)
+        or (email and _normalized_email(row.patient_email) == email)
+    ]
+    nurse_matches = [
+        row for row in nurse_rows
+        if (phone and _normalized_phone(row.patient_phone) == phone)
+        or (email and _normalized_email(row.patient_email) == email)
+    ]
+
+    if not doctor_matches and not nurse_matches:
+        raise HTTPException(status_code=404, detail="No patient data found for the supplied identity")
+
+    for row in doctor_matches:
+        db.delete(row)
+    for row in nurse_matches:
+        db.delete(row)
+    db.commit()
+
+    logger.warning(
+        "Deleted patient data phone=%s email=%s doctor_bookings=%s nurse_bookings=%s",
+        phone or "-",
+        email or "-",
+        len(doctor_matches),
+        len(nurse_matches),
+    )
+    return PatientDataDeletionResponse(
+        deleted_doctor_bookings=len(doctor_matches),
+        deleted_nurse_bookings=len(nurse_matches),
+    )
+
+
 def _parse_time(time_str: str) -> time:
     """Parse HH:MM format string to time object"""
     try:
@@ -237,6 +319,14 @@ def _parse_time(time_str: str) -> time:
             status_code=400,
             detail=f"Invalid time format. Expected HH:MM (24-hour). Error: {str(e)}",
         )
+
+
+def _normalized_phone(value: str) -> str:
+    return "".join(ch for ch in str(value or "") if ch.isdigit())[-10:]
+
+
+def _normalized_email(value: str) -> str:
+    return (value or "").strip().lower()
 
 
 DOCTOR_ID_PREFIX = "doc-"

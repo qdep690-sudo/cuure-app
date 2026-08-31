@@ -98,6 +98,7 @@ export default function UpcomingAppointmentCard() {
       updateBooking(booking.id, {
         outcome: "patient_no_show",
         marked_by: "patient",
+        ...(phone ? { patient_phone: phone } : {}),
       }).then(() => {
         setBooking(null);
         load();
