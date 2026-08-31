@@ -129,6 +129,7 @@ const DoctorScreen = () => {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={styles.chipScroll}
             contentContainerStyle={styles.chipRow}
           >
             {[{ id: "__all", label: "All" }, ...specializations.map((s) => ({ id: s, label: s }))].map((item) => {
@@ -139,7 +140,11 @@ const DoctorScreen = () => {
                   onPress={() => setActiveSpec(item.id === "__all" ? null : item.id)}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  style={[styles.chip, selected ? styles.chipSelected : styles.chipIdle]}
+                  style={[
+                    styles.chip,
+                    { maxWidth: Math.max(120, width - 96) },
+                    selected ? styles.chipSelected : styles.chipIdle,
+                  ]}
                 >
                   <Text
                     variant="labelLarge"
@@ -272,19 +277,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipRow: {
-    gap: 8,
-    paddingBottom: 10,
-    paddingRight: 8,
+  chipScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+    marginHorizontal: -20,
+    marginBottom: 4,
   },
   chip: {
     borderRadius: radii.pill,
-    height: 30,
-    minWidth: 42,
-    maxWidth: 142,
-    paddingHorizontal: 10,
+    minHeight: 34,
+    minWidth: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     alignItems: "center",
     justifyContent: "center",
+  },
+  chipRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingBottom: 10,
   },
   chipSelected: {
     backgroundColor: colors.primary,
