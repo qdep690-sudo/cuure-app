@@ -6,6 +6,7 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "sqlite:///./hospital.db"
     APP_NAME: str = "Cuure.health API"
+    APP_TIMEZONE: str = "Asia/Kolkata"
     DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
 

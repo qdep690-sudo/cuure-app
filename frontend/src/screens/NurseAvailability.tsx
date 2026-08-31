@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -15,24 +15,36 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import DateSelector from "../components/Dateselector";
 import NurseCard from "../components/NurseCard";
 import TimeSlotsGrid, { TimeSlot } from "../components/TimeSlot";
-import { CareLocationPicker, CarePackagePicker } from "../components/CareOptions";
-import { type CareLocation, type CarePackage } from "../data/careOptions";
+import { CareLocationPicker, CareNeedsPicker } from "../components/CareOptions";
+import {
+  CARE_NEED_OPTIONS,
+  type CareLocation,
+} from "../data/careOptions";
 import { getNurseAvailableSlots, nurseApi, type Nurse } from "../services/nurseApi";
 import { colors, radii } from "../styles/colors";
 
 const DAYS_TO_SHOW = 7;
 
+const toDateKey = (date: Date) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
 const getDateLabel = (date: Date) => {
   const day = date.toLocaleDateString("en-US", { weekday: "short" });
   const dayNum = date.getDate();
-  return { day, dayNum, key: date.toISOString().split("T")[0] };
+  return { day, dayNum, key: toDateKey(date) };
 };
 
-const upcomingDates = Array.from({ length: DAYS_TO_SHOW }, (_, i) => {
-  const d = new Date();
-  d.setDate(d.getDate() + i);
-  return getDateLabel(d);
-});
+const buildUpcomingDates = () =>
+  Array.from({ length: DAYS_TO_SHOW }, (_, i) => {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    d.setDate(d.getDate() + i);
+    return getDateLabel(d);
+  });
 
 type Params = {
   NurseAvailability: { nurseId: string; nurse?: Nurse };
@@ -45,13 +57,55 @@ type Props = {
 
 const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
   const [location, setLocation] = useState<CareLocation>("Home Care");
-  const [carePackage, setCarePackage] = useState<CarePackage>("Weekly");
-  const [selectedDateKey, setSelectedDateKey] = useState(upcomingDates[0].key);
+  const [careNeedIds, setCareNeedIds] = useState<string[]>([]);
+  const upcomingDates = useMemo(buildUpcomingDates, []);
+  const [selectedDateKey, setSelectedDateKey] = useState(() => buildUpcomingDates()[0].key);
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [nurse, setNurse] = useState<Nurse | null>(route.params?.nurse ?? null);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [slotError, setSlotError] = useState("");
   const [availableSlots, setAvailableSlots] = useState<TimeSlot[]>([]);
+
+  const scrollRef = useRef<ScrollView>(null);
+  const careSectionY = useRef(0);
+  const locationSectionY = useRef(0);
+  const dateSectionY = useRef(0);
+  const slotSectionY = useRef(0);
+
+  const scrollToY = useCallback((y: number) => {
+    scrollRef.current?.scrollTo({ y: Math.max(y - 12, 0), animated: true });
+  }, []);
+
+  const scrollToSectionSoon = useCallback(
+    (target: React.MutableRefObject<number>) => {
+      setTimeout(() => scrollToY(target.current), 120);
+    },
+    [scrollToY]
+  );
+
+  const handleSelectDate = useCallback(
+    (dateKey: string) => {
+      setSelectedDateKey(dateKey);
+      scrollToSectionSoon(slotSectionY);
+    },
+    [scrollToSectionSoon]
+  );
+
+  const handleCalendarToggle = useCallback(
+    (open: boolean) => {
+      if (!open) return;
+      scrollToSectionSoon(dateSectionY);
+    },
+    [scrollToSectionSoon]
+  );
+
+  const handleLocationChange = useCallback(
+    (loc: CareLocation) => {
+      setLocation(loc);
+      scrollToSectionSoon(dateSectionY);
+    },
+    [scrollToSectionSoon]
+  );
 
   useEffect(() => {
     const id = route.params?.nurseId;
@@ -105,25 +159,39 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
     load();
   }, [nurse?.id, selectedDateKey]);
 
+  const careNeedLabels = useMemo(
+    () => CARE_NEED_OPTIONS.filter((o) => careNeedIds.includes(o.id)).map((o) => o.label),
+    [careNeedIds]
+  );
+
   const selectedSummary = useMemo(() => {
     const d = new Date(`${selectedDateKey}T12:00:00`);
     if (Number.isNaN(d.getTime())) return null;
     const day = d.toLocaleDateString("en-US", { weekday: "short" });
-    const base = `${day}, ${d.getDate()} · ${location} · ${carePackage}`;
+    const care = careNeedLabels.length
+      ? `${careNeedLabels[0]}${careNeedLabels.length > 1 ? ` +${careNeedLabels.length - 1}` : ""}`
+      : "Select care type";
+    const base = `${care} · ${location} · ${day}, ${d.getDate()}`;
     return selectedSlot ? `${base} · ${selectedSlot.label}` : base;
-  }, [location, carePackage, selectedDateKey, selectedSlot]);
+  }, [careNeedLabels, location, selectedDateKey, selectedSlot]);
 
-  const canContinue = !!nurse && !!selectedSlot;
+  const canContinue = !!nurse && !!selectedSlot && careNeedIds.length > 0;
 
   const goToBooking = (slot: TimeSlot) => {
     if (!nurse || !slot) return;
+    if (!careNeedIds.length) {
+      setSelectedSlot(slot);
+      notify("Select care type", "Please choose at least one care type to continue.");
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
     setSelectedSlot(slot);
     navigation.navigate("NurseBooking", {
       nurse,
       dateKey: selectedDateKey,
       slotLabel: slot.label,
       careLocation: location,
-      carePackage,
+      careNeedIds,
     });
   };
 
@@ -135,6 +203,7 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -147,67 +216,92 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
           </View>
           <Text style={styles.title}>Plan your care</Text>
           <Text style={styles.subtitle}>
-            Choose place & package, then pick a start time
+            Pick the care needed, then choose a date & start time
           </Text>
         </View>
 
-        <CareLocationPicker value={location} onChange={setLocation} />
+        <View
+          onLayout={(e) => {
+            careSectionY.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <CareNeedsPicker
+            location={location}
+            selected={careNeedIds}
+            onChange={setCareNeedIds}
+            onSelect={() => scrollToSectionSoon(locationSectionY)}
+            onExpand={() => scrollToSectionSoon(careSectionY)}
+          />
+        </View>
 
-        <CarePackagePicker
-          value={carePackage}
-          onChange={setCarePackage}
-          baseFee={nurse?.fee || 0}
-          compact
-        />
+        <View
+          onLayout={(e) => {
+            locationSectionY.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <CareLocationPicker value={location} onChange={handleLocationChange} />
+        </View>
 
-        <View style={styles.dateSection}>
+        <View
+          style={styles.dateSection}
+          onLayout={(e) => {
+            dateSectionY.current = e.nativeEvent.layout.y;
+          }}
+        >
           <Text style={styles.dateSectionLabel}>Select start date</Text>
         </View>
         <DateSelector
           dates={upcomingDates}
           selectedDateKey={selectedDateKey}
-          onSelectDate={setSelectedDateKey}
+          onSelectDate={handleSelectDate}
+          onCalendarToggle={handleCalendarToggle}
         />
 
-        {!nurse ? (
-          <View style={styles.feedbackBox}>
-            <ActivityIndicator color={colors.primary} />
-            <Text style={styles.feedbackText}>Loading caregiver…</Text>
-          </View>
-        ) : (
-          <>
-            <View style={styles.selectedBlock}>
-              <NurseCard nurse={nurse} showBookButton={false} />
+        <View
+          onLayout={(e) => {
+            slotSectionY.current = e.nativeEvent.layout.y;
+          }}
+        >
+          {!nurse ? (
+            <View style={styles.feedbackBox}>
+              <ActivityIndicator color={colors.primary} />
+              <Text style={styles.feedbackText}>Loading caregiver…</Text>
             </View>
-            {loadingSlots ? (
-              <View style={styles.feedbackBox}>
-                <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.feedbackText}>Loading available slots…</Text>
+          ) : (
+            <>
+              <View style={styles.selectedBlock}>
+                <NurseCard nurse={nurse} showBookButton={false} />
               </View>
-            ) : slotError ? (
-              <View style={styles.feedbackBox}>
-                <Text style={styles.feedbackText}>{slotError}</Text>
-              </View>
-            ) : availableSlots.length === 0 ? (
-              <View style={styles.feedbackBox}>
-                <MaterialCommunityIcons name="calendar-remove" size={28} color={colors.textMuted} />
-                <Text style={styles.feedbackText}>No slots available for this date.</Text>
-              </View>
-            ) : (
-              <TimeSlotsGrid
-                slots={availableSlots}
-                selectedSlotId={selectedSlot?.id ?? null}
-                onSelectSlot={(slot) => {
-                  if (!slot) {
-                    setSelectedSlot(null);
-                    return;
-                  }
-                  goToBooking(slot);
-                }}
-              />
-            )}
-          </>
-        )}
+              {loadingSlots ? (
+                <View style={styles.feedbackBox}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={styles.feedbackText}>Loading available slots…</Text>
+                </View>
+              ) : slotError ? (
+                <View style={styles.feedbackBox}>
+                  <Text style={styles.feedbackText}>{slotError}</Text>
+                </View>
+              ) : availableSlots.length === 0 ? (
+                <View style={styles.feedbackBox}>
+                  <MaterialCommunityIcons name="calendar-remove" size={28} color={colors.textMuted} />
+                  <Text style={styles.feedbackText}>No slots available for this date.</Text>
+                </View>
+              ) : (
+                <TimeSlotsGrid
+                  slots={availableSlots}
+                  selectedSlotId={selectedSlot?.id ?? null}
+                  onSelectSlot={(slot) => {
+                    if (!slot) {
+                      setSelectedSlot(null);
+                      return;
+                    }
+                    goToBooking(slot);
+                  }}
+                />
+              )}
+            </>
+          )}
+        </View>
       </ScrollView>
 
       <View style={styles.bottomBar}>
@@ -217,8 +311,8 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
             size={16}
             color={canContinue ? colors.successDark : colors.textMuted}
           />
-          <Text style={[styles.selectionText, canContinue && styles.selectionTextReady]}>
-            {selectedSummary ?? "Select place, package, date and a time"}
+          <Text style={[styles.selectionText, canContinue && styles.selectionTextReady]} numberOfLines={2}>
+            {selectedSummary ?? "Select care type, place, date and a time"}
           </Text>
         </View>
         <TouchableOpacity
@@ -233,7 +327,7 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
           }}
         >
           <MaterialCommunityIcons name="arrow-right" size={18} color={colors.onDark} />
-          <Text style={styles.bookBtnText}>Next · care needs</Text>
+          <Text style={styles.bookBtnText}>Next · patient details</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

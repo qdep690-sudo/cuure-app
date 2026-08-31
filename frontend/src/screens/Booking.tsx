@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RouteProp, StackActions } from "@react-navigation/native";
@@ -18,26 +18,13 @@ import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
 import IconBubble from "../components/common/IconBubble";
 
-const MODE_OPTIONS = [
-  {
-    id: "Video",
-    icon: "video-outline" as const,
-    label: "Video",
-    hint: "Online consult",
-  },
-  {
-    id: "In-Clinic",
-    icon: "hospital-building" as const,
-    label: "Clinic",
-    hint: "Visit in person",
-  },
-  {
-    id: "At-Home",
-    icon: "home-outline" as const,
-    label: "Home",
-    hint: "Doctor visits you",
-  },
-];
+const MODE_META: Record<string, { icon: "video-outline" | "hospital-building" | "home-outline"; label: string }> = {
+  Video: { icon: "video-outline", label: "Video consult" },
+  "In-Clinic": { icon: "hospital-building", label: "In-clinic" },
+  "At-Home": { icon: "home-outline", label: "At home" },
+};
+
+const SYMPTOMS_COLLAPSED_COUNT = 4;
 
 type BookingRouteParams = {
   Booking: {
@@ -71,11 +58,11 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const { session } = useSession();
   // Prefill from the signed-in patient so the booking stays linked to their account.
   const patientSession = session?.role === "patient" ? session : null;
-  const [selectedMode, setSelectedMode] = useState(mode);
   const [patientName, setPatientName] = useState(patientSession?.name ?? "");
   const [patientPhone, setPatientPhone] = useState(patientSession?.phone ?? "");
   const [patientEmail, setPatientEmail] = useState("");
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
+  const [showAllSymptoms, setShowAllSymptoms] = useState(false);
   const [customSymptoms, setCustomSymptoms] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -133,6 +120,35 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     );
   };
 
+  const modeMeta = MODE_META[mode] ?? {
+    icon: "stethoscope" as const,
+    label: mode,
+  };
+
+  const visibleSymptoms = useMemo(() => {
+    if (showAllSymptoms) return SYMPTOM_OPTIONS;
+    // Keep already-selected symptoms visible even while the list is collapsed.
+    return SYMPTOM_OPTIONS.filter(
+      (opt, index) => index < SYMPTOMS_COLLAPSED_COUNT || selectedSymptoms.includes(opt.id)
+    );
+  }, [showAllSymptoms, selectedSymptoms]);
+
+  const hiddenSymptomCount = SYMPTOM_OPTIONS.length - visibleSymptoms.length;
+
+  const scrollRef = useRef<ScrollView>(null);
+  const symptomsY = useRef(0);
+
+  const toggleSymptomList = useCallback(() => {
+    setShowAllSymptoms((prev) => {
+      const next = !prev;
+      setTimeout(
+        () => scrollRef.current?.scrollTo({ y: Math.max(symptomsY.current - 12, 0), animated: true }),
+        120
+      );
+      return next;
+    });
+  }, []);
+
   const nameError = touched.name && !patientName.trim() ? "Name is required" : "";
   const phoneError =
     touched.phone && !isValidPhone(patientPhone) ? "Enter a valid 10-digit phone number" : "";
@@ -164,7 +180,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
         patientEmail,
         date: dateKey,
         slot: slotLabel,
-        mode: selectedMode,
+        mode,
         symptoms: symptomsSummary,
       });
       setConfirmed(true);
@@ -217,7 +233,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
               <View style={styles.successMetaRow}>
                 <MaterialCommunityIcons name="clock-outline" size={16} color={colors.primary} />
                 <Text variant="bodyMedium">
-                  {slotLabel} · {selectedMode}
+                  {slotLabel} · {mode}
                 </Text>
               </View>
               {!!symptomsSummary && (
@@ -286,7 +302,12 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
         </Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Navy hero summary */}
         <Surface style={styles.hero} elevation={0}>
           <View style={styles.heroGlow} />
@@ -314,7 +335,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
           <View style={styles.heroStats}>
             <View style={styles.heroStat}>
               <MaterialCommunityIcons name="calendar-month" size={18} color={colors.primary} />
-              <View>
+              <View style={styles.heroStatText}>
                 <Text variant="labelSmall" style={styles.heroStatLabel}>
                   Date
                 </Text>
@@ -323,10 +344,9 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
                 </Text>
               </View>
             </View>
-            <View style={styles.heroStatDivider} />
             <View style={styles.heroStat}>
               <MaterialCommunityIcons name="clock-outline" size={18} color={colors.primary} />
-              <View>
+              <View style={styles.heroStatText}>
                 <Text variant="labelSmall" style={styles.heroStatLabel}>
                   Time
                 </Text>
@@ -335,10 +355,20 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
                 </Text>
               </View>
             </View>
-            <View style={styles.heroStatDivider} />
+            <View style={styles.heroStat}>
+              <MaterialCommunityIcons name={modeMeta.icon} size={18} color={colors.primary} />
+              <View style={styles.heroStatText}>
+                <Text variant="labelSmall" style={styles.heroStatLabel}>
+                  Mode
+                </Text>
+                <Text variant="titleSmall" style={styles.heroStatValue}>
+                  {modeMeta.label}
+                </Text>
+              </View>
+            </View>
             <View style={styles.heroStat}>
               <MaterialCommunityIcons name="currency-inr" size={18} color={colors.success} />
-              <View>
+              <View style={styles.heroStatText}>
                 <Text variant="labelSmall" style={styles.heroStatLabel}>
                   Fee
                 </Text>
@@ -347,64 +377,6 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
                 </Text>
               </View>
             </View>
-          </View>
-        </Surface>
-
-        {/* Mode cards */}
-        <Surface style={styles.sectionCard} elevation={1}>
-          <View style={styles.sectionHead}>
-            <IconBubble name="video-outline" size={18} style={styles.sectionIcon} />
-            <View style={{ flex: 1 }}>
-              <Text variant="titleMedium" style={styles.sectionTitle}>
-                Consultation mode
-              </Text>
-              <Text variant="bodySmall" style={styles.muted}>
-                How would you like to meet?
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.modeGrid}>
-            {MODE_OPTIONS.map((option) => {
-              const active = selectedMode === option.id;
-              return (
-                <Pressable
-                  key={option.id}
-                  onPress={() => setSelectedMode(option.id)}
-                  style={[styles.modeCard, active && styles.modeCardActive]}
-                >
-                  <View
-                    style={[
-                      styles.modeIconWrap,
-                      { backgroundColor: active ? colors.primary : colors.primarySoft },
-                    ]}
-                  >
-                    <MaterialCommunityIcons
-                      name={option.icon}
-                      size={20}
-                      color={active ? colors.onDark : colors.primary}
-                    />
-                  </View>
-                  <Text
-                    variant="titleSmall"
-                    style={[styles.modeLabel, active && { color: colors.primary }]}
-                  >
-                    {option.label}
-                  </Text>
-                  <Text variant="labelSmall" style={styles.modeHint}>
-                    {option.hint}
-                  </Text>
-                  {active && (
-                    <MaterialCommunityIcons
-                      name="check-circle"
-                      size={18}
-                      color={colors.primary}
-                      style={styles.modeCheck}
-                    />
-                  )}
-                </Pressable>
-              );
-            })}
           </View>
         </Surface>
 
@@ -470,7 +442,13 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
           {!!emailError && <Text variant="bodySmall" style={styles.errorText}>{emailError}</Text>}
         </Surface>
 
-        <Surface style={styles.sectionCard} elevation={1}>
+        <Surface
+          style={styles.sectionCard}
+          elevation={1}
+          onLayout={(e) => {
+            symptomsY.current = e.nativeEvent.layout.y;
+          }}
+        >
           <View style={styles.sectionHead}>
             <IconBubble name="stethoscope" size={18} style={styles.sectionIcon} />
             <View style={{ flex: 1 }}>
@@ -484,7 +462,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
           </View>
 
           <View style={styles.symptomWrap}>
-            {SYMPTOM_OPTIONS.map((opt) => {
+            {visibleSymptoms.map((opt) => {
               const active = selectedSymptoms.includes(opt.id);
               return (
                 <Pressable
@@ -505,6 +483,23 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
                 </Pressable>
               );
             })}
+
+            {(showAllSymptoms || hiddenSymptomCount > 0) && (
+              <Pressable
+                onPress={toggleSymptomList}
+                accessibilityRole="button"
+                style={[styles.symptomChip, styles.symptomMoreChip]}
+              >
+                <MaterialCommunityIcons
+                  name={showAllSymptoms ? "chevron-up" : "plus"}
+                  size={14}
+                  color={colors.primary}
+                />
+                <Text style={[styles.symptomChipText, styles.symptomMoreText]}>
+                  {showAllSymptoms ? "Less" : `More (${hiddenSymptomCount})`}
+                </Text>
+              </Pressable>
+            )}
           </View>
 
           <TextInput
@@ -532,9 +527,9 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
 
       <Surface style={styles.stickyFooter} elevation={4}>
         <View style={styles.stickySummary}>
-          <View>
-            <Text variant="labelMedium" style={styles.muted}>
-              {selectedMode} · {slotLabel}
+          <View style={styles.stickySummaryText}>
+            <Text variant="labelMedium" style={styles.muted} numberOfLines={2}>
+              {modeMeta.label} · {slotLabel}
             </Text>
             <Text variant="titleMedium" style={styles.stickyFee}>
               {feeLabel}
@@ -636,7 +631,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 140,
+    paddingBottom: 180,
     gap: 14,
   },
   hero: {
@@ -687,23 +682,25 @@ const styles = StyleSheet.create({
   },
   heroStats: {
     flexDirection: "row",
+    flexWrap: "wrap",
     backgroundColor: "rgba(255,255,255,0.08)",
     borderRadius: radii.lg,
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: 10,
-    alignItems: "center",
+    rowGap: 12,
+    columnGap: 8,
   },
   heroStat: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "46%",
+    minWidth: 128,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 4,
   },
-  heroStatDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: "rgba(255,255,255,0.15)",
+  heroStatText: {
+    flexShrink: 1,
   },
   heroStatLabel: {
     color: colors.onDarkFaint,
@@ -736,45 +733,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
     color: colors.text,
   },
-  modeGrid: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 14,
-  },
-  modeCard: {
-    flex: 1,
-    backgroundColor: colors.background,
-    borderRadius: radii.md,
-    padding: 12,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    minHeight: 110,
-  },
-  modeCardActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  modeIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
-  },
-  modeLabel: {
-    fontWeight: "700",
-    color: colors.text,
-  },
-  modeHint: {
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  modeCheck: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-  },
   input: {
     marginBottom: 6,
     backgroundColor: colors.background,
@@ -797,6 +755,8 @@ const styles = StyleSheet.create({
   symptomChip: {
     flexDirection: "row",
     alignItems: "center",
+    maxWidth: "100%",
+    flexShrink: 1,
     backgroundColor: colors.background,
     borderRadius: radii.md,
     paddingVertical: 8,
@@ -818,6 +778,14 @@ const styles = StyleSheet.create({
   },
   symptomChipTextActive: {
     color: colors.onDark,
+  },
+  symptomMoreChip: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primary,
+    borderStyle: "dashed",
+  },
+  symptomMoreText: {
+    color: colors.primary,
   },
   symptomNotes: {
     minHeight: 88,
@@ -849,6 +817,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+  },
+  stickySummaryText: {
+    flex: 1,
+    paddingRight: 10,
   },
   stickyFee: {
     fontWeight: "700",

@@ -14,6 +14,7 @@ export type NurseStackParamList = {
     dateKey: string;
     slotLabel: string;
     careLocation: CareLocation;
+    careNeedIds?: string[];
     carePackage?: CarePackage;
   };
 };

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -174,16 +174,42 @@ type NeedsPickerProps = {
   location: CareLocation;
   selected: string[];
   onChange: (ids: string[]) => void;
+  onSelect?: () => void;
+  onExpand?: () => void;
 };
 
-export function CareNeedsPicker({ location, selected, onChange }: NeedsPickerProps) {
-  const suggestedIds = SUGGESTED_BY_LOCATION[location];
-  const suggested = CARE_NEED_OPTIONS.filter((o) => suggestedIds.includes(o.id));
-  const more = CARE_NEED_OPTIONS.filter((o) => !suggestedIds.includes(o.id));
+const NEEDS_COLLAPSED_COUNT = 4;
+
+export function CareNeedsPicker({
+  location,
+  selected,
+  onChange,
+  onSelect,
+  onExpand,
+}: NeedsPickerProps) {
+  const [showAll, setShowAll] = useState(false);
+
+  // Suggested needs for the chosen place of care come first, then everything else.
+  const ordered = useMemo(() => {
+    const suggestedIds = SUGGESTED_BY_LOCATION[location];
+    const suggested = CARE_NEED_OPTIONS.filter((o) => suggestedIds.includes(o.id));
+    const rest = CARE_NEED_OPTIONS.filter((o) => !suggestedIds.includes(o.id));
+    return [...suggested, ...rest];
+  }, [location]);
+
+  const visible = showAll
+    ? ordered
+    : ordered.filter(
+        (opt, index) => index < NEEDS_COLLAPSED_COUNT || selected.includes(opt.id)
+      );
+  const hiddenCount = ordered.length - visible.length;
 
   const toggle = (id: string) => {
     if (selected.includes(id)) onChange(selected.filter((x) => x !== id));
-    else onChange([...selected, id]);
+    else {
+      onChange([...selected, id]);
+      onSelect?.();
+    }
   };
 
   const renderChip = (opt: (typeof CARE_NEED_OPTIONS)[number]) => {
@@ -199,7 +225,7 @@ export function CareNeedsPicker({ location, selected, onChange }: NeedsPickerPro
           size={16}
           color={active ? colors.onDark : colors.primary}
         />
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, marginLeft: 10 }}>
           <Text
             style={{
               color: active ? colors.onDark : colors.text,
@@ -231,11 +257,28 @@ export function CareNeedsPicker({ location, selected, onChange }: NeedsPickerPro
         Suggested for {location.toLowerCase()} — tap to select one or more
       </Text>
 
-      <Text style={styles.subLabel}>Suggested</Text>
-      <View style={styles.needList}>{suggested.map(renderChip)}</View>
+      <View style={styles.needList}>{visible.map(renderChip)}</View>
 
-      <Text style={[styles.subLabel, { marginTop: 14 }]}>More options</Text>
-      <View style={styles.needList}>{more.map(renderChip)}</View>
+      {(showAll || hiddenCount > 0) && (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          onPress={() => {
+            setShowAll((prev) => !prev);
+            if (!showAll) onExpand?.();
+          }}
+          style={styles.moreBtn}
+        >
+          <MaterialCommunityIcons
+            name={showAll ? "chevron-up" : "plus"}
+            size={16}
+            color={colors.primary}
+          />
+          <Text style={styles.moreBtnText}>
+            {showAll ? "Show less" : `More care types (${hiddenCount})`}
+          </Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -257,13 +300,6 @@ const styles = StyleSheet.create({
   sectionHint: {
     color: colors.textMuted,
     marginBottom: 10,
-    marginLeft: 2,
-    fontSize: 13,
-  },
-  subLabel: {
-    color: colors.text,
-    fontWeight: "700",
-    marginBottom: 8,
     marginLeft: 2,
     fontSize: 13,
   },
@@ -310,6 +346,25 @@ const styles = StyleSheet.create({
   },
   needList: {
     marginBottom: 4,
+  },
+  moreBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+    marginTop: 2,
+  },
+  moreBtnText: {
+    color: colors.primary,
+    fontWeight: "700",
+    fontSize: 13,
   },
   needChip: {
     flexDirection: "row",

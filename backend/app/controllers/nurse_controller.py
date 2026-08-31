@@ -5,6 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from sqlalchemy.orm import Session
 
 from app.core.logging_config import get_logger
+from app.core.timeutils import ensure_not_past_date
 from app.db.database import get_db
 from app.models.nurse import Nurse
 from app.models.nurse_booking import NurseBooking
@@ -126,6 +127,8 @@ def create_nurse_booking(
     nurse = db.get(Nurse, payload.nurse_id)
     if not nurse:
         raise HTTPException(status_code=404, detail="Nurse not found")
+
+    ensure_not_past_date(payload.date)
 
     slot_time = _parse_slot_label(payload.slot)
     if not (nurse.available_from and nurse.available_to and nurse.available_from <= slot_time < nurse.available_to):
