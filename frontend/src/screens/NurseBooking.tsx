@@ -23,8 +23,6 @@ import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
 import IconBubble from "../components/common/IconBubble";
 import {
-  CareLocationPicker,
-  CareNeedsPicker,
   CarePackagePicker,
 } from "../components/CareOptions";
 import {
@@ -41,6 +39,7 @@ type Params = {
     dateKey: string;
     slotLabel: string;
     careLocation: CareLocation;
+    careNeedIds?: string[];
     carePackage?: CarePackage;
   };
 };
@@ -68,17 +67,20 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
     nurse,
     dateKey,
     slotLabel,
-    careLocation: initialLocation,
+    careLocation,
+    careNeedIds: selectedCareNeedIds,
     carePackage: initialPackage,
   } = route.params;
   const { session } = useSession();
   const patientSession = session?.role === "patient" ? session : null;
 
-  const [careLocation, setCareLocation] = useState<CareLocation>(
-    initialLocation || "Home Care"
-  );
-  const [careNeedIds, setCareNeedIds] = useState<string[]>(() =>
-    SUGGESTED_BY_LOCATION[initialLocation || "Home Care"].slice(0, 1)
+  // Care type and place of care are chosen in step 1 and shown here as a summary.
+  const careNeedIds = useMemo(
+    () =>
+      selectedCareNeedIds?.length
+        ? selectedCareNeedIds
+        : SUGGESTED_BY_LOCATION[careLocation || "Home Care"].slice(0, 1),
+    [selectedCareNeedIds, careLocation]
   );
   const [carePackage, setCarePackage] = useState<CarePackage>(
     initialPackage || "Weekly"
@@ -140,31 +142,17 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
   const isFormValid =
     !!patientName.trim() &&
     isValidPhone(patientPhone) &&
-    isValidEmail(patientEmail) &&
-    careNeedIds.length > 0;
+    isValidEmail(patientEmail);
 
   const notify = (title: string, message: string) => {
     if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);
     else Alert.alert(title, message);
   };
 
-  const onLocationChange = (loc: CareLocation) => {
-    setCareLocation(loc);
-    const suggested = SUGGESTED_BY_LOCATION[loc];
-    setCareNeedIds((prev) => {
-      const kept = prev.filter((id) => CARE_NEED_OPTIONS.some((o) => o.id === id));
-      return kept.length ? kept : suggested.slice(0, 1);
-    });
-  };
-
   const onConfirm = async () => {
     if (!isFormValid) {
       setTouched({ name: true, phone: true, email: true });
-      if (!careNeedIds.length) {
-        notify("Select care type", "Please choose at least one care option (e.g. post-operative care).");
-      } else {
-        notify("Missing details", "Please enter a valid patient name and 10-digit phone number.");
-      }
+      notify("Missing details", "Please enter a valid patient name and 10-digit phone number.");
       return;
     }
     try {
@@ -313,7 +301,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
           </View>
         </Surface>
 
-        {/* 1 — Care type options */}
+        {/* 1 — Booking summary from step 1 */}
         <Surface style={styles.sectionCard} elevation={1}>
           <View style={styles.sectionHead}>
             <View style={styles.stepBadge}>
@@ -321,24 +309,65 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
             </View>
             <View style={{ flex: 1 }}>
               <Text variant="titleMedium" style={styles.sectionTitle}>
-                What care is required?
+                Booking summary
               </Text>
               <Text variant="bodySmall" style={styles.muted}>
-                Tap options like post-operative care, wound dressing…
+                Chosen in the previous step — go back to change
               </Text>
             </View>
           </View>
+
+          <View style={styles.summaryGrid}>
+            <View style={styles.summaryItem}>
+              <MaterialCommunityIcons name="calendar-month" size={18} color={colors.primary} />
+              <View style={styles.summaryText}>
+                <Text variant="labelSmall" style={styles.muted}>
+                  Date
+                </Text>
+                <Text variant="titleSmall" style={styles.summaryValue}>
+                  {dateParts.short}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.summaryItem}>
+              <MaterialCommunityIcons name="clock-outline" size={18} color={colors.primary} />
+              <View style={styles.summaryText}>
+                <Text variant="labelSmall" style={styles.muted}>
+                  Start time
+                </Text>
+                <Text variant="titleSmall" style={styles.summaryValue}>
+                  {slotLabel}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.summaryItem}>
+              <MaterialCommunityIcons
+                name={careLocation === "Home Care" ? "home-heart" : "hospital-building"}
+                size={18}
+                color={colors.primary}
+              />
+              <View style={styles.summaryText}>
+                <Text variant="labelSmall" style={styles.muted}>
+                  Place of care
+                </Text>
+                <Text variant="titleSmall" style={styles.summaryValue}>
+                  {careLocation}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.summaryItem}>
+              <MaterialCommunityIcons name="hand-heart-outline" size={18} color={colors.primary} />
+              <View style={styles.summaryText}>
+                <Text variant="labelSmall" style={styles.muted}>
+                  Care type
+                </Text>
+                <Text variant="titleSmall" style={styles.summaryValue}>
+                  {careNeedLabels.join(" · ")}
+                </Text>
+              </View>
+            </View>
+          </View>
         </Surface>
-        <CareNeedsPicker
-          location={careLocation}
-          selected={careNeedIds}
-          onChange={setCareNeedIds}
-        />
-        {!careNeedIds.length && (
-          <Text variant="bodySmall" style={styles.needError}>
-            Select at least one care type above
-          </Text>
-        )}
 
         {/* 2 — Patient details */}
         <Surface style={styles.sectionCard} elevation={1}>
@@ -468,13 +497,12 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
                 Booking options
               </Text>
               <Text variant="bodySmall" style={styles.muted}>
-                Place of care and package plan
+                Choose how often care is needed
               </Text>
             </View>
           </View>
         </Surface>
 
-        <CareLocationPicker value={careLocation} onChange={onLocationChange} />
         <CarePackagePicker
           value={carePackage}
           onChange={setCarePackage}
@@ -578,6 +606,24 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   sectionTitle: { fontWeight: "700", letterSpacing: -0.2, color: colors.text },
+  summaryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginTop: 14,
+    rowGap: 14,
+    columnGap: 10,
+  },
+  summaryItem: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "46%",
+    minWidth: 132,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  summaryText: { flexShrink: 1 },
+  summaryValue: { color: colors.text, fontWeight: "700", marginTop: 1 },
   rowInputs: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -589,11 +635,6 @@ const styles = StyleSheet.create({
   notesInput: { minHeight: 100 },
   inputOutline: { borderRadius: radii.md, borderColor: colors.border },
   errorText: { color: colors.danger, marginBottom: 8, marginLeft: 4 },
-  needError: {
-    color: colors.danger,
-    marginHorizontal: 20,
-    marginTop: 4,
-  },
   stickyFooter: {
     position: "absolute",
     left: 0,

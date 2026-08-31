@@ -19,6 +19,7 @@ type DateSelectorProps = {
   dates: DateItem[];
   selectedDateKey: string;
   onSelectDate: (dateKey: string) => void;
+  onCalendarToggle?: (open: boolean) => void;
 };
 
 const WEEK_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -44,6 +45,12 @@ const sameDate = (a: Date, b: Date) =>
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate();
 
+/** Midnight today in the device's timezone — the earliest bookable day. */
+const startOfToday = (): Date => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+};
+
 const buildMonthGrid = (viewYear: number, viewMonth: number) => {
   const first = new Date(viewYear, viewMonth, 1);
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -61,6 +68,7 @@ const DateSelector = ({
   dates,
   selectedDateKey,
   onSelectDate,
+  onCalendarToggle,
 }: DateSelectorProps) => {
   const [calendarOpen, setCalendarOpen] = useState(false);
 
@@ -80,16 +88,22 @@ const DateSelector = ({
         setViewYear(selectedAsDate.getFullYear());
         setViewMonth(selectedAsDate.getMonth());
       }
+      onCalendarToggle?.(next);
       return next;
     });
-  }, [selectedAsDate]);
+  }, [selectedAsDate, onCalendarToggle]);
 
   const cells = useMemo(
     () => buildMonthGrid(viewYear, viewMonth),
     [viewYear, viewMonth]
   );
 
+  const today = useMemo(() => startOfToday(), []);
+  const atCurrentMonth =
+    viewYear === today.getFullYear() && viewMonth === today.getMonth();
+
   const goPrevMonth = () => {
+    if (atCurrentMonth) return;
     if (viewMonth === 0) {
       setViewYear((y) => y - 1);
       setViewMonth(11);
@@ -108,8 +122,10 @@ const DateSelector = ({
   };
 
   const handlePickDate = (d: Date) => {
+    if (d < today) return;
     onSelectDate(toDateKey(d));
     setCalendarOpen(false);
+    onCalendarToggle?.(false);
   };
 
   return (
@@ -124,16 +140,24 @@ const DateSelector = ({
         >
           {dates.map((d) => {
             const isSelected = d.key === selectedDateKey;
+            const isPast = parseDateKey(d.key) < today;
             return (
               <TouchableOpacity
                 key={d.key}
-                style={[styles.dateChip, isSelected && styles.dateChipSelected]}
+                style={[
+                  styles.dateChip,
+                  isSelected && styles.dateChipSelected,
+                  isPast && styles.dateChipDisabled,
+                ]}
+                disabled={isPast}
+                accessibilityState={{ disabled: isPast, selected: isSelected }}
                 onPress={() => onSelectDate(d.key)}
               >
                 <Text
                   style={[
                     styles.dateChipDay,
                     isSelected && styles.dateChipTextSelected,
+                    isPast && styles.dateChipTextDisabled,
                   ]}
                 >
                   {d.day}
@@ -142,6 +166,7 @@ const DateSelector = ({
                   style={[
                     styles.dateChipNum,
                     isSelected && styles.dateChipTextSelected,
+                    isPast && styles.dateChipTextDisabled,
                   ]}
                 >
                   {d.dayNum}
@@ -170,8 +195,13 @@ const DateSelector = ({
       {calendarOpen && (
         <View style={styles.calendarWrap}>
           <View style={styles.calendarHeader}>
-            <TouchableOpacity onPress={goPrevMonth} style={styles.navBtn}>
-              <ChevronLeft size={20} color={colors.text} />
+            <TouchableOpacity
+              onPress={goPrevMonth}
+              disabled={atCurrentMonth}
+              accessibilityState={{ disabled: atCurrentMonth }}
+              style={[styles.navBtn, atCurrentMonth && styles.navBtnDisabled]}
+            >
+              <ChevronLeft size={20} color={atCurrentMonth ? colors.gray : colors.text} />
             </TouchableOpacity>
             <Text style={styles.monthLabel}>
               {MONTHS[viewMonth]} {viewYear}
@@ -196,11 +226,14 @@ const DateSelector = ({
               }
               const isSelected = sameDate(c, selectedAsDate);
               const isToday = sameDate(c, new Date());
+              const isPast = c < today;
               return (
                 <TouchableOpacity
                   key={toDateKey(c)}
                   style={styles.cell}
                   onPress={() => handlePickDate(c)}
+                  disabled={isPast}
+                  accessibilityState={{ disabled: isPast, selected: isSelected }}
                   activeOpacity={0.7}
                 >
                   <View
@@ -214,6 +247,7 @@ const DateSelector = ({
                       style={[
                         styles.cellTxt,
                         isSelected && styles.cellTxtSelected,
+                        isPast && styles.cellTxtPast,
                       ]}
                     >
                       {c.getDate()}
@@ -251,9 +285,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   dateChipSelected: { backgroundColor: colors.secondary, borderColor: colors.secondary },
+  dateChipDisabled: { backgroundColor: colors.lightGray, opacity: 0.55 },
   dateChipDay: { fontSize: 12, color: colors.textMuted },
   dateChipNum: { fontSize: 20, fontWeight: "700", color: colors.text },
   dateChipTextSelected: { color: colors.onDark },
+  dateChipTextDisabled: { color: colors.gray },
 
   arrowBtn: {
     width: 52,
@@ -299,6 +335,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.primarySoft,
   },
+  navBtnDisabled: { backgroundColor: colors.lightGray, opacity: 0.6 },
   navTxt: { fontSize: 20, color: colors.text, lineHeight: 22 },
   monthLabel: { fontSize: 15, fontWeight: "700", color: colors.text },
   weekRow: {
@@ -331,5 +368,6 @@ const styles = StyleSheet.create({
   dayPillSelected: { backgroundColor: colors.secondary },
   dayPillToday: { borderWidth: 1.5, borderColor: colors.primary },
   cellTxt: { fontSize: 14, color: colors.text },
+  cellTxtPast: { color: colors.gray, textDecorationLine: "line-through" },
   cellTxtSelected: { color: colors.onDark, fontWeight: "700" },
 });

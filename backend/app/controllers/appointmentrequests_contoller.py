@@ -3,6 +3,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.timeutils import ensure_not_past_date
 from ..db.database import get_db
 from ..models.models import AppointmentRequest, Doctor
 from ..schema.schemas import (
@@ -79,6 +80,8 @@ def create_appointment_request(
     doctor = db.get(Doctor, payload.doctor_id)
     if not doctor:
         raise HTTPException(status_code=404, detail="Doctor not found")
+
+    ensure_not_past_date(payload.date)
 
     if not _slot_within_doctor_availability(doctor, payload.slot):
         raise HTTPException(status_code=400, detail="Doctor not available at this time")

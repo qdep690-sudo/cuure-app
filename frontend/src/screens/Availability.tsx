@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -26,22 +26,27 @@ import { colors, radii } from "../styles/colors";
 
 const DAYS_TO_SHOW = 7;
 
+const toDateKey = (date: Date) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
 const getDateLabel = (date: Date) => {
   const day = date.toLocaleDateString("en-US", { weekday: "short" });
   const dayNum = date.getDate();
-  return { day, dayNum, key: date.toISOString().split("T")[0] };
+  return { day, dayNum, key: toDateKey(date) };
 };
 
 const buildUpcomingDates = () => {
   const now = new Date();
   return Array.from({ length: DAYS_TO_SHOW }, (_, i) => {
-    const d = new Date(now);
-    d.setDate(now.getDate() + i);
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    d.setDate(d.getDate() + i);
     return getDateLabel(d);
   });
 };
-
-const upcomingDates = buildUpcomingDates();
 
 type AvailabilityRouteParams = {
   AvailabilityDetails: { doctor?: Doctor; doctorId?: string };
@@ -56,7 +61,8 @@ type DoctorAvailabilityScreenProps = {
 
 const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScreenProps) => {
   const [mode, setMode] = useState<ConsultMode>("At-Home");
-  const [selectedDateKey, setSelectedDateKey] = useState(upcomingDates[0].key);
+  const upcomingDates = useMemo(buildUpcomingDates, []);
+  const [selectedDateKey, setSelectedDateKey] = useState(() => buildUpcomingDates()[0].key);
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -66,6 +72,31 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
   const [suggestionModalOpen, setSuggestionModalOpen] = useState(false);
   const [suggestedDoctors, setSuggestedDoctors] = useState<Doctor[]>([]);
   const [customSlotLabel, setCustomSlotLabel] = useState("");
+
+  const scrollRef = useRef<ScrollView>(null);
+  const dateSectionY = useRef(0);
+  const slotSectionY = useRef(0);
+
+  const scrollToY = useCallback((y: number) => {
+    scrollRef.current?.scrollTo({ y: Math.max(y - 12, 0), animated: true });
+  }, []);
+
+  const handleSelectDate = useCallback(
+    (dateKey: string) => {
+      setSelectedDateKey(dateKey);
+      // Let the slot section re-render before scrolling to it.
+      setTimeout(() => scrollToY(slotSectionY.current), 120);
+    },
+    [scrollToY]
+  );
+
+  const handleCalendarToggle = useCallback(
+    (open: boolean) => {
+      if (!open) return;
+      setTimeout(() => scrollToY(dateSectionY.current), 120);
+    },
+    [scrollToY]
+  );
 
   const selectedDoctor = activeDoctor;
 
@@ -276,6 +307,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -292,55 +324,67 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
 
         <ConsultationModeToggle value={mode} onChange={setMode} />
 
-        <View style={styles.dateSection}>
+        <View
+          style={styles.dateSection}
+          onLayout={(e) => {
+            dateSectionY.current = e.nativeEvent.layout.y;
+          }}
+        >
           <Text style={styles.dateSectionLabel}>Select date</Text>
         </View>
         <DateSelector
           dates={upcomingDates}
           selectedDateKey={selectedDateKey}
-          onSelectDate={setSelectedDateKey}
+          onSelectDate={handleSelectDate}
+          onCalendarToggle={handleCalendarToggle}
         />
 
-        {!selectedDoctor ? (
-          <View style={styles.feedbackBox}>
-            <MaterialCommunityIcons name="stethoscope" size={28} color={colors.primary} />
-            <Text style={styles.feedbackText}>Open a doctor card and tap Check availability first.</Text>
-          </View>
-        ) : (
-          <>
-            <View style={styles.selectedDoctorBlock}>
-              <DoctorCard doctor={selectedDoctor} showAvailabilityButton={false} />
+        <View
+          onLayout={(e) => {
+            slotSectionY.current = e.nativeEvent.layout.y;
+          }}
+        >
+          {!selectedDoctor ? (
+            <View style={styles.feedbackBox}>
+              <MaterialCommunityIcons name="stethoscope" size={28} color={colors.primary} />
+              <Text style={styles.feedbackText}>Open a doctor card and tap Check availability first.</Text>
             </View>
-            <CustomTimeSlotPicker onApply={applyCustomSlot} disabled={loadingSlots} />
-            {loadingSlots ? (
-              <View style={styles.feedbackBox}>
-                <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.feedbackText}>Loading available slots...</Text>
+          ) : (
+            <>
+              <View style={styles.selectedDoctorBlock}>
+                <DoctorCard doctor={selectedDoctor} showAvailabilityButton={false} />
               </View>
-            ) : slotError ? (
-              <View style={styles.feedbackBox}>
-                <Text style={styles.feedbackText}>{slotError}</Text>
-              </View>
-            ) : availableSlots.length === 0 ? (
-              <View style={styles.feedbackBox}>
-                <MaterialCommunityIcons name="calendar-remove" size={28} color={colors.textMuted} />
-                <Text style={styles.feedbackText}>No slots available for this date.</Text>
-              </View>
-            ) : (
-              <TimeSlotsGrid
-                slots={availableSlots}
-                selectedSlotId={selectedSlot?.id ?? null}
-                onSelectSlot={(slot) => {
-                  if (!slot || !selectedDoctor) {
-                    setSelectedSlot(null);
-                    return;
-                  }
-                  goToBooking(slot, selectedDoctor);
-                }}
-              />
-            )}
-          </>
-        )}
+              <CustomTimeSlotPicker onApply={applyCustomSlot} disabled={loadingSlots} />
+              {loadingSlots ? (
+                <View style={styles.feedbackBox}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={styles.feedbackText}>Loading available slots...</Text>
+                </View>
+              ) : slotError ? (
+                <View style={styles.feedbackBox}>
+                  <Text style={styles.feedbackText}>{slotError}</Text>
+                </View>
+              ) : availableSlots.length === 0 ? (
+                <View style={styles.feedbackBox}>
+                  <MaterialCommunityIcons name="calendar-remove" size={28} color={colors.textMuted} />
+                  <Text style={styles.feedbackText}>No slots available for this date.</Text>
+                </View>
+              ) : (
+                <TimeSlotsGrid
+                  slots={availableSlots}
+                  selectedSlotId={selectedSlot?.id ?? null}
+                  onSelectSlot={(slot) => {
+                    if (!slot || !selectedDoctor) {
+                      setSelectedSlot(null);
+                      return;
+                    }
+                    goToBooking(slot, selectedDoctor);
+                  }}
+                />
+              )}
+            </>
+          )}
+        </View>
       </ScrollView>
 
       <View style={styles.bottomBar}>

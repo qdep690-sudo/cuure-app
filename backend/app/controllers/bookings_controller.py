@@ -8,6 +8,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.logging_config import get_logger
+from app.core.timeutils import ensure_not_past_date
 from ..db.database import get_db
 from ..models.doctor import Doctor
 from ..models.AppointmentRequest import AppointmentRequest
@@ -129,6 +130,8 @@ def create_booking(
     if not doctor:
         logger.warning("Booking failed - doctor not found: %s", payload.doctor_id)
         raise HTTPException(status_code=404, detail="Doctor not found")
+
+    ensure_not_past_date(payload.date)
 
     if not _slot_within_doctor_availability(doctor, payload.slot):
         logger.warning(
@@ -305,6 +308,9 @@ def update_booking(
         doctor = db.get(Doctor, new_doctor_id)
         if not doctor:
             raise HTTPException(status_code=404, detail="Doctor not found")
+
+        if payload.date is not None:
+            ensure_not_past_date(new_date)
 
         if not _slot_within_doctor_availability(doctor, new_slot):
             raise HTTPException(status_code=400, detail="Doctor not available at this time")
