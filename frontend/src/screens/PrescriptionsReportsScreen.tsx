@@ -11,6 +11,7 @@ import PrescriptionsReportsTimeline, {
   type TimelineEntry,
 } from "../components/prescriptions/PrescriptionsReportsTimeline";
 import { prescriptionApi, type Prescription } from "../services/api"; // ← single import
+import { useSession } from "../context/SessionContext";
 import { colors } from "../styles/colors";
 
 const toTimelineEntry = (p: Prescription): TimelineEntry => ({
@@ -23,6 +24,7 @@ const toTimelineEntry = (p: Prescription): TimelineEntry => ({
 });
 
 export default function PrescriptionsReportsScreen() {
+  const { session } = useSession();
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +33,9 @@ export default function PrescriptionsReportsScreen() {
     setLoading(true);
     setError(null);
     try {
-      const data = await prescriptionApi.getAll();
+      const patientClaim =
+        session?.role === "patient" && session.phone ? { phone: session.phone } : undefined;
+      const data = await prescriptionApi.getAll(patientClaim);
       setEntries(data.map(toTimelineEntry));
     } catch (err: any) {
       setError(err.message ?? "Failed to fetch prescriptions");
@@ -42,7 +46,7 @@ export default function PrescriptionsReportsScreen() {
 
   useEffect(() => {
     fetchPrescriptions();
-  }, []);
+  }, [session?.role, session?.role === "patient" ? session.phone : ""]);
 
   return (
     <View style={styles.container}>

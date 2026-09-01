@@ -83,7 +83,7 @@ export default function AppointmentsHistoryScreen() {
       const [bookingRows, nurseBookingRows, rxRows] = await Promise.all([
         getPatientBookings(phone ? { phone } : undefined),
         getNurseBookings(phone ? { phone } : undefined),
-        prescriptionApi.getAll(),
+        prescriptionApi.getAll(phone ? { phone } : undefined),
       ]);
       setBookings(bookingRows);
       setNurseBookings(nurseBookingRows);

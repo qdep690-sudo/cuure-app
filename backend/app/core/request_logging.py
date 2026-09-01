@@ -17,7 +17,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next) -> Response:
         # Skip noisy static asset chatter
-        path = request.url.path
+        path = request.scope.get("path", request.url.path)
         if path.startswith("/assets") or path.endswith(
             (".js", ".css", ".png", ".jpg", ".ico", ".map", ".woff", ".woff2")
         ):

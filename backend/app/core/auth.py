@@ -11,11 +11,13 @@ from app.core.security import decode_access_token
 from app.db.database import get_db
 from app.models.doctor import Doctor
 from app.models.nurse import Nurse
+from app.models.patient import Patient
 
 logger = get_logger("auth")
 
 DOCTOR_ROLE = "doctor"
 CARE_ROLE = "care"
+PATIENT_ROLE = "patient"
 ADMIN_ROLE = "admin"
 
 
@@ -57,12 +59,48 @@ def get_current_provider(
         exists = db.query(Doctor.id).filter(Doctor.id == subject_id).first()
     elif role == CARE_ROLE:
         exists = db.query(Nurse.id).filter(Nurse.id == subject_id).first()
+    elif role == PATIENT_ROLE:
+        exists = db.query(Patient.id).filter(Patient.id == subject_id).first()
     else:
         raise unauthenticated
 
     if not exists:
         logger.warning("Token references a missing %s account: %s", role, subject_id)
         raise unauthenticated
+
+    return CurrentProvider(id=subject_id, role=role)
+
+
+def get_optional_current_provider(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> Optional[CurrentProvider]:
+    """Best-effort provider auth for mixed public/private endpoints.
+
+    Returns None when no valid bearer token is present, instead of raising.
+    """
+    token = _bearer_token(request)
+    if not token:
+        return None
+
+    payload = decode_access_token(token)
+    if not payload:
+        return None
+
+    subject_id = str(payload.get("sub") or "")
+    role = str(payload.get("role") or "")
+    if not subject_id or role not in {DOCTOR_ROLE, CARE_ROLE, PATIENT_ROLE}:
+        return None
+
+    if role == DOCTOR_ROLE:
+        exists = db.query(Doctor.id).filter(Doctor.id == subject_id).first()
+    elif role == CARE_ROLE:
+        exists = db.query(Nurse.id).filter(Nurse.id == subject_id).first()
+    else:
+        exists = db.query(Patient.id).filter(Patient.id == subject_id).first()
+
+    if not exists:
+        return None
 
     return CurrentProvider(id=subject_id, role=role)
 
@@ -84,6 +122,23 @@ def get_current_admin(request: Request) -> CurrentProvider:
         raise unauthenticated
 
     return CurrentProvider(id=str(payload["sub"]), role=ADMIN_ROLE)
+
+
+def get_optional_current_admin(request: Request) -> Optional[CurrentProvider]:
+    """Best-effort admin auth for endpoints that also support non-admin access flows."""
+    token = _bearer_token(request)
+    if not token:
+        return None
+
+    payload = decode_access_token(token)
+    if not payload or str(payload.get("role")) != ADMIN_ROLE:
+        return None
+
+    subject_id = str(payload.get("sub") or "")
+    if not subject_id:
+        return None
+
+    return CurrentProvider(id=subject_id, role=ADMIN_ROLE)
 
 
 def require_provider_self(current: CurrentProvider, role: str, target_id: str) -> None:

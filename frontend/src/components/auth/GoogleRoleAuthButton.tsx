@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import Svg, { Path } from "react-native-svg";
 import * as WebBrowser from "expo-web-browser";
+import * as AuthSession from "expo-auth-session";
 import * as Google from "expo-auth-session/providers/google";
 import { colors, radii } from "../../styles/colors";
 
@@ -9,15 +11,21 @@ WebBrowser.maybeCompleteAuthSession();
 
 type Props = {
   roleLabel: string;
+  useMulticolorLogo?: boolean;
   disabled?: boolean;
   requireDoctorLicense?: boolean;
   hasDoctorLicense?: boolean;
-  onSuccess: (payload: { email: string; name: string }) => Promise<void> | void;
+  onSuccess: (payload: {
+    code: string;
+    codeVerifier: string;
+    platform: "web" | "android" | "ios";
+  }) => Promise<void> | void;
   onError: (message: string) => void;
 };
 
 export default function GoogleRoleAuthButton({
   roleLabel,
+  useMulticolorLogo = false,
   disabled = false,
   requireDoctorLicense = false,
   hasDoctorLicense = false,
@@ -29,14 +37,12 @@ export default function GoogleRoleAuthButton({
   const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "";
   const googleAndroidClientId = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || "";
   const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || "";
-  const googleExpoClientId = process.env.EXPO_PUBLIC_GOOGLE_EXPO_CLIENT_ID || "";
-
   const configuredForPlatform = useMemo(() => {
     if (Platform.OS === "web") return Boolean(googleWebClientId);
-    if (Platform.OS === "android") return Boolean(googleAndroidClientId || googleExpoClientId);
-    if (Platform.OS === "ios") return Boolean(googleIosClientId || googleExpoClientId);
+    if (Platform.OS === "android") return Boolean(googleAndroidClientId);
+    if (Platform.OS === "ios") return Boolean(googleIosClientId);
     return false;
-  }, [googleWebClientId, googleAndroidClientId, googleIosClientId, googleExpoClientId]);
+  }, [googleWebClientId, googleAndroidClientId, googleIosClientId]);
 
   if (!configuredForPlatform) {
     return (
@@ -50,6 +56,7 @@ export default function GoogleRoleAuthButton({
   return (
     <ConfiguredGoogleButton
       roleLabel={roleLabel}
+      useMulticolorLogo={useMulticolorLogo}
       disabled={disabled}
       requireDoctorLicense={requireDoctorLicense}
       hasDoctorLicense={hasDoctorLicense}
@@ -61,7 +68,6 @@ export default function GoogleRoleAuthButton({
         web: googleWebClientId,
         android: googleAndroidClientId,
         ios: googleIosClientId,
-        expo: googleExpoClientId,
       }}
     />
   );
@@ -69,6 +75,7 @@ export default function GoogleRoleAuthButton({
 
 function ConfiguredGoogleButton({
   roleLabel,
+  useMulticolorLogo,
   disabled,
   requireDoctorLicense,
   hasDoctorLicense,
@@ -79,21 +86,32 @@ function ConfiguredGoogleButton({
   clientIds,
 }: {
   roleLabel: string;
+  useMulticolorLogo: boolean;
   disabled: boolean;
   requireDoctorLicense: boolean;
   hasDoctorLicense: boolean;
-  onSuccess: (payload: { email: string; name: string }) => Promise<void> | void;
+  onSuccess: (payload: {
+    code: string;
+    codeVerifier: string;
+    platform: "web" | "android" | "ios";
+  }) => Promise<void> | void;
   onError: (message: string) => void;
   loading: boolean;
   setLoading: (v: boolean) => void;
-  clientIds: { web: string; android: string; ios: string; expo: string };
+  clientIds: { web: string; android: string; ios: string };
 }) {
+  const redirectUri = AuthSession.makeRedirectUri({
+    scheme: "cuureapp",
+    path: "oauthredirect",
+  });
   const [request, response, promptAsync] = Google.useAuthRequest({
     webClientId: clientIds.web || undefined,
     androidClientId: clientIds.android || undefined,
     iosClientId: clientIds.ios || undefined,
-    clientId: clientIds.expo || undefined,
+    redirectUri,
+    responseType: AuthSession.ResponseType.Code,
     scopes: ["openid", "profile", "email"],
+    shouldAutoExchangeCode: false,
   });
 
   useEffect(() => {
@@ -106,21 +124,16 @@ function ConfiguredGoogleButton({
       }
 
       try {
-        const token = response.authentication?.accessToken;
-        if (!token) throw new Error("Google sign-in did not return an access token");
+        const code = response.params.code;
+        const codeVerifier = request?.codeVerifier;
+        const platform = Platform.OS;
+        if (!code) throw new Error("Google sign-in did not return an authorization code");
+        if (!codeVerifier) throw new Error("Google sign-in did not create a PKCE verifier");
+        if (platform !== "web" && platform !== "android" && platform !== "ios") {
+          throw new Error("Google sign-in is not supported on this platform");
+        }
 
-        const profileRes = await fetch("https://www.googleapis.com/userinfo/v2/me", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const profile = await profileRes.json();
-
-        if (!profileRes.ok) throw new Error("Unable to read Google profile");
-
-        const email = String(profile?.email || "").trim();
-        const name = String(profile?.name || "").trim();
-        if (!email) throw new Error("Google account has no email");
-
-        await onSuccess({ email, name });
+        await onSuccess({ code, codeVerifier, platform });
       } catch (e: any) {
         if (!cancelled) onError(e?.message || "Google authentication failed");
       } finally {
@@ -158,11 +171,38 @@ function ConfiguredGoogleButton({
         <ActivityIndicator color={colors.text} />
       ) : (
         <>
-          <MaterialCommunityIcons name="google" size={18} color={colors.text} />
+          {useMulticolorLogo ? (
+            <GoogleLogo />
+          ) : (
+            <MaterialCommunityIcons name="google" size={18} color={colors.text} />
+          )}
           <Text style={styles.text}>Continue with Google as {roleLabel}</Text>
         </>
       )}
     </Pressable>
+  );
+}
+
+function GoogleLogo() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 18 18" accessibilityLabel="Google">
+      <Path
+        fill="#4285F4"
+        d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.796 2.716v2.258h2.909c1.702-1.567 2.683-3.875 2.683-6.615Z"
+      />
+      <Path
+        fill="#34A853"
+        d="M9 18c2.43 0 4.468-.806 5.957-2.18l-2.909-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.037-3.71H.956v2.332A9 9 0 0 0 9 18Z"
+      />
+      <Path
+        fill="#FBBC05"
+        d="M3.963 10.712A5.41 5.41 0 0 1 3.68 9c0-.594.102-1.172.283-1.712V4.956H.956A9 9 0 0 0 0 9c0 1.452.348 2.826.956 4.044l3.007-2.332Z"
+      />
+      <Path
+        fill="#EA4335"
+        d="M9 3.58c1.322 0 2.51.455 3.445 1.348l2.585-2.585C13.464.884 11.426 0 9 0A9 9 0 0 0 .956 4.956l3.007 2.332C4.672 5.164 6.656 3.58 9 3.58Z"
+      />
+    </Svg>
   );
 }
 

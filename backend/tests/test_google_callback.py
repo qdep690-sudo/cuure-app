@@ -1,0 +1,178 @@
+"""Integration tests for the Google OAuth callback and Cuure session issuance."""
+
+import os
+import sys
+from unittest.mock import patch
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from app.controllers.identity_controller import router as identity_router  # noqa: E402
+from app.core.google_oauth import GoogleIdentity, GoogleOAuthError  # noqa: E402
+from app.db.database import Base, get_db  # noqa: E402
+from app.models import doctor as _doctor_model  # noqa: E402,F401
+from app.models import nurse as _nurse_model  # noqa: E402,F401
+from app.models import patient as _patient_model  # noqa: E402,F401
+
+
+@pytest.fixture()
+def client():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    testing_session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    app = FastAPI()
+    app.include_router(identity_router)
+
+    def override_get_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as test_client:
+        yield test_client
+    Base.metadata.drop_all(bind=engine)
+
+
+def callback_payload(role: str = "patient") -> dict:
+    return {
+        "code": "one-time-google-code",
+        "codeVerifier": "v" * 43,
+        "platform": "android",
+        "role": role,
+    }
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_creates_patient_and_returns_cuure_jwt(exchange, client):
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-1",
+        email="member@example.com",
+        name="Cuure Member",
+        email_verified=True,
+    )
+
+    response = client.post("/api/auth/google/callback", json=callback_payload())
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["role"] == "patient"
+    assert body["email"] == "member@example.com"
+    assert body["access_token"]
+    assert body["access_token"] != "one-time-google-code"
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_returns_existing_google_account(exchange, client):
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-2",
+        email="member@example.com",
+        name="Cuure Member",
+        email_verified=True,
+    )
+
+    first = client.post("/api/auth/google/callback", json=callback_payload())
+    second = client.post("/api/auth/google/callback", json=callback_payload())
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["id"] == first.json()["id"]
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_rejects_password_email_conflict(exchange, client):
+    registered = client.post(
+        "/api/doctors/register",
+        json={
+            "name": "Dr Existing",
+            "email": "member@example.com",
+            "password": "secret123",
+            "specialization": "Cardiology",
+        },
+    )
+    assert registered.status_code == 201, registered.text
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-3",
+        email="member@example.com",
+        name="Cuure Member",
+        email_verified=True,
+    )
+
+    response = client.post("/api/auth/google/callback", json=callback_payload())
+
+    assert response.status_code == 409
+    assert "existing method" in response.json()["detail"]
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_maps_invalid_or_replayed_codes_to_unauthorized(exchange, client):
+    exchange.side_effect = GoogleOAuthError("Authorization code was rejected", "invalid_grant")
+
+    response = client.post("/api/auth/google/callback", json=callback_payload())
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Google authentication failed"
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_creates_doctor_with_verified_identity(exchange, client):
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-4",
+        email="doctor@example.com",
+        name="Dr Google",
+        email_verified=True,
+    )
+    payload = callback_payload("doctor")
+    payload["specialization"] = "Dermatology"
+
+    response = client.post("/api/auth/google/callback", json=payload)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["role"] == "doctor"
+    assert response.json()["title"] == "Dermatology"
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_creates_nurse_with_verified_identity(exchange, client):
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-5",
+        email="nurse@example.com",
+        name="Care Google",
+        email_verified=True,
+    )
+    payload = callback_payload("care")
+    payload["careRole"] = "Nurse"
+
+    response = client.post("/api/auth/google/callback", json=payload)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["role"] == "care"
+    assert response.json()["title"] == "Nurse"
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_requires_new_doctor_specialization(exchange, client):
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-6",
+        email="doctor@example.com",
+        name="Dr Google",
+        email_verified=True,
+    )
+
+    response = client.post("/api/auth/google/callback", json=callback_payload("doctor"))
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Specialization is required for doctors"

@@ -18,6 +18,13 @@ class Nurse(Base):
     clinic = Column(String, default="")
     initials = Column(String, default="")
     email = Column(String, default="")
+
+    # OAuth authentication fields
+    auth_provider = Column(String, default="password", index=True)  # "password" or "google"
+    google_id = Column(String, nullable=True, unique=True)  # Google's unique user ID (sub claim)
+    google_email_verified = Column(Integer, default=0)  # 0=unknown/false, 1=true
+    oauth_verified_at = Column(String, nullable=True)  # ISO 8601 datetime when OAuth verified
+
     available_from = Column(Time, nullable=True)
     available_to = Column(Time, nullable=True)
     photo = Column(String, nullable=True)

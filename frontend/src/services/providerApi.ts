@@ -15,6 +15,15 @@ export type ProviderIdentity = {
   access_token?: string;
 };
 
+export type GoogleAuthenticatedIdentity = {
+  role: "patient" | ProviderRole;
+  id: string;
+  name: string;
+  email: string;
+  title: string;
+  access_token: string;
+};
+
 export type DoctorBooking = {
   id: number;
   doctor_id: string;
@@ -190,6 +199,26 @@ const errorMessage = (body: any, fallback: string): string => {
   return fallback;
 };
 
+export const googleCallback = async (data: {
+  code: string;
+  codeVerifier: string;
+  platform: "web" | "android" | "ios";
+  role: "patient" | ProviderRole;
+  specialization?: string;
+  careRole?: string;
+}): Promise<GoogleAuthenticatedIdentity> => {
+  const url = `${API_ROOT_URL}/api/auth/google/callback`;
+  logger.info("identity", `→ POST ${url} (Google OAuth callback)`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(errorMessage(body, "Google authentication failed"));
+  return body as GoogleAuthenticatedIdentity;
+};
+
 export type DoctorRegistrationData = {
   name: string;
   email: string;
@@ -330,6 +359,43 @@ export const updateCareProfile = async (
   return body as ProviderIdentity;
 };
 
+export const deleteProviderAccount = async (accessToken?: string): Promise<void> => {
+  const url = `${API_ROOT_URL}/api/account/me`;
+  logger.info("provider", `→ DELETE ${url} (self delete)`);
+  if (!accessToken) {
+    throw new Error("Please sign in again to delete your account");
+  }
+  const res = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(errorMessage(body, "Failed to delete account"));
+  }
+};
+
+export const deletePatientData = async (payload: {
+  phone?: string;
+  email?: string;
+}): Promise<{ deleted_doctor_bookings: number; deleted_nurse_bookings: number }> => {
+  const url = `${API_ROOT_URL}/api/account/delete-patient-data`;
+  logger.info("patient", `→ POST ${url} (delete patient data)`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      phone: payload.phone?.trim() || "",
+      email: payload.email?.trim().toLowerCase() || "",
+    }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(errorMessage(body, "Failed to delete patient data"));
+  return body;
+};
+
 export const registerNurse = async (data: NurseRegistrationData): Promise<ProviderIdentity> => {
   const url = `${API_ROOT_URL}/api/nurses/register`;
   logger.info("identity", `→ POST ${url} (nurse registration)`);
@@ -413,12 +479,17 @@ export const getCareProfile = async (nurseId: string): Promise<ProviderProfile |
   };
 };
 
-export const getDoctorBookings = async (doctorId: string): Promise<DoctorBooking[]> => {
+export const getDoctorBookings = async (
+  doctorId: string,
+  accessToken?: string
+): Promise<DoctorBooking[]> => {
   const url = `${API_ROOT_URL}/api/bookings/doctor/${encodeURIComponent(doctorId)}`;
   logger.info("provider", `→ GET doctor bookings ${doctorId}`);
   const localRows = loadLocalDoctorBookings(doctorId);
   try {
-    const res = await fetch(url);
+    const headers: Record<string, string> = {};
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    const res = await fetch(url, { headers });
     const body = await res.json();
     if (!res.ok) throw new Error(body?.detail ?? "Failed to load bookings");
     const backendRows = Array.isArray(body) ? body : [];
@@ -432,10 +503,15 @@ export const getDoctorBookings = async (doctorId: string): Promise<DoctorBooking
   }
 };
 
-export const getCareBookings = async (nurseId: string): Promise<CareBooking[]> => {
+export const getCareBookings = async (
+  nurseId: string,
+  accessToken?: string
+): Promise<CareBooking[]> => {
   const url = `${API_ROOT_URL}/api/nurse-bookings/nurse/${encodeURIComponent(nurseId)}`;
   logger.info("provider", `→ GET care bookings ${nurseId}`);
-  const res = await fetch(url);
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const res = await fetch(url, { headers });
   const body = await res.json();
   if (!res.ok) throw new Error(body?.detail ?? "Failed to load care bookings");
   return Array.isArray(body) ? body : [];

@@ -16,8 +16,11 @@ export type AppRole = "patient" | ProviderRole;
 export type Session =
   | {
       role: "patient";
+      id: string;
       name: string;
+      email: string;
       phone: string;
+      accessToken: string;
     }
   | {
       role: ProviderRole;
@@ -44,8 +47,11 @@ const normalizeSession = (value: any): Session | null => {
   if (value.role === "patient") {
     return {
       role: "patient",
+      id: cleanText(value.id, ""),
       name: cleanText(value.name, "Cuure Member"),
+      email: cleanText(value.email, ""),
       phone: cleanText(value.phone, ""),
+      accessToken: cleanText(value.accessToken, ""),
     };
   }
 
@@ -67,7 +73,13 @@ const normalizeSession = (value: any): Session | null => {
 type SessionContextType = {
   session: Session | null;
   ready: boolean;
-  enterAsPatient: (opts?: { name?: string; phone?: string }) => void;
+  enterAsPatient: (opts?: {
+    id?: string;
+    name?: string;
+    email?: string;
+    phone?: string;
+    accessToken?: string;
+  }) => void;
   enterAsProvider: (identity: ProviderIdentity) => void;
   switchAccount: () => void;
 };
@@ -124,11 +136,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const enterAsPatient = useCallback((opts?: { name?: string; phone?: string }) => {
+  const enterAsPatient = useCallback((opts?: {
+    id?: string;
+    name?: string;
+    email?: string;
+    phone?: string;
+    accessToken?: string;
+  }) => {
     const next: Session = {
       role: "patient",
+      id: cleanText(opts?.id, ""),
       name: cleanText(opts?.name, "Cuure Member"),
+      email: cleanText(opts?.email, ""),
       phone: cleanText(opts?.phone, ""),
+      accessToken: cleanText(opts?.accessToken, ""),
     };
     void writeStored(next);
     setSession(next);

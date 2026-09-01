@@ -16,6 +16,18 @@ class Settings(BaseSettings):
     SECRET_KEY: str = ""
     ACCESS_TOKEN_TTL_SECONDS: int = 60 * 60 * 12
 
+    # Google OAuth confidential-client credentials and redirect URIs.
+    GOOGLE_WEB_CLIENT_ID: str = ""
+    GOOGLE_WEB_CLIENT_SECRET: str = ""
+    GOOGLE_WEB_REDIRECT_URI: str = ""
+    GOOGLE_ANDROID_CLIENT_ID: str = ""
+    GOOGLE_ANDROID_REDIRECT_URI: str = ""
+    GOOGLE_IOS_CLIENT_ID: str = ""
+    GOOGLE_IOS_REDIRECT_URI: str = ""
+
+    # Gemini health-story analysis is performed server-side only.
+    GEMINI_API_KEY: str = ""
+
     # Admin portal login — credentials must be supplied by the server environment.
     SUSHMITHA_ADMIN_PASSWORD: str = ""
     NIKHIL_ADMIN_PASSWORD: str = ""
@@ -56,5 +68,15 @@ def validate_production_settings() -> None:
         missing.append("SUSHMITHA_ADMIN_PASSWORD or NIKHIL_ADMIN_PASSWORD")
     if not settings.CORS_ALLOWED_ORIGINS.strip():
         missing.append("CORS_ALLOWED_ORIGINS")
+    for name in (
+        "GOOGLE_WEB_CLIENT_ID",
+        "GOOGLE_WEB_CLIENT_SECRET",
+        "GOOGLE_WEB_REDIRECT_URI",
+        "GOOGLE_ANDROID_CLIENT_ID",
+        "GOOGLE_ANDROID_REDIRECT_URI",
+        "GEMINI_API_KEY",
+    ):
+        if not getattr(settings, name).strip():
+            missing.append(name)
     if missing:
         raise RuntimeError(f"Missing required production settings: {', '.join(missing)}")

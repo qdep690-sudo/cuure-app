@@ -3,7 +3,13 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.auth import CurrentProvider, DOCTOR_ROLE, get_current_provider, require_provider_self
+from app.core.auth import (
+    CurrentProvider,
+    DOCTOR_ROLE,
+    get_current_admin,
+    get_current_provider,
+    require_provider_self,
+)
 from app.core.logging_config import get_logger
 from app.db.database import get_db
 from app.schemas.doctor import DoctorCreate, DoctorUpdate, DoctorResponse
@@ -49,7 +55,11 @@ def get_doctor_slots(
 
 
 @router.post("/", response_model=DoctorResponse, status_code=status.HTTP_201_CREATED)
-def create_doctor(data: DoctorCreate, db: Session = Depends(get_db)):
+def create_doctor(
+    data: DoctorCreate,
+    db: Session = Depends(get_db),
+    _admin: CurrentProvider = Depends(get_current_admin),
+):
     logger.info("CRUD create doctor name=%s", data.name)
     return doctor_service.create_doctor(db, data)
 
@@ -71,7 +81,11 @@ def update_doctor(
 
 
 @router.delete("/{doctor_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_doctor(doctor_id: str, db: Session = Depends(get_db)):
+def delete_doctor(
+    doctor_id: str,
+    db: Session = Depends(get_db),
+    _admin: CurrentProvider = Depends(get_current_admin),
+):
     logger.info("CRUD delete doctor id=%s", doctor_id)
     deleted = doctor_service.delete_doctor(db, doctor_id)
     if not deleted:

@@ -2,7 +2,14 @@
   "expo": {
     "android": {
       "package": "com.cuure.health",
-      "permissions": ["INTERNET"]
+      "permissions": [
+        "INTERNET"
+      ]
+    },
+    "extra": {
+      "eas": {
+        "projectId": "89aef160-0baf-44ae-80d2-82a1ee3e23aa"
+      }
     }
   }
 }

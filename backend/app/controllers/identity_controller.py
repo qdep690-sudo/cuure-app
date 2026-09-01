@@ -1,5 +1,5 @@
-from typing import List, Optional
-from datetime import time
+from typing import List, Literal, Optional
+from datetime import datetime, time, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -9,11 +9,20 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.auth import CARE_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_provider, require_provider_self
+from app.core.config import settings
+from app.core.google_oauth import (
+    GoogleOAuthClient,
+    GoogleOAuthError,
+    exchange_and_verify_authorization_code,
+)
 from app.core.logging_config import get_logger
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.database import get_db
+from app.models.AppointmentRequest import AppointmentRequest
 from app.models.doctor import Doctor
 from app.models.nurse import Nurse
+from app.models.patient import Patient
+from app.models.nurse_booking import NurseBooking
 
 router = APIRouter(prefix="/api", tags=["identity"])
 logger = get_logger("identity")
@@ -32,6 +41,17 @@ class AuthenticatedIdentityOut(IdentityOut):
 
     access_token: str
     token_type: str = "bearer"
+
+
+class GoogleCallbackRequest(BaseModel):
+    """Authorization response values required for server-side Google OAuth exchange."""
+
+    code: str = Field(min_length=1, max_length=4096)
+    code_verifier: str = Field(alias="codeVerifier", min_length=43, max_length=128)
+    platform: Literal["web", "android", "ios"]
+    role: Literal["patient", "doctor", "care"]
+    specialization: Optional[str] = Field(default=None, max_length=100)
+    care_role: Optional[str] = Field(default=None, alias="careRole", max_length=100)
 
 
 class DoctorRegisterRequest(BaseModel):
@@ -155,6 +175,21 @@ class IdentityResolveResponse(BaseModel):
     care_staff: List[IdentityOut] = []
 
 
+class PatientDataDeletionRequest(BaseModel):
+    phone: str = Field(default="", max_length=20)
+    email: str = Field(default="", max_length=120)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v):
+        return (v or "").strip().lower()
+
+
+class PatientDataDeletionResponse(BaseModel):
+    deleted_doctor_bookings: int
+    deleted_nurse_bookings: int
+
+
 def _doctor_identity(d: Doctor) -> IdentityOut:
     return IdentityOut(
         role="doctor",
@@ -175,11 +210,138 @@ def _nurse_identity(n: Nurse) -> IdentityOut:
     )
 
 
+def _patient_identity(patient: Patient) -> IdentityOut:
+    return IdentityOut(
+        role="patient",
+        id=str(patient.id),
+        name=patient.name,
+        email=patient.email or "",
+        title="Patient",
+    )
+
+
 def _authenticated(identity: IdentityOut) -> AuthenticatedIdentityOut:
     return AuthenticatedIdentityOut(
         **identity.model_dump(),
         access_token=create_access_token(identity.id, identity.role),
     )
+
+
+def _google_client_for_platform(platform: str) -> GoogleOAuthClient:
+    if platform == "web":
+        return GoogleOAuthClient(
+            client_id=settings.GOOGLE_WEB_CLIENT_ID,
+            client_secret=settings.GOOGLE_WEB_CLIENT_SECRET,
+            redirect_uri=settings.GOOGLE_WEB_REDIRECT_URI,
+        )
+    if platform == "android":
+        return GoogleOAuthClient(
+            client_id=settings.GOOGLE_ANDROID_CLIENT_ID,
+            redirect_uri=settings.GOOGLE_ANDROID_REDIRECT_URI,
+        )
+    return GoogleOAuthClient(
+        client_id=settings.GOOGLE_IOS_CLIENT_ID,
+        redirect_uri=settings.GOOGLE_IOS_REDIRECT_URI,
+    )
+
+
+def _account_for_google_id(db: Session, role: str, google_id: str):
+    model = {"patient": Patient, "doctor": Doctor, "care": Nurse}[role]
+    return db.query(model).filter(model.google_id == google_id).first()
+
+
+def _email_is_already_claimed(db: Session, email: str) -> bool:
+    for model in (Doctor, Nurse, Patient):
+        if db.query(model.id).filter(func.lower(model.email) == email).first():
+            return True
+    return False
+
+
+@router.post("/auth/google/callback", response_model=AuthenticatedIdentityOut)
+def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db)):
+    """Exchange a Google authorization code, verify its identity, then issue a Cuure JWT."""
+    try:
+        identity = exchange_and_verify_authorization_code(
+            payload.code,
+            payload.code_verifier,
+            _google_client_for_platform(payload.platform),
+        )
+    except GoogleOAuthError as error:
+        status_code = (
+            status.HTTP_503_SERVICE_UNAVAILABLE
+            if error.error_code in {"provider_unavailable", "server_configuration"}
+            else status.HTTP_401_UNAUTHORIZED
+        )
+        raise HTTPException(status_code=status_code, detail="Google authentication failed") from error
+
+    existing = _account_for_google_id(db, payload.role, identity.google_id)
+    if existing:
+        if payload.role == "patient":
+            return _authenticated(_patient_identity(existing))
+        if payload.role == "doctor":
+            return _authenticated(_doctor_identity(existing))
+        return _authenticated(_nurse_identity(existing))
+
+    if _email_is_already_claimed(db, identity.email):
+        logger.warning("Google authentication email conflict for role=%s", payload.role)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account already exists for this email. Sign in using its existing method.",
+        )
+
+    verified_at = datetime.now(timezone.utc).isoformat()
+    if payload.role == "patient":
+        account = Patient(
+            name=identity.name or "Cuure Member",
+            email=identity.email,
+            age=0,
+            phone_no="",
+            auth_provider="google",
+            google_id=identity.google_id,
+            google_email_verified=1,
+            oauth_verified_at=verified_at,
+        )
+        account_identity = _patient_identity
+    elif payload.role == "doctor":
+        specialization = (payload.specialization or "").strip()
+        if not specialization:
+            raise HTTPException(status_code=400, detail="Specialization is required for doctors")
+        account = Doctor(
+            id=_next_doctor_id(db),
+            name=identity.name or "Doctor",
+            email=identity.email,
+            specialization=specialization,
+            auth_provider="google",
+            google_id=identity.google_id,
+            google_email_verified=1,
+            oauth_verified_at=verified_at,
+        )
+        account_identity = _doctor_identity
+    else:
+        account = Nurse(
+            id=f"nurse-{str(uuid4())[:8]}",
+            name=identity.name or "Care staff",
+            email=identity.email,
+            role=(payload.care_role or "Caretaker").strip() or "Caretaker",
+            auth_provider="google",
+            google_id=identity.google_id,
+            google_email_verified=1,
+            oauth_verified_at=verified_at,
+        )
+        account_identity = _nurse_identity
+
+    db.add(account)
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        logger.warning("Google authentication account creation conflicted for role=%s", payload.role)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account already exists for this Google identity or email.",
+        ) from error
+    db.refresh(account)
+    return _authenticated(account_identity(account))
 
 
 @router.get("/identity/resolve", response_model=IdentityResolveResponse)
@@ -221,6 +383,71 @@ def resolve_identity(
     raise HTTPException(status_code=404, detail="No doctor or care staff found for that id/email")
 
 
+@router.delete("/account/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_provider_account(
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
+):
+    if current.role == DOCTOR_ROLE:
+        provider = db.query(Doctor).filter(Doctor.id == current.id).first()
+        provider_label = "doctor"
+    else:
+        provider = db.query(Nurse).filter(Nurse.id == current.id).first()
+        provider_label = "care"
+
+    if not provider:
+        raise HTTPException(status_code=404, detail=f"{provider_label.title()} account not found")
+
+    db.delete(provider)
+    db.commit()
+    logger.warning("Deleted %s self-service account id=%s", provider_label, current.id)
+
+
+@router.post("/account/delete-patient-data", response_model=PatientDataDeletionResponse)
+def delete_patient_data(
+    payload: PatientDataDeletionRequest,
+    db: Session = Depends(get_db),
+):
+    phone = _normalized_phone(payload.phone)
+    email = _normalized_email(payload.email)
+    if not phone and not email:
+        raise HTTPException(status_code=400, detail="Phone or email is required to delete patient data")
+
+    doctor_rows = db.query(AppointmentRequest).all()
+    nurse_rows = db.query(NurseBooking).all()
+    doctor_matches = [
+        row for row in doctor_rows
+        if (phone and _normalized_phone(row.patient_phone) == phone)
+        or (email and _normalized_email(row.patient_email) == email)
+    ]
+    nurse_matches = [
+        row for row in nurse_rows
+        if (phone and _normalized_phone(row.patient_phone) == phone)
+        or (email and _normalized_email(row.patient_email) == email)
+    ]
+
+    if not doctor_matches and not nurse_matches:
+        raise HTTPException(status_code=404, detail="No patient data found for the supplied identity")
+
+    for row in doctor_matches:
+        db.delete(row)
+    for row in nurse_matches:
+        db.delete(row)
+    db.commit()
+
+    logger.warning(
+        "Deleted patient data phone=%s email=%s doctor_bookings=%s nurse_bookings=%s",
+        phone or "-",
+        email or "-",
+        len(doctor_matches),
+        len(nurse_matches),
+    )
+    return PatientDataDeletionResponse(
+        deleted_doctor_bookings=len(doctor_matches),
+        deleted_nurse_bookings=len(nurse_matches),
+    )
+
+
 def _parse_time(time_str: str) -> time:
     """Parse HH:MM format string to time object"""
     try:
@@ -237,6 +464,14 @@ def _parse_time(time_str: str) -> time:
             status_code=400,
             detail=f"Invalid time format. Expected HH:MM (24-hour). Error: {str(e)}",
         )
+
+
+def _normalized_phone(value: str) -> str:
+    return "".join(ch for ch in str(value or "") if ch.isdigit())[-10:]
+
+
+def _normalized_email(value: str) -> str:
+    return (value or "").strip().lower()
 
 
 DOCTOR_ID_PREFIX = "doc-"

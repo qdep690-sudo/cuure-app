@@ -19,16 +19,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors } from "../../styles/colors";
 import DoctorSearchModal from "../../screens/Doctorsearchmodal";
+import { API_ROOT_URL } from "../../services/apiConfig";
 
 const FAB_SIZE = 56;
 const CLOSE_SIZE = 22;
 const EDGE = 16;
 const TAB_CLEARANCE = 96;
- 
-// ─── Gemini API config ────────────────────────────────────────────────────────
-// Replace with your actual key from https://aistudio.google.com/app/apikey
-const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`;
  
 // ─── Types ────────────────────────────────────────────────────────────────────
  
@@ -59,32 +55,10 @@ const URGENCY_CONFIG = {
 // ─── Gemini call ──────────────────────────────────────────────────────────────
  
 async function analyzeWithGemini(story: string): Promise<GeminiAnalysis> {
-  const prompt = `You are a medical assistant. Analyze this health story and respond ONLY with valid JSON, no markdown.
- 
-Health story: "${story}"
- 
-Return exactly this JSON:
-{
-  "specialization": "single best matching doctor specialization from: Cardiologist, Pulmonologist, Orthopedist, Gastroenterologist, Neurologist, Ophthalmologist, Dermatologist, ENT Specialist, Rheumatologist, General Physician",
-  "all_specializations": ["list", "of", "recommended", "specializations", "in", "order"],
-  "keywords": ["symptom1", "symptom2", "symptom3"],
-  "summary": "1-2 sentence plain language summary of the health concern",
-  "urgency": "low or medium or high",
-  "urgency_reason": "brief reason for urgency level"
-}
- 
-Rules:
-- specialization must EXACTLY match one of the listed options
-- keywords: 3-6 key symptoms extracted from the story
-- urgency high = emergency/very concerning, medium = needs prompt attention, low = routine`;
- 
-  const response = await fetch(GEMINI_URL, {
+  const response = await fetch(`${API_ROOT_URL}/api/health-story/analyze`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 512 },
-    }),
+    body: JSON.stringify({ story }),
   });
  
   if (!response.ok) {
