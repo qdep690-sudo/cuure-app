@@ -15,6 +15,15 @@ export type ProviderIdentity = {
   access_token?: string;
 };
 
+export type GoogleAuthenticatedIdentity = {
+  role: "patient" | ProviderRole;
+  id: string;
+  name: string;
+  email: string;
+  title: string;
+  access_token: string;
+};
+
 export type DoctorBooking = {
   id: number;
   doctor_id: string;
@@ -188,6 +197,26 @@ const errorMessage = (body: any, fallback: string): string => {
     return detail.map((d: any) => d?.msg ?? String(d)).join(", ");
   }
   return fallback;
+};
+
+export const googleCallback = async (data: {
+  code: string;
+  codeVerifier: string;
+  platform: "web" | "android" | "ios";
+  role: "patient" | ProviderRole;
+  specialization?: string;
+  careRole?: string;
+}): Promise<GoogleAuthenticatedIdentity> => {
+  const url = `${API_ROOT_URL}/api/auth/google/callback`;
+  logger.info("identity", `→ POST ${url} (Google OAuth callback)`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(errorMessage(body, "Google authentication failed"));
+  return body as GoogleAuthenticatedIdentity;
 };
 
 export type DoctorRegistrationData = {

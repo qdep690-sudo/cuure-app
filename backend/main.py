@@ -33,6 +33,7 @@ from app.controllers import (
     patient_controller,
     prescription_controller,
     document_controller,
+    health_story_controller,
 )
 
 # Import models so Base.metadata.create_all registers tables
@@ -204,6 +205,42 @@ def _ensure_required_columns():
                 ))
                 added.append("nurse_bookings.patient_notes")
 
+        for table_name in ("doctors", "nurses", "patients"):
+            if table_name not in tables:
+                continue
+
+            table_columns = {col["name"] for col in inspector.get_columns(table_name)}
+            if "auth_provider" not in table_columns:
+                conn.execute(text(
+                    f"ALTER TABLE {table_name} ADD COLUMN auth_provider VARCHAR NOT NULL DEFAULT 'password'"
+                ))
+                added.append(f"{table_name}.auth_provider")
+            if "google_id" not in table_columns:
+                conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN google_id VARCHAR"))
+                added.append(f"{table_name}.google_id")
+            if "google_email_verified" not in table_columns:
+                conn.execute(text(
+                    f"ALTER TABLE {table_name} ADD COLUMN google_email_verified INTEGER NOT NULL DEFAULT 0"
+                ))
+                added.append(f"{table_name}.google_email_verified")
+            if "oauth_verified_at" not in table_columns:
+                conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN oauth_verified_at VARCHAR"))
+                added.append(f"{table_name}.oauth_verified_at")
+
+            index_names = {index["name"] for index in inspector.get_indexes(table_name)}
+            google_index = f"ux_{table_name}_google_id"
+            if google_index not in index_names:
+                conn.execute(text(
+                    f"CREATE UNIQUE INDEX {google_index} ON {table_name} (google_id)"
+                ))
+                added.append(f"{table_name}.google_id unique index")
+
+        if "patients" in tables:
+            patient_columns = {col["name"] for col in inspector.get_columns("patients")}
+            if "email" not in patient_columns:
+                conn.execute(text("ALTER TABLE patients ADD COLUMN email VARCHAR"))
+                added.append("patients.email")
+
         if added:
             logger.info("Backfilled columns: %s", ", ".join(added))
         else:
@@ -246,18 +283,22 @@ async def lifespan(_app: FastAPI):
 Base.metadata.create_all(bind=engine)
 _ensure_required_columns()
 
+
+def _cors_allowed_origins() -> list[str]:
+    origins = {
+        origin.strip()
+        for origin in settings.CORS_ALLOWED_ORIGINS.split(",")
+        if origin.strip()
+    }
+    if settings.DEBUG:
+        origins.update({"http://localhost:8081", "http://127.0.0.1:8081"})
+    return sorted(origins)
+
+
 app = FastAPI(
     title=settings.APP_NAME,
     debug=settings.DEBUG,
     lifespan=lifespan,
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[origin.strip() for origin in settings.CORS_ALLOWED_ORIGINS.split(",") if origin.strip()],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
 )
 app.add_middleware(
     RateLimitMiddleware,
@@ -269,10 +310,18 @@ app.add_middleware(
         RateLimitRule(method="POST", path_prefix="/api/bookings", limit=80, window_seconds=15 * 60),
         RateLimitRule(method="POST", path_prefix="/api/nurse-bookings", limit=80, window_seconds=15 * 60),
         RateLimitRule(method="POST", path_prefix="/api/account/delete-patient-data", limit=5, window_seconds=60 * 60),
+        RateLimitRule(method="POST", path_prefix="/api/health-story/analyze", limit=30, window_seconds=15 * 60),
     ],
 )
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_allowed_origins(),
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 app.include_router(doctors_router)
 app.include_router(bookings_router)
@@ -282,6 +331,7 @@ app.include_router(admin_router)
 app.include_router(patient_controller.router, prefix="/api")
 app.include_router(prescription_controller.router, prefix="/api")
 app.include_router(document_controller.router, prefix="/api")
+app.include_router(health_story_controller.router)
 
 
 @app.get("/health")

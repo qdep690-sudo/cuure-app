@@ -1,6 +1,6 @@
 import axios, { AxiosError } from "axios";
 import { logger } from "../utils/logger";
-import { API_BASE_URL } from "./apiConfig";
+import { API_BASE_URL, API_ROOT_URL } from "./apiConfig";
 
 /**
  * Central API Service
@@ -130,7 +130,7 @@ type PatientIdentityClaim = {
 export const doctorApi = {
   getAll: async (): Promise<Doctor[]> => {
     logger.info("doctors", "Fetching all doctors");
-    const { data } = await api.get("/doctors");
+    const { data } = await api.get(`${API_ROOT_URL}/api/doctors`);
     const rows = Array.isArray(data) ? data : data?.doctors ?? data?.results ?? [];
     const doctors = rows.map(normalizeDoctor);
     logger.info("doctors", `Loaded ${doctors.length} doctors`);
@@ -145,7 +145,7 @@ export const doctorApi = {
 
   getBySpecialization: async (specialization: string): Promise<Doctor[]> => {
     logger.info("doctors", `Filtering by specialization=${specialization}`);
-    const { data } = await api.get("/doctors");
+    const { data } = await api.get(`${API_ROOT_URL}/api/doctors`);
     const rows = Array.isArray(data) ? data : data?.doctors ?? data?.results ?? [];
     return rows.map(normalizeDoctor).filter((d: Doctor) => d.specialization === specialization);
   },

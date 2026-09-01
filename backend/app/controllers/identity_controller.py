@@ -1,5 +1,5 @@
-from typing import List, Optional
-from datetime import time
+from typing import List, Literal, Optional
+from datetime import datetime, time, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -9,12 +9,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.auth import CARE_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_provider, require_provider_self
+from app.core.config import settings
+from app.core.google_oauth import (
+    GoogleOAuthClient,
+    GoogleOAuthError,
+    exchange_and_verify_authorization_code,
+)
 from app.core.logging_config import get_logger
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.database import get_db
 from app.models.AppointmentRequest import AppointmentRequest
 from app.models.doctor import Doctor
 from app.models.nurse import Nurse
+from app.models.patient import Patient
 from app.models.nurse_booking import NurseBooking
 
 router = APIRouter(prefix="/api", tags=["identity"])
@@ -34,6 +41,17 @@ class AuthenticatedIdentityOut(IdentityOut):
 
     access_token: str
     token_type: str = "bearer"
+
+
+class GoogleCallbackRequest(BaseModel):
+    """Authorization response values required for server-side Google OAuth exchange."""
+
+    code: str = Field(min_length=1, max_length=4096)
+    code_verifier: str = Field(alias="codeVerifier", min_length=43, max_length=128)
+    platform: Literal["web", "android", "ios"]
+    role: Literal["patient", "doctor", "care"]
+    specialization: Optional[str] = Field(default=None, max_length=100)
+    care_role: Optional[str] = Field(default=None, alias="careRole", max_length=100)
 
 
 class DoctorRegisterRequest(BaseModel):
@@ -192,11 +210,138 @@ def _nurse_identity(n: Nurse) -> IdentityOut:
     )
 
 
+def _patient_identity(patient: Patient) -> IdentityOut:
+    return IdentityOut(
+        role="patient",
+        id=str(patient.id),
+        name=patient.name,
+        email=patient.email or "",
+        title="Patient",
+    )
+
+
 def _authenticated(identity: IdentityOut) -> AuthenticatedIdentityOut:
     return AuthenticatedIdentityOut(
         **identity.model_dump(),
         access_token=create_access_token(identity.id, identity.role),
     )
+
+
+def _google_client_for_platform(platform: str) -> GoogleOAuthClient:
+    if platform == "web":
+        return GoogleOAuthClient(
+            client_id=settings.GOOGLE_WEB_CLIENT_ID,
+            client_secret=settings.GOOGLE_WEB_CLIENT_SECRET,
+            redirect_uri=settings.GOOGLE_WEB_REDIRECT_URI,
+        )
+    if platform == "android":
+        return GoogleOAuthClient(
+            client_id=settings.GOOGLE_ANDROID_CLIENT_ID,
+            redirect_uri=settings.GOOGLE_ANDROID_REDIRECT_URI,
+        )
+    return GoogleOAuthClient(
+        client_id=settings.GOOGLE_IOS_CLIENT_ID,
+        redirect_uri=settings.GOOGLE_IOS_REDIRECT_URI,
+    )
+
+
+def _account_for_google_id(db: Session, role: str, google_id: str):
+    model = {"patient": Patient, "doctor": Doctor, "care": Nurse}[role]
+    return db.query(model).filter(model.google_id == google_id).first()
+
+
+def _email_is_already_claimed(db: Session, email: str) -> bool:
+    for model in (Doctor, Nurse, Patient):
+        if db.query(model.id).filter(func.lower(model.email) == email).first():
+            return True
+    return False
+
+
+@router.post("/auth/google/callback", response_model=AuthenticatedIdentityOut)
+def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db)):
+    """Exchange a Google authorization code, verify its identity, then issue a Cuure JWT."""
+    try:
+        identity = exchange_and_verify_authorization_code(
+            payload.code,
+            payload.code_verifier,
+            _google_client_for_platform(payload.platform),
+        )
+    except GoogleOAuthError as error:
+        status_code = (
+            status.HTTP_503_SERVICE_UNAVAILABLE
+            if error.error_code in {"provider_unavailable", "server_configuration"}
+            else status.HTTP_401_UNAUTHORIZED
+        )
+        raise HTTPException(status_code=status_code, detail="Google authentication failed") from error
+
+    existing = _account_for_google_id(db, payload.role, identity.google_id)
+    if existing:
+        if payload.role == "patient":
+            return _authenticated(_patient_identity(existing))
+        if payload.role == "doctor":
+            return _authenticated(_doctor_identity(existing))
+        return _authenticated(_nurse_identity(existing))
+
+    if _email_is_already_claimed(db, identity.email):
+        logger.warning("Google authentication email conflict for role=%s", payload.role)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account already exists for this email. Sign in using its existing method.",
+        )
+
+    verified_at = datetime.now(timezone.utc).isoformat()
+    if payload.role == "patient":
+        account = Patient(
+            name=identity.name or "Cuure Member",
+            email=identity.email,
+            age=0,
+            phone_no="",
+            auth_provider="google",
+            google_id=identity.google_id,
+            google_email_verified=1,
+            oauth_verified_at=verified_at,
+        )
+        account_identity = _patient_identity
+    elif payload.role == "doctor":
+        specialization = (payload.specialization or "").strip()
+        if not specialization:
+            raise HTTPException(status_code=400, detail="Specialization is required for doctors")
+        account = Doctor(
+            id=_next_doctor_id(db),
+            name=identity.name or "Doctor",
+            email=identity.email,
+            specialization=specialization,
+            auth_provider="google",
+            google_id=identity.google_id,
+            google_email_verified=1,
+            oauth_verified_at=verified_at,
+        )
+        account_identity = _doctor_identity
+    else:
+        account = Nurse(
+            id=f"nurse-{str(uuid4())[:8]}",
+            name=identity.name or "Care staff",
+            email=identity.email,
+            role=(payload.care_role or "Caretaker").strip() or "Caretaker",
+            auth_provider="google",
+            google_id=identity.google_id,
+            google_email_verified=1,
+            oauth_verified_at=verified_at,
+        )
+        account_identity = _nurse_identity
+
+    db.add(account)
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        logger.warning("Google authentication account creation conflicted for role=%s", payload.role)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account already exists for this Google identity or email.",
+        ) from error
+    db.refresh(account)
+    return _authenticated(account_identity(account))
 
 
 @router.get("/identity/resolve", response_model=IdentityResolveResponse)

@@ -16,6 +16,7 @@ import {
   registerDoctor,
   registerNurse,
   loginDoctor,
+  googleCallback,
   DoctorPasswordUnsupportedError,
   type ProviderRole,
 } from "../services/providerApi";
@@ -369,8 +370,30 @@ const ContinueAsScreen = () => {
     enterAsProvider(match);
   };
 
-  const onGoogleSuccess = async (googleEmail: string, googleName: string) => {
-    await onSocialSuccess("google", googleEmail, googleName);
+  const onGoogleSuccess = async (payload: {
+    code: string;
+    codeVerifier: string;
+    platform: "web" | "android" | "ios";
+  }) => {
+    const identity = await googleCallback({
+      ...payload,
+      role,
+      specialization: role === "doctor" ? specialization.trim() : undefined,
+      careRole: role === "care" ? "Caretaker" : undefined,
+    });
+
+    if (identity.role === "patient") {
+      enterAsPatient({
+        id: identity.id,
+        name: identity.name,
+        email: identity.email,
+        phone: phone.trim(),
+        accessToken: identity.access_token,
+      });
+      return;
+    }
+
+    enterAsProvider(identity);
   };
 
   const onAppleSuccess = async (payload: {
@@ -585,12 +608,13 @@ const ContinueAsScreen = () => {
 
         <GoogleRoleAuthButton
           roleLabel={roleLabel(role)}
+          useMulticolorLogo={role === "patient"}
           disabled={loading}
           onError={(msg) => setError(msg)}
-          onSuccess={async ({ email: gEmail, name: gName }) => {
+          onSuccess={async (payload) => {
             setError("");
             try {
-              await onGoogleSuccess(gEmail, gName);
+              await onGoogleSuccess(payload);
             } catch (e: any) {
               setError(e?.message ?? "Google authentication failed");
             }
