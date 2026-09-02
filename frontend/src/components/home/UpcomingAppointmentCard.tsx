@@ -70,10 +70,11 @@ export default function UpcomingAppointmentCard() {
   const [busy, setBusy] = useState(false);
 
   const phone = session?.role === "patient" ? session.phone : "";
+  const accessToken = session?.role === "patient" ? session.accessToken : undefined;
 
   const load = useCallback(async () => {
     try {
-      const rows = await getPatientBookings(phone ? { phone } : undefined);
+      const rows = await getPatientBookings(accessToken);
       const next = rows
         .filter(isOpenUpcoming)
         .sort((a, b) => toDateKey(a.date).localeCompare(toDateKey(b.date)))[0];
@@ -83,7 +84,7 @@ export default function UpcomingAppointmentCard() {
     } finally {
       setLoading(false);
     }
-  }, [phone]);
+  }, [accessToken]);
 
   useFocusEffect(
     useCallback(() => {
