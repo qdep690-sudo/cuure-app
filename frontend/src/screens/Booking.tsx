@@ -182,7 +182,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
         slot: slotLabel,
         mode,
         symptoms: symptomsSummary,
-      });
+      }, session?.role === "patient" ? session.accessToken : undefined);
       setConfirmed(true);
     } catch (error: any) {
       notify(

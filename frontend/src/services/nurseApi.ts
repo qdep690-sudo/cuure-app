@@ -132,7 +132,7 @@ export const getNurseBookings = async (accessToken?: string): Promise<NurseBooki
   return rows.map(mapNurseBooking);
 };
 
-export const createNurseBooking = async (payload: CreateNurseBookingPayload) => {
+export const createNurseBooking = async (payload: CreateNurseBookingPayload, accessToken?: string) => {
   logger.info("nurseBooking", "Creating nurse booking", {
     nurseId: payload.nurseId,
     date: payload.date,
@@ -144,7 +144,10 @@ export const createNurseBooking = async (payload: CreateNurseBookingPayload) => 
   const url = `${API_ROOT_URL}/api/nurse-bookings`;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
     body: JSON.stringify({
       nurse_id: payload.nurseId,
       patient_name: payload.patientName.trim(),

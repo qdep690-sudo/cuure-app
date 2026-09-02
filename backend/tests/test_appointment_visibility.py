@@ -148,6 +148,28 @@ def test_case1_seeded_doctor_appointment_is_visible(client):
     assert row["status"] == "confirmed"
 
 
+def test_authenticated_booking_uses_jwt_patient_identity(client):
+    token = create_access_token(subject_id="1", role="patient")
+    created = client.post(
+        "/api/bookings",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "doctor_id": "doc-1",
+            "patient_name": "Untrusted name",
+            "patient_phone": "9999999999",
+            "patient_email": "attacker@example.com",
+            "date": "2030-01-15",
+            "slot": "10:00 AM",
+            "mode": "Video",
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["patient_name"] == "Asha"
+    assert created.json()["patient_phone"] == "8904613730"
+    assert created.json()["patient_email"] == "asha@example.com"
+    assert created.json()["id"] in {row["id"] for row in home_bookings(client)}
+
+
 def test_case2_newly_registered_doctor_appointment_is_visible(client):
     doctor = register_new_doctor(client)
     assert doctor["id"] == "doc-2", "new doctor id must be derived from the DB"

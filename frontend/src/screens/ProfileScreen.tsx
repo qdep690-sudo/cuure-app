@@ -154,7 +154,13 @@ const ProfileScreen = () => {
       setProfileError("Phone number must contain exactly 10 digits.");
       return;
     }
-    enterAsPatient({ name, phone });
+    enterAsPatient({
+      id: session?.role === "patient" ? session.id : undefined,
+      email: session?.role === "patient" ? session.email : undefined,
+      accessToken: session?.role === "patient" ? session.accessToken : undefined,
+      name,
+      phone,
+    });
     setProfileVisible(false);
   };
 

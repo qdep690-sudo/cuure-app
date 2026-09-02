@@ -36,7 +36,7 @@ export const getAvailableSlots = async (
   return slots;
 };
 
-export const createBooking = async (payload: CreateBookingPayload) => {
+export const createBooking = async (payload: CreateBookingPayload, accessToken?: string) => {
   logger.info("booking", "Creating booking", {
     doctorId: payload.doctorId,
     doctorName: payload.doctorName,
@@ -54,7 +54,10 @@ export const createBooking = async (payload: CreateBookingPayload) => {
   const url = `${API_ROOT_URL}/api/bookings`;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
     body: JSON.stringify({
       doctor_id: resolvedDoctorId,
       patient_name: payload.patientName.trim(),

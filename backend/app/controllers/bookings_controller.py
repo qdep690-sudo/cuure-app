@@ -4,7 +4,7 @@ from typing import List, Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.auth import ADMIN_ROLE, PATIENT_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_provider, get_optional_current_provider, get_optional_current_admin, require_provider_self
@@ -51,6 +51,14 @@ def _same_patient_identity(row: AppointmentRequest, phone: str | None, email: st
     if email_claim and row_email and email_claim == row_email:
         return True
     return False
+
+
+def _patient_booking_identity(patient: Patient) -> tuple[str, str, str]:
+    return (
+        patient.name.strip(),
+        (patient.phone_no or "").strip(),
+        _normalized_email(patient.email or ""),
+    )
 
 
 def _to_booking_out(row: AppointmentRequest) -> AppointmentRequestOut:
@@ -136,6 +144,7 @@ def create_booking(
     payload: AppointmentRequestCreate,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
+    current: Optional[CurrentProvider] = Depends(get_optional_current_provider),
 ):
     logger.info(
         "Create booking doctor=%s date=%s slot=%s mode=%s patient=%s",
@@ -170,12 +179,19 @@ def create_booking(
         )
         raise HTTPException(status_code=409, detail="This slot is already booked")
 
-    patient_email = (payload.patient_email or "").strip()
+    patient_email = (payload.patient_email or "").strip().lower()
+    patient_name = payload.patient_name.strip()
+    patient_phone = payload.patient_phone.strip()
+    if current and current.role == PATIENT_ROLE:
+        patient = db.get(Patient, current.id)
+        if not patient:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Patient account not found")
+        patient_name, patient_phone, patient_email = _patient_booking_identity(patient)
 
     booking = AppointmentRequest(
         doctor_id=payload.doctor_id,
-        patient_name=payload.patient_name.strip(),
-        patient_phone=payload.patient_phone.strip(),
+        patient_name=patient_name,
+        patient_phone=patient_phone,
         patient_email=patient_email,
         date=payload.date,
         slot=payload.slot,
@@ -196,7 +212,7 @@ def create_booking(
             doctor_email=(doctor.email or "").strip(),
             doctor_name=doctor.name,
             patient_email=patient_email,
-            patient_name=payload.patient_name.strip(),
+            patient_name=patient_name,
             date=str(payload.date),
             slot=payload.slot,
             mode=mode_label,
@@ -259,7 +275,10 @@ def list_bookings(
         if digits:
             filters.append(AppointmentRequest.patient_phone.like(f"%{digits[-10:]}"))
     if patient.email:
-        filters.append(AppointmentRequest.patient_email.ilike(patient.email))
+        filters.append(
+            func.lower(func.trim(AppointmentRequest.patient_email))
+            == patient.email.strip().lower()
+        )
     
     if not filters:
         logger.warning("Patient %s has no booking identifiers", current.id)
@@ -313,7 +332,6 @@ def update_booking(
     provider_only_change = any(
         getattr(payload, field) is not None
         for field in (
-            "outcome",
             "outcome_note",
             "doctor_note",
             "doctor_media_url",
@@ -328,15 +346,20 @@ def update_booking(
                 detail="Only the assigned doctor can add clinical updates",
             )
     else:
-        # Public patient actions (reschedule/cancel) must prove booking ownership by phone or email.
-        if not current and not _same_patient_identity(
-            booking,
-            payload.patient_phone,
-            payload.patient_email,
-        ):
+        if current and current.role == PATIENT_ROLE:
+            patient = db.get(Patient, current.id)
+            owns_booking = patient is not None and _same_patient_identity(
+                booking, patient.phone_no, patient.email
+            )
+        else:
+            # Legacy unauthenticated patient actions must prove ownership by supplied identity.
+            owns_booking = not current and _same_patient_identity(
+                booking, payload.patient_phone, payload.patient_email
+            )
+        if not owns_booking:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Provide the booking phone or email to modify this appointment",
+                detail="You can only modify your own appointment",
             )
 
     if payload.outcome is not None:

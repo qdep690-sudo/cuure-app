@@ -20,9 +20,34 @@ export type GoogleAuthenticatedIdentity = {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   title: string;
   access_token: string;
 };
+
+export type PatientAuthData = {
+  name?: string;
+  email?: string;
+  phone: string;
+  password: string;
+};
+
+const patientAuth = async (path: string, data: PatientAuthData) => {
+  const res = await fetch(`${API_ROOT_URL}/api/patients/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(errorMessage(body, "Patient authentication failed"));
+  return body as GoogleAuthenticatedIdentity;
+};
+
+export const registerPatient = (data: Required<Pick<PatientAuthData, "name" | "email">> & Omit<PatientAuthData, "name" | "email">) =>
+  patientAuth("register", data);
+
+export const loginPatient = (data: Omit<PatientAuthData, "name">) =>
+  patientAuth("login", data);
 
 export type DoctorBooking = {
   id: number;

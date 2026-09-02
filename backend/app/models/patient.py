@@ -12,6 +12,7 @@ class Patient(Base):
     phone_no = Column(String, nullable=False)
     symptoms = Column(String, nullable=True)
     address = Column(String, nullable=True)
+    password_hash = Column(String, nullable=True)
 
     # OAuth authentication fields
     auth_provider = Column(String, default="password", index=True)  # "password" or "google"

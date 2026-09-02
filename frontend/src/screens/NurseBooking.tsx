@@ -171,7 +171,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
         mode: careLocation,
         careNeeds: careNeedLabels.join(", "),
         carePackage,
-      });
+      }, session?.role === "patient" ? session.accessToken : undefined);
       setConfirmed(true);
     } catch (error: any) {
       notify(
