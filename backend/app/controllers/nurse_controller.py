@@ -2,13 +2,15 @@ from datetime import date as date_cls, datetime, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.core.auth import CARE_ROLE, CurrentProvider, get_current_provider, require_provider_self
+from app.core.auth import ADMIN_ROLE, PATIENT_ROLE, CARE_ROLE, CurrentProvider, get_current_provider, get_optional_current_admin, get_optional_current_provider, require_provider_self
 from app.core.logging_config import get_logger
 from app.core.timeutils import ensure_not_past_date
 from app.db.database import get_db
 from app.models.nurse import Nurse
+from app.models.patient import Patient
 from app.models.nurse_booking import NurseBooking
 from app.schemas.nurse import (
     NursesResponse,
@@ -221,25 +223,74 @@ def list_bookings_for_nurse(
 
 @router.get("/nurse-bookings", response_model=List[NurseBookingOut])
 def list_patient_nurse_bookings(
-    phone: Optional[str] = Query(None),
-    email: Optional[str] = Query(None),
     db: Session = Depends(get_db),
+    admin: Optional[CurrentProvider] = Depends(get_optional_current_admin),
+    current: Optional[CurrentProvider] = Depends(get_optional_current_provider),
 ):
-    logger.info("Listing nurse bookings phone=%s email=%s", phone, email)
-    q = db.query(NurseBooking)
-    if phone and phone.strip():
-        q = q.filter(NurseBooking.patient_phone == phone.strip())
-    elif email and email.strip():
-        q = q.filter(NurseBooking.patient_email == email.strip())
-    else:
-        logger.warning("No phone or email provided for nurse bookings list")
-        return []
+    """List nurse bookings for authenticated patient or admin.
     
-    rows = (
-        q.order_by(NurseBooking.date.desc(), NurseBooking.created_at.desc())
-        .all()
-    )
-    logger.info("Found %s nurse bookings", len(rows))
+    - Admin (with valid token): Returns all nurse bookings for all patients
+    - Authenticated patient: Returns only their own nurse bookings
+    - Unauthenticated: Returns 401 Unauthorized
+    
+    Patient identity derived from JWT, never from query parameters.
+    """
+    logger.info("Listing nurse bookings admin=%s current=%s", admin.id if admin else "none", f"{current.role}:{current.id}" if current else "none")
+    
+    # Admin can list all nurse bookings
+    if admin and admin.role == ADMIN_ROLE:
+        logger.info("Admin user %s listing all nurse bookings", admin.id)
+        q = db.query(NurseBooking)
+        rows = q.order_by(NurseBooking.date.desc(), NurseBooking.created_at.desc()).all()
+        logger.info("Found %s nurse bookings (admin access)", len(rows))
+        return [
+            {
+                **{c.name: getattr(row, c.name) for c in row.__table__.columns},
+                "nurse_name": row.nurse.name if row.nurse else "",
+            }
+            for row in rows
+        ]
+    
+    # Non-admin MUST be authenticated as a patient
+    if not current or current.role != PATIENT_ROLE:
+        logger.warning("Nurse booking list requested without patient authentication")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    # Load patient from database to get their phone/email
+    patient = db.query(Patient).filter(Patient.id == current.id).first()
+    if not patient:
+        logger.warning("Patient %s not found in database", current.id)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Patient account not found",
+        )
+    
+    # Query nurse bookings for this authenticated patient only
+    logger.info("Authenticated patient %s (%s / %s) requesting nurse bookings", 
+                current.id, patient.phone_no or "-", patient.email or "-")
+    
+    q = db.query(NurseBooking)
+    filters = []
+    
+    # Match by phone or email
+    if patient.phone_no:
+        filters.append(NurseBooking.patient_phone == patient.phone_no)
+    if patient.email:
+        filters.append(NurseBooking.patient_email == patient.email)
+    
+    if not filters:
+        logger.warning("Patient %s has no booking identifiers", current.id)
+        return []
+
+    q = q.filter(or_(*filters))
+    
+    rows = q.order_by(NurseBooking.date.desc(), NurseBooking.created_at.desc()).all()
+    logger.info("Found %s nurse bookings for patient %s", len(rows), current.id)
+    
     return [
         {
             **{c.name: getattr(row, c.name) for c in row.__table__.columns},

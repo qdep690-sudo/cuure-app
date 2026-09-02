@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
@@ -100,6 +100,7 @@ function ConfiguredGoogleButton({
   setLoading: (v: boolean) => void;
   clientIds: { web: string; android: string; ios: string };
 }) {
+  const exchangedCodeRef = useRef<string | null>(null);
   const redirectUri = AuthSession.makeRedirectUri({
     scheme: "cuureapp",
     path: "oauthredirect",
@@ -132,6 +133,9 @@ function ConfiguredGoogleButton({
         if (platform !== "web" && platform !== "android" && platform !== "ios") {
           throw new Error("Google sign-in is not supported on this platform");
         }
+        if (exchangedCodeRef.current === code) return;
+
+        exchangedCodeRef.current = code;
 
         await onSuccess({ code, codeVerifier, platform });
       } catch (e: any) {
