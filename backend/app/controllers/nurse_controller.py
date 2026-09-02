@@ -292,7 +292,9 @@ def list_patient_nurse_bookings(
     
     # Match by phone or email
     if patient.phone_no:
-        filters.append(NurseBooking.patient_phone.like(f"%{_phone_digits(patient.phone_no)[-10:]}"))
+        digits = _phone_digits(patient.phone_no)
+        if digits:
+            filters.append(NurseBooking.patient_phone.like(f"%{digits[-10:]}"))
     if patient.email:
         filters.append(
             func.lower(func.trim(NurseBooking.patient_email))
