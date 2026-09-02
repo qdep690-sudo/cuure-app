@@ -19,6 +19,7 @@ from app.db.database import Base, get_db  # noqa: E402
 from app.models import doctor as _doctor_model  # noqa: E402,F401
 from app.models import nurse as _nurse_model  # noqa: E402,F401
 from app.models import patient as _patient_model  # noqa: E402,F401
+from app.models.patient import Patient  # noqa: E402
 
 
 @pytest.fixture()
@@ -42,6 +43,7 @@ def client():
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    app.state.testing_session = testing_session
     with TestClient(app) as test_client:
         yield test_client
     Base.metadata.drop_all(bind=engine)
@@ -90,6 +92,41 @@ def test_google_callback_returns_existing_google_account(exchange, client):
     assert first.status_code == 200
     assert second.status_code == 200
     assert second.json()["id"] == first.json()["id"]
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_links_existing_same_role_patient(exchange, client):
+    db = client.app.state.testing_session()
+    patient = Patient(
+        name="Existing Patient",
+        email="member@example.com",
+        age=30,
+        phone_no="9000000000",
+        auth_provider="password",
+    )
+    db.add(patient)
+    db.commit()
+    patient_id = patient.id
+    db.close()
+
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-existing-patient",
+        email="member@example.com",
+        name="Existing Patient",
+        email_verified=True,
+    )
+
+    response = client.post("/api/auth/google/callback", json=callback_payload())
+
+    assert response.status_code == 200, response.text
+    assert response.json()["id"] == str(patient_id)
+
+    db = client.app.state.testing_session()
+    linked_patient = db.get(Patient, patient_id)
+    assert linked_patient.google_id == "google-subject-existing-patient"
+    assert linked_patient.auth_provider == "google"
+    assert linked_patient.google_email_verified == 1
+    db.close()
 
 
 @patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")

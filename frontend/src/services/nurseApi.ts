@@ -114,15 +114,14 @@ const mapNurseBooking = (b: any): NurseBooking => ({
   created_at: String(b.created_at ?? ""),
 });
 
-export const getNurseBookings = async (opts?: {
-  phone?: string;
-  email?: string;
-}): Promise<NurseBooking[]> => {
+export const getNurseBookings = async (accessToken?: string): Promise<NurseBooking[]> => {
   // Patient identity is now determined server-side from the JWT token.
   // Query parameters (phone/email) are no longer used for authorization.
   const url = `${API_ROOT_URL}/api/nurse-bookings`;
   logger.info("nurseBooking", `→ GET bookings (authenticated)`);
-  const res = await fetch(url);
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const res = await fetch(url, { headers });
   const body = await res.json();
   if (!res.ok) {
     logger.error("nurseBooking", `List failed: ${body?.detail ?? res.status}`);

@@ -76,13 +76,14 @@ export default function AppointmentsHistoryScreen() {
   const [query, setQuery] = useState("");
 
   const phone = session?.role === "patient" ? session.phone : "";
+  const accessToken = session?.role === "patient" ? session.accessToken : undefined;
 
   const load = useCallback(async () => {
     setError(null);
     try {
       const [bookingRows, nurseBookingRows, rxRows] = await Promise.all([
-        getPatientBookings(phone ? { phone } : undefined),
-        getNurseBookings(phone ? { phone } : undefined),
+        getPatientBookings(accessToken),
+        getNurseBookings(accessToken),
         prescriptionApi.getAll(phone ? { phone } : undefined),
       ]);
       setBookings(bookingRows);
@@ -94,7 +95,7 @@ export default function AppointmentsHistoryScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [phone]);
+  }, [phone, accessToken]);
 
   useFocusEffect(
     useCallback(() => {
