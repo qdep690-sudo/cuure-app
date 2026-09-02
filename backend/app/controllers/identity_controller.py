@@ -253,16 +253,35 @@ def _account_for_google_id(db: Session, role: str, google_id: str):
 def _account_for_email_in_role(db: Session, role: str, email: str):
     """Find an account with the given email in the same role."""
     model = {"patient": Patient, "doctor": Doctor, "care": Nurse}[role]
-    return db.query(model).filter(func.lower(model.email) == func.lower(email)).first()
+    normalized_email = email.strip().lower()
+    return (
+        db.query(model)
+        .filter(func.lower(func.trim(model.email)) == normalized_email)
+        .first()
+    )
 
 
 def _email_is_claimed_by_different_role(db: Session, role: str, email: str) -> bool:
     """Check if email is claimed by a DIFFERENT role."""
+    normalized_email = email.strip().lower()
     other_models = {"patient": (Doctor, Nurse), "doctor": (Patient, Nurse), "care": (Patient, Doctor)}[role]
     for model in other_models:
-        if db.query(model.id).filter(func.lower(model.email) == func.lower(email)).first():
+        if (
+            db.query(model.id)
+            .filter(func.lower(func.trim(model.email)) == normalized_email)
+            .first()
+        ):
             return True
     return False
+
+
+def _google_id_is_claimed_by_different_role(db: Session, role: str, google_id: str) -> bool:
+    """Google subjects are globally owned by one Cuure account role."""
+    other_models = {"patient": (Doctor, Nurse), "doctor": (Patient, Nurse), "care": (Patient, Doctor)}[role]
+    return any(
+        db.query(model.id).filter(model.google_id == google_id).first()
+        for model in other_models
+    )
 
 
 @router.post("/auth/google/callback", response_model=AuthenticatedIdentityOut)
@@ -296,6 +315,16 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
         if payload.role == "doctor":
             return _authenticated(_doctor_identity(existing))
         return _authenticated(_nurse_identity(existing))
+
+    # A verified Google subject cannot be linked to another account role.
+    if _google_id_is_claimed_by_different_role(db, payload.role, identity.google_id):
+        logger.warning(
+            "Google ID already linked to a different role (requested=%s)", payload.role
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This Google account is already linked to a different account role.",
+        )
 
     # Check if email exists in the SAME role (existing account without Google link)
     account_same_role = _account_for_email_in_role(db, payload.role, identity.email)

@@ -19,6 +19,7 @@ from app.db.database import Base, get_db  # noqa: E402
 from app.models import doctor as _doctor_model  # noqa: E402,F401
 from app.models import nurse as _nurse_model  # noqa: E402,F401
 from app.models import patient as _patient_model  # noqa: E402,F401
+from app.models.doctor import Doctor  # noqa: E402
 from app.models.patient import Patient  # noqa: E402
 
 
@@ -127,6 +128,73 @@ def test_google_callback_links_existing_same_role_patient(exchange, client):
     assert linked_patient.auth_provider == "google"
     assert linked_patient.google_email_verified == 1
     db.close()
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_links_sushmita_patient_despite_cross_role_email_duplicate(exchange, client):
+    email = "sushmithagowda712@gmail.com"
+    db = client.app.state.testing_session()
+    patient = Patient(
+        name="Sushmita",
+        email=f" {email.upper()} ",
+        age=30,
+        phone_no="9000000000",
+        auth_provider="password",
+    )
+    doctor = Doctor(
+        id="doc-sushmita-duplicate",
+        name="Dr Duplicate",
+        email=email,
+        specialization="General Physician",
+    )
+    db.add_all([patient, doctor])
+    db.commit()
+    patient_id = patient.id
+    db.close()
+
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-sushmita",
+        email=email,
+        name="Sushmita",
+        email_verified=True,
+    )
+
+    response = client.post("/api/auth/google/callback", json=callback_payload("patient"))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["id"] == str(patient_id)
+
+    db = client.app.state.testing_session()
+    linked_patient = db.get(Patient, patient_id)
+    assert linked_patient.google_id == "google-subject-sushmita"
+    db.close()
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_rejects_google_id_linked_to_different_role(exchange, client):
+    db = client.app.state.testing_session()
+    doctor = Doctor(
+        id="doc-google-owner",
+        name="Dr Google",
+        email="doctor@example.com",
+        specialization="General Physician",
+        google_id="google-subject-doctor",
+    )
+    db.add(doctor)
+    db.commit()
+    db.close()
+
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-doctor",
+        email="member@example.com",
+        name="Cuure Member",
+        email_verified=True,
+    )
+
+    response = client.post("/api/auth/google/callback", json=callback_payload("patient"))
+
+    assert response.status_code == 409
+    assert "different account role" in response.json()["detail"]
 
 
 @patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
