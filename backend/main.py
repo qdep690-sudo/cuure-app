@@ -150,6 +150,9 @@ def _ensure_required_columns():
                     "ALTER TABLE patients ADD COLUMN phone_no VARCHAR NOT NULL DEFAULT ''"
                 ))
                 added.append("patients.phone_no")
+            if "password_hash" not in patient_cols:
+                conn.execute(text("ALTER TABLE patients ADD COLUMN password_hash VARCHAR"))
+                added.append("patients.password_hash")
 
         if "appointment_requests" in tables:
             appt_columns = {col["name"] for col in inspector.get_columns("appointment_requests")}

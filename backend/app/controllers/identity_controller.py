@@ -33,6 +33,7 @@ class IdentityOut(BaseModel):
     id: str
     name: str
     email: str = ""
+    phone: str = ""
     title: str = ""  # specialization or Nurse/Caretaker
 
 
@@ -190,6 +191,34 @@ class PatientDataDeletionResponse(BaseModel):
     deleted_nurse_bookings: int
 
 
+class PatientRegisterRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    email: Optional[str] = Field(default="", max_length=120)
+    phone: str = Field(min_length=10, max_length=20)
+    password: str = Field(min_length=6, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value):
+        return (value or "").strip().lower()
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value):
+        return value.strip()
+
+
+class PatientLoginRequest(BaseModel):
+    email: Optional[str] = Field(default="", max_length=120)
+    phone: Optional[str] = Field(default="", max_length=20)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value):
+        return (value or "").strip().lower()
+
+
 def _doctor_identity(d: Doctor) -> IdentityOut:
     return IdentityOut(
         role="doctor",
@@ -216,6 +245,7 @@ def _patient_identity(patient: Patient) -> IdentityOut:
         id=str(patient.id),
         name=patient.name,
         email=patient.email or "",
+        phone=patient.phone_no or "",
         title="Patient",
     )
 
@@ -306,6 +336,8 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
         )
         raise HTTPException(status_code=status_code, detail="Google authentication failed") from error
 
+    identity_email = _normalized_email(identity.email)
+
     # Check if already linked via this Google ID
     existing = _account_for_google_id(db, payload.role, identity.google_id)
     if existing:
@@ -327,7 +359,7 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
         )
 
     # Check if email exists in the SAME role (existing account without Google link)
-    account_same_role = _account_for_email_in_role(db, payload.role, identity.email)
+    account_same_role = _account_for_email_in_role(db, payload.role, identity_email)
     if account_same_role:
         # Link Google to existing account of the same role
         logger.info("Google email %s matches existing %s account %s - linking Google auth", 
@@ -346,7 +378,7 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
         return _authenticated(_nurse_identity(account_same_role))
 
     # Check if email exists in a DIFFERENT role
-    if _email_is_claimed_by_different_role(db, payload.role, identity.email):
+    if _email_is_claimed_by_different_role(db, payload.role, identity_email):
         logger.warning("Google email %s already used for different role (requested=%s)", 
                       identity.email, payload.role)
         raise HTTPException(
@@ -359,7 +391,7 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
     if payload.role == "patient":
         account = Patient(
             name=identity.name or "Cuure Member",
-            email=identity.email,
+            email=identity_email,
             age=0,
             phone_no="",
             auth_provider="google",
@@ -410,6 +442,69 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
         ) from error
     db.refresh(account)
     return _authenticated(account_identity(account))
+
+
+def _patient_by_login(db: Session, email: str, phone: str) -> Optional[Patient]:
+    normalized_email = _normalized_email(email)
+    normalized_phone = _normalized_phone(phone)
+    query = db.query(Patient)
+    if normalized_email:
+        patient = query.filter(func.lower(func.trim(Patient.email)) == normalized_email).first()
+        if patient:
+            return patient
+    if normalized_phone:
+        for patient in query.all():
+            if _normalized_phone(patient.phone_no) == normalized_phone:
+                return patient
+    return None
+
+
+@router.post("/patients/register", response_model=AuthenticatedIdentityOut, status_code=status.HTTP_201_CREATED)
+def register_patient(payload: PatientRegisterRequest, db: Session = Depends(get_db)):
+    normalized_phone = _normalized_phone(payload.phone)
+    if len(normalized_phone) != 10:
+        raise HTTPException(status_code=400, detail="Phone number must contain 10 digits")
+    existing = _patient_by_login(db, payload.email, normalized_phone)
+    if existing:
+        if existing.password_hash:
+            raise HTTPException(status_code=409, detail="Patient account already exists")
+        existing.name = payload.name
+        existing.email = payload.email
+        existing.phone_no = normalized_phone
+        existing.password_hash = hash_password(payload.password)
+        existing.auth_provider = "password"
+        db.commit()
+        db.refresh(existing)
+        return _authenticated(_patient_identity(existing))
+
+    account = Patient(
+        name=payload.name,
+        email=payload.email,
+        age=0,
+        phone_no=normalized_phone,
+        password_hash=hash_password(payload.password),
+        auth_provider="password",
+    )
+    db.add(account)
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Patient account already exists") from error
+    db.refresh(account)
+    return _authenticated(_patient_identity(account))
+
+
+@router.post("/patients/login", response_model=AuthenticatedIdentityOut)
+def login_patient(payload: PatientLoginRequest, db: Session = Depends(get_db)):
+    patient = _patient_by_login(db, payload.email, payload.phone)
+    if not patient:
+        raise HTTPException(status_code=404, detail="No patient account found")
+    if not patient.password_hash:
+        raise HTTPException(status_code=409, detail="Patient account needs password setup")
+    if not verify_password(payload.password, patient.password_hash):
+        raise HTTPException(status_code=401, detail="Incorrect email, phone, or password")
+    return _authenticated(_patient_identity(patient))
 
 
 @router.get("/identity/resolve", response_model=IdentityResolveResponse)

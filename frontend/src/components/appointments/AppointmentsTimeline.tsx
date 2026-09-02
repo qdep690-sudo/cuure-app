@@ -85,7 +85,7 @@ export default function AppointmentsTimeline({ items, onUpdated }: Props) {
         marked_by: "patient",
         outcome_note: "",
         ...(session?.role === "patient" && session.phone ? { patient_phone: session.phone } : {}),
-      });
+      }, { accessToken: session?.role === "patient" ? session.accessToken : undefined });
       onUpdated();
     } catch (e: any) {
       Alert.alert("Could not update", e?.message ?? "Try again");

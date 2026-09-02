@@ -20,6 +20,7 @@ import type { PatientBooking } from "../services/bookingApi";
 import { getAvailableSlots, updateBooking } from "../services/bookingApi";
 import { API_ROOT_URL } from "../services/apiConfig";
 import { colors, radii } from "../styles/colors";
+import { useSession } from "../context/SessionContext";
 
 const DAYS_TO_SHOW = 14;
 
@@ -55,6 +56,7 @@ export default function RescheduleScreen() {
     useNavigation<NativeStackNavigationProp<HomeStackParamList, "Reschedule">>();
   const route = useRoute<RouteProp<HomeStackParamList, "Reschedule">>();
   const booking = route.params.booking as PatientBooking;
+  const { session } = useSession();
 
   const dates = useMemo(() => buildUpcomingDates(), []);
   const initialDate =
@@ -147,7 +149,7 @@ export default function RescheduleScreen() {
         ...(booking.symptoms?.trim()
           ? { symptoms: booking.symptoms.trim() }
           : {}),
-      });
+      }, { accessToken: session?.role === "patient" ? session.accessToken : undefined });
       notify(
         "Rescheduled",
         "Your appointment was updated. The doctor will see this on their bookings."

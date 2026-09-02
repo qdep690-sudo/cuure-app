@@ -100,7 +100,7 @@ export default function UpcomingAppointmentCard() {
         outcome: "patient_no_show",
         marked_by: "patient",
         ...(phone ? { patient_phone: phone } : {}),
-      }).then(() => {
+      }, { accessToken }).then(() => {
         setBooking(null);
         load();
       });

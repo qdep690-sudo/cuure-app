@@ -2,7 +2,7 @@ from datetime import date as date_cls, datetime, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.auth import ADMIN_ROLE, PATIENT_ROLE, CARE_ROLE, CurrentProvider, get_current_provider, get_optional_current_admin, get_optional_current_provider, require_provider_self
@@ -22,6 +22,10 @@ from app.services.mailer import send_booking_confirmation_emails
 
 router = APIRouter(prefix="/api", tags=["nurses"])
 logger = get_logger("nurses")
+
+
+def _phone_digits(value: str) -> str:
+    return "".join(ch for ch in str(value or "") if ch.isdigit())
 
 
 def _map_nurse(n: Nurse) -> dict:
@@ -118,6 +122,7 @@ def create_nurse_booking(
     payload: NurseBookingCreate,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
+    current: Optional[CurrentProvider] = Depends(get_optional_current_provider),
 ):
     logger.info(
         "Create nurse booking nurse=%s date=%s slot=%s mode=%s",
@@ -150,12 +155,21 @@ def create_nurse_booking(
     if existing:
         raise HTTPException(status_code=409, detail="This slot is already booked")
 
-    patient_email = (payload.patient_email or "").strip()
+    patient_email = (payload.patient_email or "").strip().lower()
+    patient_name = payload.patient_name.strip()
+    patient_phone = payload.patient_phone.strip()
+    if current and current.role == PATIENT_ROLE:
+        patient = db.get(Patient, current.id)
+        if not patient:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Patient account not found")
+        patient_name = patient.name.strip()
+        patient_phone = (patient.phone_no or "").strip()
+        patient_email = (patient.email or "").strip().lower()
 
     booking = NurseBooking(
         nurse_id=payload.nurse_id,
-        patient_name=payload.patient_name.strip(),
-        patient_phone=payload.patient_phone.strip(),
+        patient_name=patient_name,
+        patient_phone=patient_phone,
         patient_email=patient_email,
         date=payload.date,
         slot=payload.slot,
@@ -181,7 +195,7 @@ def create_nurse_booking(
             doctor_email=(nurse.email or "").strip(),
             doctor_name=f"{nurse.name} ({nurse.role})",
             patient_email=patient_email,
-            patient_name=payload.patient_name.strip(),
+            patient_name=patient_name,
             date=str(payload.date),
             slot=payload.slot,
             mode=f"{payload.mode} · {package_label}"
@@ -278,9 +292,12 @@ def list_patient_nurse_bookings(
     
     # Match by phone or email
     if patient.phone_no:
-        filters.append(NurseBooking.patient_phone == patient.phone_no)
+        filters.append(NurseBooking.patient_phone.like(f"%{_phone_digits(patient.phone_no)[-10:]}"))
     if patient.email:
-        filters.append(NurseBooking.patient_email == patient.email)
+        filters.append(
+            func.lower(func.trim(NurseBooking.patient_email))
+            == patient.email.strip().lower()
+        )
     
     if not filters:
         logger.warning("Patient %s has no booking identifiers", current.id)

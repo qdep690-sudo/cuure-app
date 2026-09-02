@@ -16,6 +16,8 @@ import {
   registerDoctor,
   registerNurse,
   loginDoctor,
+  loginPatient,
+  registerPatient,
   googleCallback,
   DoctorPasswordUnsupportedError,
   type ProviderRole,
@@ -174,17 +176,19 @@ const ContinueAsScreen = () => {
         if (password !== confirmPassword) throw new Error("Passwords do not match");
 
         if (role === "patient") {
-          const passwordHash = await hashLocalPassword(password);
-          const account: LocalAuthAccount = {
-            role,
+          const identity = await registerPatient({
             name: name.trim(),
             email: emailKey,
             phone: phone.trim(),
-            passwordHash,
-            authProvider: "password",
-          };
-          persistAccounts([...accounts, account]);
-          enterAsPatient({ name: account.name, phone: account.phone });
+            password,
+          });
+          enterAsPatient({
+            id: identity.id,
+            name: identity.name,
+            email: identity.email,
+            phone: identity.phone,
+            accessToken: identity.access_token,
+          });
           return;
         }
 
@@ -221,6 +225,37 @@ const ContinueAsScreen = () => {
       }
 
       const account = findExisting(role, emailKey, phone);
+
+      if (role === "patient") {
+        let identity;
+        try {
+          identity = await loginPatient({
+            email: emailKey,
+            phone: phone.trim(),
+            password,
+          });
+        } catch (error: any) {
+          const message = String(error?.message ?? "");
+          if (!message.includes("No patient account found") && !message.includes("password setup")) {
+            throw error;
+          }
+          // Migrate accounts created by the former local-only patient auth flow.
+          identity = await registerPatient({
+            name: account?.name || name.trim() || "Cuure Member",
+            email: emailKey,
+            phone: phone.trim(),
+            password,
+          });
+        }
+        enterAsPatient({
+          id: identity.id,
+          name: identity.name,
+          email: identity.email,
+          phone: identity.phone,
+          accessToken: identity.access_token,
+        });
+        return;
+      }
 
       if (role === "doctor") {
         // Doctors registered on this platform authenticate against the backend.
@@ -387,7 +422,7 @@ const ContinueAsScreen = () => {
         id: identity.id,
         name: identity.name,
         email: identity.email,
-        phone: phone.trim(),
+        phone: identity.phone || phone.trim(),
         accessToken: identity.access_token,
       });
       return;
