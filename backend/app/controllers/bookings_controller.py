@@ -7,11 +7,12 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Qu
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.auth import CurrentProvider, DOCTOR_ROLE, get_current_provider, get_optional_current_provider, require_provider_self
+from app.core.auth import ADMIN_ROLE, PATIENT_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_provider, get_optional_current_provider, get_optional_current_admin, require_provider_self
 from app.core.logging_config import get_logger
 from app.core.timeutils import ensure_not_past_date
 from ..db.database import get_db
 from ..models.doctor import Doctor
+from ..models.patient import Patient
 from ..models.AppointmentRequest import AppointmentRequest
 from ..schemas.Appointment import (
     ALLOWED_OUTCOMES,
@@ -205,28 +206,69 @@ def create_booking(
 
 @router.get("/bookings", response_model=List[AppointmentRequestOut])
 def list_bookings(
-    phone: Optional[str] = Query(None, description="Filter by patient phone"),
-    email: Optional[str] = Query(None, description="Filter by patient email"),
     db: Session = Depends(get_db),
+    admin: Optional[CurrentProvider] = Depends(get_optional_current_admin),
+    current: Optional[CurrentProvider] = Depends(get_optional_current_provider),
 ):
-    """List appointments (past + upcoming). Optional phone/email filters for a patient."""
-    logger.info("Listing bookings phone=%s email=%s", phone or "-", email or "-")
+    """List appointments for authenticated patient or admin.
+    
+    - Admin (with valid token): Returns all bookings for all patients
+    - Authenticated patient: Returns only their own bookings
+    - Unauthenticated: Returns 401 Unauthorized
+    
+    Patient identity derived from JWT, never from query parameters.
+    """
+    logger.info("Listing bookings admin=%s current=%s", admin.id if admin else "none", f"{current.role}:{current.id}" if current else "none")
+    
+    # Admin can list all bookings
+    if admin and admin.role == ADMIN_ROLE:
+        logger.info("Admin user %s listing all bookings", admin.id)
+        q = db.query(AppointmentRequest).options(joinedload(AppointmentRequest.doctor))
+        rows = q.order_by(AppointmentRequest.date.desc(), AppointmentRequest.created_at.desc()).all()
+        logger.info("Found %s bookings (admin access)", len(rows))
+        return [_to_booking_out(r) for r in rows]
+    
+    # Non-admin MUST be authenticated as a patient
+    if not current or current.role != PATIENT_ROLE:
+        logger.warning("Booking list requested without patient authentication")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    # Load patient from database to get their phone/email
+    patient = db.query(Patient).filter(Patient.id == current.id).first()
+    if not patient:
+        logger.warning("Patient %s not found in database", current.id)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Patient account not found",
+        )
+    
+    # Query bookings for this authenticated patient only
+    logger.info("Authenticated patient %s (%s / %s) requesting bookings", 
+                current.id, patient.phone_no or "-", patient.email or "-")
+    
     q = db.query(AppointmentRequest).options(joinedload(AppointmentRequest.doctor))
-
-    # Phone and email identify the same patient, so either match should return the booking.
     filters = []
-    digits = _phone_digits(phone)
-    if digits:
-        filters.append(AppointmentRequest.patient_phone.like(f"%{digits[-10:]}"))
-    elif phone and phone.strip():
-        filters.append(AppointmentRequest.patient_phone == phone.strip())
-    if email and email.strip():
-        filters.append(AppointmentRequest.patient_email.ilike(email.strip()))
-    if filters:
-        q = q.filter(or_(*filters))
+    
+    # Match by phone (last 10 digits) or email
+    if patient.phone_no:
+        digits = _phone_digits(patient.phone_no)
+        if digits:
+            filters.append(AppointmentRequest.patient_phone.like(f"%{digits[-10:]}"))
+    if patient.email:
+        filters.append(AppointmentRequest.patient_email.ilike(patient.email))
+    
+    if not filters:
+        logger.warning("Patient %s has no booking identifiers", current.id)
+        return []
 
+    q = q.filter(or_(*filters))
+    
     rows = q.order_by(AppointmentRequest.date.desc(), AppointmentRequest.created_at.desc()).all()
-    logger.info("Found %s bookings", len(rows))
+    logger.info("Found %s bookings for patient %s", len(rows), current.id)
     return [_to_booking_out(r) for r in rows]
 
 

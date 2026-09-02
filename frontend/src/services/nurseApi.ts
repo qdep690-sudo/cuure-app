@@ -118,12 +118,10 @@ export const getNurseBookings = async (opts?: {
   phone?: string;
   email?: string;
 }): Promise<NurseBooking[]> => {
-  const params = new URLSearchParams();
-  if (opts?.phone?.trim()) params.set("phone", opts.phone.trim());
-  if (opts?.email?.trim()) params.set("email", opts.email.trim());
-  const qs = params.toString();
-  const url = `${API_ROOT_URL}/api/nurse-bookings${qs ? `?${qs}` : ""}`;
-  logger.info("nurseBooking", `→ GET bookings ${qs || "(all)"}`);
+  // Patient identity is now determined server-side from the JWT token.
+  // Query parameters (phone/email) are no longer used for authorization.
+  const url = `${API_ROOT_URL}/api/nurse-bookings`;
+  logger.info("nurseBooking", `→ GET bookings (authenticated)`);
   const res = await fetch(url);
   const body = await res.json();
   if (!res.ok) {

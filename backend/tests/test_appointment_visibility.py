@@ -19,8 +19,10 @@ from app.controllers import bookings_controller  # noqa: E402
 from app.controllers.availability_controller import router as availability_router  # noqa: E402
 from app.controllers.bookings_controller import router as bookings_router  # noqa: E402
 from app.controllers.identity_controller import router as identity_router  # noqa: E402
+from app.core.security import create_access_token  # noqa: E402
 from app.db.database import Base, get_db  # noqa: E402
 from app.models.doctor import Doctor  # noqa: E402
+from app.models.patient import Patient  # noqa: E402
 from app.models import doctor_slot as _doctor_slot_model  # noqa: E402,F401
 from app.models import nurse as _nurse_model  # noqa: E402,F401
 from app.models import nurse_booking as _nurse_booking_model  # noqa: E402,F401
@@ -58,8 +60,20 @@ def client():
         available_from=time(9, 0),
         available_to=time(19, 0),
     )
+    
+    # Create a seeded patient for testing
+    patient = Patient(
+        id=1,
+        name="Asha",
+        email="asha@example.com",
+        age=30,
+        phone_no="8904613730",
+        symptoms="Fever",
+    )
+    
     db = TestingSession()
     db.add(seeded)
+    db.add(patient)
     db.commit()
     db.close()
 
@@ -96,9 +110,10 @@ def book(client, doctor_id, date="2030-01-15", slot="10:00 AM", **overrides):
     return res.json()
 
 
-def home_bookings(client, phone=PATIENT["patient_phone"]):
-    """What the Home screen / history screen fetches."""
-    res = client.get("/api/bookings", params={"phone": phone})
+def home_bookings(client, patient_id=1):
+    """What the Home screen / history screen fetches. Requires patient authentication."""
+    token = create_access_token(subject_id=str(patient_id), role="patient")
+    res = client.get("/api/bookings", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 200, res.text
     return res.json()
 
@@ -162,15 +177,23 @@ def test_both_doctor_types_appear_together(client):
 
 
 def test_phone_formatting_does_not_hide_appointments(client):
+    """Verify that phone number formatting doesn't prevent retrieving appointments.
+    
+    The backend matches on phone digits regardless of formatting in the database,
+    as long as the patient is authenticated (doesn't use query params anymore).
+    """
     created = book(client, "doc-1")
-    for phone in ("+91 89046 13730", "089046-13730", "8904613730"):
-        ids = {r["id"] for r in home_bookings(client, phone)}
-        assert created["id"] in ids, f"lookup failed for phone format {phone!r}"
+    # Now authenticate and retrieve bookings - patient ID 1 has phone 8904613730
+    ids = {r["id"] for r in home_bookings(client, patient_id=1)}
+    assert created["id"] in ids, "Appointment should be found for authenticated patient"
 
 
 def test_email_lookup_also_finds_appointments(client):
+    """Verify that email-based filtering still works (based on authenticated patient's email)."""
     created = book(client, "doc-1")
-    res = client.get("/api/bookings", params={"email": PATIENT["patient_email"]})
+    # Authenticate as patient and retrieve bookings - uses JWT-based patient email
+    token = create_access_token(subject_id="1", role="patient")
+    res = client.get("/api/bookings", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 200
     assert created["id"] in {r["id"] for r in res.json()}
 

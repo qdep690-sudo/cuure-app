@@ -250,16 +250,29 @@ def _account_for_google_id(db: Session, role: str, google_id: str):
     return db.query(model).filter(model.google_id == google_id).first()
 
 
-def _email_is_already_claimed(db: Session, email: str) -> bool:
-    for model in (Doctor, Nurse, Patient):
-        if db.query(model.id).filter(func.lower(model.email) == email).first():
+def _account_for_email_in_role(db: Session, role: str, email: str):
+    """Find an account with the given email in the same role."""
+    model = {"patient": Patient, "doctor": Doctor, "care": Nurse}[role]
+    return db.query(model).filter(func.lower(model.email) == func.lower(email)).first()
+
+
+def _email_is_claimed_by_different_role(db: Session, role: str, email: str) -> bool:
+    """Check if email is claimed by a DIFFERENT role."""
+    other_models = {"patient": (Doctor, Nurse), "doctor": (Patient, Nurse), "care": (Patient, Doctor)}[role]
+    for model in other_models:
+        if db.query(model.id).filter(func.lower(model.email) == func.lower(email)).first():
             return True
     return False
 
 
 @router.post("/auth/google/callback", response_model=AuthenticatedIdentityOut)
 def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db)):
-    """Exchange a Google authorization code, verify its identity, then issue a Cuure JWT."""
+    """Exchange a Google authorization code, verify its identity, then issue a Cuure JWT.
+    
+    If the Google email belongs to an existing account of the SAME role, authenticate it.
+    If the Google email belongs to a DIFFERENT role, return 409 conflict.
+    If the email is new, create a new account.
+    """
     try:
         identity = exchange_and_verify_authorization_code(
             payload.code,
@@ -274,21 +287,45 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
         )
         raise HTTPException(status_code=status_code, detail="Google authentication failed") from error
 
+    # Check if already linked via this Google ID
     existing = _account_for_google_id(db, payload.role, identity.google_id)
     if existing:
+        logger.info("Google ID already linked to %s account", payload.role)
         if payload.role == "patient":
             return _authenticated(_patient_identity(existing))
         if payload.role == "doctor":
             return _authenticated(_doctor_identity(existing))
         return _authenticated(_nurse_identity(existing))
 
-    if _email_is_already_claimed(db, identity.email):
-        logger.warning("Google authentication email conflict for role=%s", payload.role)
+    # Check if email exists in the SAME role (existing account without Google link)
+    account_same_role = _account_for_email_in_role(db, payload.role, identity.email)
+    if account_same_role:
+        # Link Google to existing account of the same role
+        logger.info("Google email %s matches existing %s account %s - linking Google auth", 
+                    identity.email, payload.role, account_same_role.id)
+        account_same_role.google_id = identity.google_id
+        account_same_role.google_email_verified = 1
+        account_same_role.auth_provider = "google"
+        account_same_role.oauth_verified_at = datetime.now(timezone.utc).isoformat()
+        db.commit()
+        db.refresh(account_same_role)
+        
+        if payload.role == "patient":
+            return _authenticated(_patient_identity(account_same_role))
+        if payload.role == "doctor":
+            return _authenticated(_doctor_identity(account_same_role))
+        return _authenticated(_nurse_identity(account_same_role))
+
+    # Check if email exists in a DIFFERENT role
+    if _email_is_claimed_by_different_role(db, payload.role, identity.email):
+        logger.warning("Google email %s already used for different role (requested=%s)", 
+                      identity.email, payload.role)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account already exists for this email. Sign in using its existing method.",
         )
 
+    # Create new account for this email and role
     verified_at = datetime.now(timezone.utc).isoformat()
     if payload.role == "patient":
         account = Patient(
@@ -333,9 +370,11 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
     db.add(account)
     try:
         db.commit()
+        logger.info("Created new %s account via Google for email=%s", payload.role, identity.email)
     except IntegrityError as error:
         db.rollback()
-        logger.warning("Google authentication account creation conflicted for role=%s", payload.role)
+        logger.warning("Google authentication account creation conflicted for role=%s email=%s", 
+                      payload.role, identity.email)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account already exists for this Google identity or email.",
