@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
@@ -11,7 +10,6 @@ WebBrowser.maybeCompleteAuthSession();
 
 type Props = {
   roleLabel: string;
-  useMulticolorLogo?: boolean;
   disabled?: boolean;
   requireDoctorLicense?: boolean;
   hasDoctorLicense?: boolean;
@@ -25,7 +23,6 @@ type Props = {
 
 export default function GoogleRoleAuthButton({
   roleLabel,
-  useMulticolorLogo = false,
   disabled = false,
   requireDoctorLicense = false,
   hasDoctorLicense = false,
@@ -47,7 +44,7 @@ export default function GoogleRoleAuthButton({
   if (!configuredForPlatform) {
     return (
       <Pressable disabled style={[styles.button, styles.disabled]}>
-        <MaterialCommunityIcons name="google" size={18} color={colors.textMuted} />
+        <GoogleLogo />
         <Text style={styles.disabledText}>Google sign-in not configured</Text>
       </Pressable>
     );
@@ -56,7 +53,6 @@ export default function GoogleRoleAuthButton({
   return (
     <ConfiguredGoogleButton
       roleLabel={roleLabel}
-      useMulticolorLogo={useMulticolorLogo}
       disabled={disabled}
       requireDoctorLicense={requireDoctorLicense}
       hasDoctorLicense={hasDoctorLicense}
@@ -75,7 +71,6 @@ export default function GoogleRoleAuthButton({
 
 function ConfiguredGoogleButton({
   roleLabel,
-  useMulticolorLogo,
   disabled,
   requireDoctorLicense,
   hasDoctorLicense,
@@ -86,7 +81,6 @@ function ConfiguredGoogleButton({
   clientIds,
 }: {
   roleLabel: string;
-  useMulticolorLogo: boolean;
   disabled: boolean;
   requireDoctorLicense: boolean;
   hasDoctorLicense: boolean;
@@ -175,11 +169,7 @@ function ConfiguredGoogleButton({
         <ActivityIndicator color={colors.text} />
       ) : (
         <>
-          {useMulticolorLogo ? (
-            <GoogleLogo />
-          ) : (
-            <MaterialCommunityIcons name="google" size={18} color={colors.text} />
-          )}
+          <GoogleLogo />
           <Text style={styles.text}>Continue with Google as {roleLabel}</Text>
         </>
       )}
