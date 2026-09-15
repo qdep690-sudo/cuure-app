@@ -21,6 +21,7 @@ import {
   type DoctorBooking,
 } from "../services/providerApi";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 
 type ProviderTabs = {
   Home: undefined;
@@ -47,6 +48,7 @@ const safeProviderName = (value?: string) => String(value || "Provider").trim() 
 
 const ProviderHomeScreen = () => {
   const { session } = useSession();
+  const layout = useResponsive();
   const navigation = useNavigation<BottomTabNavigationProp<ProviderTabs>>();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -124,7 +126,15 @@ const ProviderHomeScreen = () => {
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingHorizontal: layout.pad,
+            maxWidth: layout.maxWidth,
+            width: "100%",
+            alignSelf: "center",
+          },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -250,7 +260,7 @@ export default ProviderHomeScreen;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   muted: { color: colors.textMuted, textAlign: "center", marginTop: 40 },
-  scroll: { paddingHorizontal: 16, paddingBottom: 120, paddingTop: 8 },
+  scroll: { paddingBottom: 120, paddingTop: 8 },
   hero: {
     backgroundColor: colors.secondary,
     borderRadius: radii.xl,

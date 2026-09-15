@@ -89,7 +89,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
   const [patientName, setPatientName] = useState(patientSession?.name ?? "");
   const [patientAge, setPatientAge] = useState("");
   const [patientPhone, setPatientPhone] = useState(patientSession?.phone ?? "");
-  const [patientEmail, setPatientEmail] = useState("");
+  const [patientEmail, setPatientEmail] = useState(patientSession?.email ?? "");
   const [patientAddress, setPatientAddress] = useState("");
   const [patientNotes, setPatientNotes] = useState("");
 
@@ -157,6 +157,11 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
     }
     try {
       setSubmitting(true);
+      const token = session?.role === "patient" ? session.accessToken : "";
+      if (!token) {
+        notify("Login required", "Please log in as a patient again, then book.");
+        return;
+      }
       await createNurseBooking({
         nurseId: nurse.id,
         nurseName: nurse.name,
@@ -171,7 +176,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
         mode: careLocation,
         careNeeds: careNeedLabels.join(", "),
         carePackage,
-      }, session?.role === "patient" ? session.accessToken : undefined);
+      }, token);
       setConfirmed(true);
     } catch (error: any) {
       notify(

@@ -3,21 +3,14 @@ import { View, StyleSheet } from "react-native";
 import { Button, Surface, Text, useTheme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
-import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { HomeStackParamList } from "../../navigation/HomeStackNavigator";
 import { colors } from "../../styles/colors";
-
-type TabParamList = {
-  Home: undefined;
-  Doctor: undefined;
-  Care: undefined;
-  Profile: undefined;
-};
 
 const ConsultBanner = () => {
   const theme = useTheme();
-  const navigation = useNavigation();
-  const tabNavigation =
-    navigation.getParent<BottomTabNavigationProp<TabParamList>>();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<HomeStackParamList, "HomeMain">>();
 
   return (
     <Surface style={styles.container} elevation={2}>
@@ -25,25 +18,25 @@ const ConsultBanner = () => {
       <View style={styles.vectorRing} />
       <View style={styles.textWrap}>
         <View style={styles.iconBadge}>
-          <MaterialCommunityIcons name="doctor" size={22} color={colors.primary} />
+          <MaterialCommunityIcons name="map-marker-radius" size={22} color={colors.primary} />
         </View>
         <Text variant="labelMedium" style={styles.kicker}>
-          Ready when you are
+          Near you
         </Text>
         <Text variant="headlineSmall" style={styles.title}>
-          Find a doctor
+          Book appointment
         </Text>
         <Text variant="bodyMedium" style={styles.subtitle}>
-          Video, clinic, or at-home — book in a few taps
+          Find doctors and nurses within 30 km of your location
         </Text>
         <Button
           mode="contained"
-          onPress={() => tabNavigation?.navigate("Doctor")}
+          onPress={() => navigation.navigate("NearbyProviders")}
           style={styles.cta}
           contentStyle={styles.ctaContent}
           icon="arrow-right"
         >
-          Browse doctors
+          Book appointment
         </Button>
       </View>
     </Surface>

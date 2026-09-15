@@ -128,7 +128,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     readStored().then((stored) => {
       if (cancelled) return;
-      setSession(stored);
+      // Bookings require a JWT; drop stale local-only patient sessions.
+      if (stored && !stored.accessToken) {
+        void writeStored(null);
+        setSession(null);
+      } else {
+        setSession(stored);
+      }
       setReady(true);
     });
     return () => {
@@ -143,13 +149,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     phone?: string;
     accessToken?: string;
   }) => {
+    const accessToken = cleanText(opts?.accessToken, "");
+    if (!accessToken) {
+      // Never enter patient mode without a backend token — upcoming bookings won't load.
+      void writeStored(null);
+      setSession(null);
+      return;
+    }
     const next: Session = {
       role: "patient",
       id: cleanText(opts?.id, ""),
       name: cleanText(opts?.name, "Cuure Member"),
       email: cleanText(opts?.email, ""),
       phone: cleanText(opts?.phone, ""),
-      accessToken: cleanText(opts?.accessToken, ""),
+      accessToken,
     };
     void writeStored(next);
     setSession(next);

@@ -25,6 +25,7 @@ from app.core.security_headers import SecurityHeadersMiddleware
 from app.db.database import Base, engine
 
 from app.controllers.availability_controller import router as doctors_router
+from app.controllers.providers_controller import router as providers_router
 from app.controllers.bookings_controller import router as bookings_router
 from app.controllers.nurse_controller import router as nurses_router
 from app.controllers.identity_controller import router as identity_router
@@ -213,6 +214,10 @@ def _ensure_required_columns():
                 continue
 
             table_columns = {col["name"] for col in inspector.get_columns(table_name)}
+            if "password_hash" not in table_columns and table_name == "nurses":
+                conn.execute(text("ALTER TABLE nurses ADD COLUMN password_hash VARCHAR"))
+                added.append("nurses.password_hash")
+                table_columns.add("password_hash")
             if "auth_provider" not in table_columns:
                 conn.execute(text(
                     f"ALTER TABLE {table_name} ADD COLUMN auth_provider VARCHAR NOT NULL DEFAULT 'password'"
@@ -243,6 +248,23 @@ def _ensure_required_columns():
             if "email" not in patient_columns:
                 conn.execute(text("ALTER TABLE patients ADD COLUMN email VARCHAR"))
                 added.append("patients.email")
+
+        # Nearby provider discovery columns
+        geo_cols = (
+            ("latitude", "ALTER TABLE {table} ADD COLUMN latitude FLOAT"),
+            ("longitude", "ALTER TABLE {table} ADD COLUMN longitude FLOAT"),
+            ("location_label", "ALTER TABLE {table} ADD COLUMN location_label VARCHAR NOT NULL DEFAULT ''"),
+            ("qualification", "ALTER TABLE {table} ADD COLUMN qualification VARCHAR NOT NULL DEFAULT ''"),
+            ("review_count", "ALTER TABLE {table} ADD COLUMN review_count INTEGER NOT NULL DEFAULT 0"),
+        )
+        for table_name in ("doctors", "nurses"):
+            if table_name not in tables:
+                continue
+            table_columns = {col["name"] for col in inspector.get_columns(table_name)}
+            for col_name, ddl in geo_cols:
+                if col_name not in table_columns:
+                    conn.execute(text(ddl.format(table=table_name)))
+                    added.append(f"{table_name}.{col_name}")
 
         if added:
             logger.info("Backfilled columns: %s", ", ".join(added))
@@ -327,6 +349,7 @@ app.add_middleware(
 )
 
 app.include_router(doctors_router)
+app.include_router(providers_router)
 app.include_router(bookings_router)
 app.include_router(nurses_router)
 app.include_router(identity_router)

@@ -10,6 +10,9 @@
 !.env.example
 !backend/.env.example
 
+# Local demo login credentials (generated / filled by seed_demo_accounts.py)
+backend/DEMO_CREDENTIALS.local
+
 # ======================
 
 # NODE / FRONTEND

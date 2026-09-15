@@ -1,16 +1,16 @@
 import React from "react";
-import { View, StyleSheet } from "react-native";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { getFocusedRouteNameFromRoute } from "@react-navigation/native";
 import { Text, Surface, useTheme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { TouchableOpacity } from "react-native";
 import HomeStackNavigator from "./HomeStackNavigator";
 import DoctorStackNavigator from "./DoctorStackNavigator";
 import NurseStackNavigator from "./NurseStackNavigator";
 import ProfileScreen from "../screens/ProfileScreen";
+import { useResponsive } from "../styles/responsive";
 
 const Tab = createBottomTabNavigator();
 
@@ -30,11 +30,13 @@ const HIDE_TAB_ROUTES = new Set([
   "NurseAvailability",
   "NurseBooking",
   "Reschedule",
+  "NearbyProviders",
 ]);
 
 function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const layout = useResponsive();
 
   const focusedRoute = state.routes[state.index];
   const nestedName = getFocusedRouteNameFromRoute(focusedRoute) ?? focusedRoute.name;
@@ -43,8 +45,20 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   }
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <Surface style={styles.bar} elevation={4}>
+    <View
+      style={[
+        styles.wrap,
+        {
+          paddingBottom: Math.max(insets.bottom, 10),
+          left: layout.tabInset,
+          right: layout.tabInset,
+        },
+      ]}
+    >
+      <Surface
+        style={[styles.bar, layout.isMdUp && styles.barDesktop]}
+        elevation={4}
+      >
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const config = TAB_CONFIG[route.name];
@@ -93,9 +107,8 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 const styles = StyleSheet.create({
   wrap: {
     position: "absolute",
-    left: 16,
-    right: 16,
     bottom: 0,
+    alignItems: "center",
   },
   bar: {
     flexDirection: "row",
@@ -103,12 +116,18 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     paddingVertical: 8,
     paddingHorizontal: 8,
+    width: "100%",
+  },
+  barDesktop: {
+    maxWidth: 560,
+    alignSelf: "center",
   },
   item: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 8,
+    paddingVertical: 10,
+    minHeight: 52,
     borderRadius: 18,
   },
 });

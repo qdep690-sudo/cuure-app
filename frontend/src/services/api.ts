@@ -171,9 +171,16 @@ export const prescriptionApi = {
     const params: Record<string, string> = {};
     if (identity?.phone) params.phone = identity.phone;
     if (identity?.email) params.email = identity.email;
-    const { data } = await api.get("/prescriptions", { params });
-    logger.info("prescriptions", `Loaded ${Array.isArray(data) ? data.length : 0} prescriptions`);
-    return data;
+    try {
+      // Trailing slash matches FastAPI route /api/prescriptions/
+      const { data } = await api.get("/prescriptions/", { params });
+      logger.info("prescriptions", `Loaded ${Array.isArray(data) ? data.length : 0} prescriptions`);
+      return Array.isArray(data) ? data : [];
+    } catch (err: any) {
+      // Missing Rx data must never block the appointments list.
+      logger.warn("prescriptions", err?.message ?? "Prescription fetch failed");
+      return [];
+    }
   },
 
   getByPatient: async (patientId: number) => {

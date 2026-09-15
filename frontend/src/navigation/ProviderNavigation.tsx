@@ -11,6 +11,7 @@ import DoctorHomeScreen from "../screens/DoctorHomeScreen";
 import CareHomeScreen from "../screens/CareHomeScreen";
 import { useSession } from "../context/SessionContext";
 import { colors } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 
 const Tab = createBottomTabNavigator();
 
@@ -18,8 +19,7 @@ type IconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { session } = useSession();
-  const isDoctor = session?.role === "doctor";
+  const layout = useResponsive();
 
   const labels: Record<string, { active: IconName; inactive: IconName; label: string }> = {
     Home: {
@@ -40,13 +40,22 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
   };
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <Surface style={styles.bar} elevation={4}>
+    <View
+      style={[
+        styles.wrap,
+        {
+          paddingBottom: Math.max(insets.bottom, 10),
+          left: layout.tabInset,
+          right: layout.tabInset,
+        },
+      ]}
+    >
+      <Surface style={[styles.bar, layout.isMdUp && styles.barDesktop]} elevation={4}>
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const config = labels[route.name] ?? {
-            active: "circle",
-            inactive: "circle-outline",
+            active: "circle" as IconName,
+            inactive: "circle-outline" as IconName,
             label: route.name,
           };
           const color = focused ? colors.onDark : colors.textMuted;
@@ -56,10 +65,7 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
               onPress={() => {
                 if (!focused) navigation.navigate(route.name);
               }}
-              style={[
-                styles.item,
-                focused && styles.itemActive,
-              ]}
+              style={[styles.item, focused && styles.itemActive]}
               activeOpacity={0.85}
             >
               <MaterialCommunityIcons
@@ -67,7 +73,7 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
                 size={22}
                 color={color}
               />
-              <Text variant="labelSmall" style={[styles.label, { color }]}> 
+              <Text variant="labelSmall" style={[styles.label, { color }]}>
                 {config.label}
               </Text>
             </TouchableOpacity>
@@ -98,9 +104,8 @@ export default function ProviderNavigation() {
 const styles = StyleSheet.create({
   wrap: {
     position: "absolute",
-    left: 14,
-    right: 14,
     bottom: 0,
+    alignItems: "center",
   },
   bar: {
     flexDirection: "row",
@@ -108,11 +113,16 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingVertical: 9,
     paddingHorizontal: 9,
+    width: "100%",
     shadowColor: "#0B1A37",
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.14,
     shadowRadius: 22,
     elevation: 16,
+  },
+  barDesktop: {
+    maxWidth: 520,
+    alignSelf: "center",
   },
   item: {
     flex: 1,
@@ -120,6 +130,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 10,
+    minHeight: 48,
     borderRadius: 18,
     gap: 6,
   },

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import {
@@ -15,6 +15,7 @@ import NurseCard from "../components/NurseCard";
 import { nurseApi, type Nurse } from "../services/nurseApi";
 import { logger } from "../utils/logger";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 
 const ROLE_FILTERS = ["All", "Nurse", "Caretaker"] as const;
 
@@ -27,8 +28,8 @@ const NurseScreen = () => {
   const [selected, setSelected] = useState<Nurse | null>(null);
 
   const navigation = useNavigation<any>();
-  const { width } = useWindowDimensions();
-  const isDesktopLike = useMemo(() => width >= 920, [width]);
+  const layout = useResponsive();
+  const cols = layout.cardColumns;
 
   const fetchNurses = async () => {
     logger.info("NurseScreen", "Fetching nurses…");
@@ -89,13 +90,13 @@ const NurseScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={[styles.pageInner, isDesktopLike && styles.pageInnerDesktop]}>
+      <View style={[styles.pageInner, { maxWidth: layout.maxWidth, paddingHorizontal: layout.pad }]}>
         <Surface style={styles.hero} elevation={0}>
           <View style={styles.heroGlow} />
           <View style={styles.heroIcon}>
             <MaterialCommunityIcons name="hand-heart-outline" size={24} color={colors.primary} />
           </View>
-          <Text variant="headlineSmall" style={styles.heroTitle}>
+          <Text variant="headlineSmall" style={[styles.heroTitle, { fontSize: layout.titleSize }]}>
             Nurses & caretakers
           </Text>
           <Text variant="bodyMedium" style={styles.heroSubtitle}>
@@ -143,15 +144,20 @@ const NurseScreen = () => {
         {filtered.length > 0 ? (
           <FlatList
             data={filtered}
+            key={`nurses-${cols}`}
             keyExtractor={(item) => item.id}
+            numColumns={cols}
+            columnWrapperStyle={cols > 1 ? styles.columnWrap : undefined}
             renderItem={({ item }) => (
-              <NurseCard
-                nurse={item}
-                onPress={setSelected}
-                onPressBook={(n) =>
-                  navigation.navigate("NurseAvailability", { nurseId: n.id })
-                }
-              />
+              <View style={styles.gridCell}>
+                <NurseCard
+                  nurse={item}
+                  onPress={setSelected}
+                  onPressBook={(n) =>
+                    navigation.navigate("NurseAvailability", { nurseId: n.id })
+                  }
+                />
+              </View>
             )}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
@@ -212,9 +218,10 @@ const NurseScreen = () => {
 export default NurseScreen;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, paddingBottom: 100 },
-  pageInner: { flex: 1 },
-  pageInnerDesktop: { maxWidth: 860, width: "100%", alignSelf: "center" },
+  container: { flex: 1, backgroundColor: colors.background, paddingBottom: 100 },
+  pageInner: { flex: 1, width: "100%", alignSelf: "center" },
+  columnWrap: { gap: 0 },
+  gridCell: { flex: 1, paddingHorizontal: 6, marginBottom: 4 },
   hero: {
     backgroundColor: colors.secondary,
     borderRadius: radii.xl,

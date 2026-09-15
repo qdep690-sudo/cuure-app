@@ -23,7 +23,10 @@ const ClinicBanner: React.FC<ClinicBannerProps> = ({ imageSource }) => {
         Get medicines, tests and checkups from modern clinics.
       </Text>
 
-      <TouchableOpacity style={styles.cta} onPress={() => navigation.navigate("Doctor")}>
+      <TouchableOpacity
+        style={styles.cta}
+        onPress={() => navigation.navigate("NearbyProviders")}
+      >
         <Text style={styles.ctaText}>Book appointment</Text>
       </TouchableOpacity>
 

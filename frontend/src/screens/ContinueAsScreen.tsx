@@ -16,10 +16,12 @@ import {
   registerDoctor,
   registerNurse,
   loginDoctor,
+  loginNurse,
   loginPatient,
   registerPatient,
   googleCallback,
   DoctorPasswordUnsupportedError,
+  CarePasswordUnsupportedError,
   type ProviderRole,
 } from "../services/providerApi";
 import {
@@ -30,6 +32,7 @@ import {
   type RoleChoice,
 } from "../services/localAuthStorage";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 import GoogleRoleAuthButton from "../components/auth/GoogleRoleAuthButton";
 import AppleRoleAuthButton from "../components/auth/AppleRoleAuthButton";
 
@@ -67,6 +70,7 @@ const roleLabel = (role: RoleChoice) => {
 
 const ContinueAsScreen = () => {
   const { enterAsPatient, enterAsProvider } = useSession();
+  const layout = useResponsive();
 
   const [mode, setMode] = useState<AuthMode>("login");
   const [role, setRole] = useState<RoleChoice>("patient");
@@ -120,13 +124,16 @@ const ContinueAsScreen = () => {
     if (role === "doctor" && mode === "login" && !email.trim()) {
       return "Email is required for doctor login.";
     }
+    if (role === "care" && mode === "login" && !email.trim()) {
+      return "Email is required for care login.";
+    }
     if (!isValidEmail(email)) return "Enter a valid email address or leave it blank.";
     if (!password.trim()) return "Password is required.";
     if (password.length < 6) return "Password must be at least 6 characters.";
     if (mode === "signup" && !confirmPassword.trim()) return "Confirm password is required.";
     if (mode === "signup" && password !== confirmPassword) return "Passwords do not match.";
-    if (mode === "login" && role === "care" && !providerLookup.trim()) {
-      return "Enter your nurse ID or email.";
+    if (mode === "login" && role === "care" && !email.trim() && !providerLookup.trim()) {
+      return "Enter your care email (or nurse ID).";
     }
     return "";
   };
@@ -143,8 +150,7 @@ const ContinueAsScreen = () => {
 
   const continueAsRole = async (account: LocalAuthAccount) => {
     if (account.role === "patient") {
-      enterAsPatient({ name: account.name, phone: account.phone });
-      return;
+      throw new Error("Please log in with your email/phone and password to continue.");
     }
 
     const providerRole = roleToProviderRole(account.role);
@@ -208,6 +214,8 @@ const ContinueAsScreen = () => {
           registeredProvider = await registerNurse({
             name: name.trim(),
             email: emailKey,
+            password,
+            role: "Nurse",
           });
         }
 
@@ -280,6 +288,27 @@ const ContinueAsScreen = () => {
         }
       }
 
+      if (role === "care") {
+        try {
+          const match = await loginNurse(emailKey, password);
+          persistAccounts([
+            ...accounts.filter((a) => !(a.role === role && normalizeEmail(a.email) === emailKey)),
+            {
+              role,
+              name: match.name,
+              email: emailKey,
+              phone: account?.phone ?? phone.trim(),
+              providerLookup: match.id,
+              authProvider: "password",
+            },
+          ]);
+          enterAsProvider(match);
+          return;
+        } catch (e) {
+          if (!(e instanceof CarePasswordUnsupportedError)) throw e;
+        }
+      }
+
       if (!account) throw new Error("No account found. Please sign up first.");
       if (account.authProvider === "google") {
         throw new Error("Use Continue with Google for this account");
@@ -332,17 +361,7 @@ const ContinueAsScreen = () => {
     }
 
     if (role === "patient") {
-      const next: LocalAuthAccount = {
-        role,
-        name: socialName.trim() || "Cuure Member",
-        email: emailKey,
-        phone: phone.trim(),
-        authProvider,
-        appleUserId,
-      };
-      persistAccounts([...accounts, next]);
-      enterAsPatient({ name: next.name, phone: next.phone });
-      return;
+      throw new Error("Use Continue with Google or email/password login for patient access.");
     }
 
     // For doctor/nurse signup with Google
@@ -441,10 +460,13 @@ const ContinueAsScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <View style={[styles.page, { maxWidth: layout.formMaxWidth, paddingHorizontal: layout.pad }]}>
       <View style={styles.hero}>
         <View style={styles.heroGlow} />
-        <Text style={styles.brand}>Cuure</Text>
-        <Text style={styles.heroTitle}>{mode === "login" ? "Login" : "Sign up"}</Text>
+        <Text style={[styles.brand, layout.isMdUp && { fontSize: 14 }]}>Cuure</Text>
+        <Text style={[styles.heroTitle, { fontSize: layout.isMdUp ? 32 : 28 }]}>
+          {mode === "login" ? "Login" : "Sign up"}
+        </Text>
         <Text style={styles.heroSub}>
           Choose profile type, then continue as doctor, patient, or nurse/caretaker.
         </Text>
@@ -679,6 +701,7 @@ const ContinueAsScreen = () => {
           Add Google client ids in frontend .env to enable Google auth. Apple sign-in is available on supported iOS devices.
         </Text>
       </View>
+      </View>
     </SafeAreaView>
   );
 };
@@ -687,8 +710,12 @@ export default ContinueAsScreen;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  page: {
+    flex: 1,
+    width: "100%",
+    alignSelf: "center",
+  },
   hero: {
-    marginHorizontal: 16,
     marginTop: 12,
     backgroundColor: colors.secondary,
     borderRadius: radii.xl,
@@ -725,7 +752,6 @@ const styles = StyleSheet.create({
   },
   modeRow: {
     flexDirection: "row",
-    marginHorizontal: 16,
     marginTop: 14,
     backgroundColor: colors.card,
     borderRadius: radii.lg,
@@ -736,6 +762,7 @@ const styles = StyleSheet.create({
   modeBtn: {
     flex: 1,
     paddingVertical: 12,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -750,7 +777,6 @@ const styles = StyleSheet.create({
     color: colors.onDark,
   },
   roleRow: {
-    marginHorizontal: 16,
     marginTop: 10,
     flexDirection: "row",
     gap: 8,
@@ -782,7 +808,6 @@ const styles = StyleSheet.create({
     color: colors.onDark,
   },
   formCard: {
-    paddingHorizontal: 16,
     marginTop: 12,
   },
   fieldLabel: {
@@ -798,6 +823,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    minHeight: 48,
     color: colors.text,
   },
   submitBtn: {
@@ -806,6 +832,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.secondary,
     alignItems: "center",
     justifyContent: "center",
+    minHeight: 52,
     paddingVertical: 13,
   },
   submitBtnDisabled: {
