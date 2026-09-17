@@ -18,6 +18,7 @@ class Nurse(Base):
     clinic = Column(String, default="")
     initials = Column(String, default="")
     email = Column(String, default="")
+    password_hash = Column(String, nullable=True)
 
     # OAuth authentication fields
     auth_provider = Column(String, default="password", index=True)  # "password" or "google"
@@ -30,6 +31,13 @@ class Nurse(Base):
     photo = Column(String, nullable=True)
     certificate_image = Column(String, nullable=True)
     about = Column(Text, nullable=True)
+
+    # location (degrees) for nearby discovery
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    location_label = Column(String, default="")
+    qualification = Column(String, default="")
+    review_count = Column(Integer, default=0)
 
     bookings = relationship(
         "NurseBooking",

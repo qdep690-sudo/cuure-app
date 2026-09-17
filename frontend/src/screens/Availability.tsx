@@ -12,7 +12,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { RouteProp } from "@react-navigation/native";
+import { RouteProp, useNavigation } from "@react-navigation/native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { IconButton, Text as PaperText } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import ConsultationModeToggle, { ConsultMode } from "../components/ConsultationMode";
 import CustomTimeSlotPicker from "../components/CustomTimeSlotPicker";
@@ -23,6 +25,7 @@ import type { Doctor } from "../data/doctors";
 import { getAvailableSlots } from "../services/bookingApi";
 import { API_ROOT_URL } from "../services/apiConfig";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 
 const DAYS_TO_SHOW = 7;
 
@@ -56,10 +59,40 @@ type DoctorAvailabilityScreenProps = {
   route?: RouteProp<AvailabilityRouteParams, "AvailabilityDetails">;
   navigation: {
     navigate: (screen: string, params?: object) => void;
+    goBack: () => void;
+    canGoBack?: () => boolean;
+    getParent?: () => { navigate: (screen: string) => void } | undefined;
   };
 };
 
+type TabParamList = {
+  Home: undefined;
+  Doctor: undefined;
+  Care: undefined;
+  Profile: undefined;
+};
+
 const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScreenProps) => {
+  const layout = useResponsive();
+  const tabNavigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
+
+  const goHome = () => {
+    const parent = navigation.getParent?.();
+    if (parent?.navigate) {
+      parent.navigate("Home");
+      return;
+    }
+    tabNavigation.navigate("Home");
+  };
+
+  const goBackOrHome = () => {
+    if (navigation.canGoBack?.()) {
+      navigation.goBack();
+      return;
+    }
+    goHome();
+  };
+
   const [mode, setMode] = useState<ConsultMode>("At-Home");
   const upcomingDates = useMemo(buildUpcomingDates, []);
   const [selectedDateKey, setSelectedDateKey] = useState(() => buildUpcomingDates()[0].key);
@@ -304,111 +337,204 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
     });
   };
 
-  return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+  const hero = (
+    <View style={styles.hero}>
+      <View style={styles.heroGlow} />
+      <View style={styles.heroIcon}>
+        <MaterialCommunityIcons name="calendar-clock" size={22} color={colors.primary} />
+      </View>
+      <Text style={[styles.title, layout.isMdUp && { fontSize: layout.titleSize }]}>
+        Pick your slot
+      </Text>
+      <Text style={styles.subtitle}>Step 1 of 2 · Date, mode & time</Text>
+    </View>
+  );
+
+  const scheduleBlocks = (
+    <>
+      <ConsultationModeToggle value={mode} onChange={setMode} />
+
+      <View
+        style={styles.dateSection}
+        onLayout={(e) => {
+          dateSectionY.current = e.nativeEvent.layout.y;
+        }}
       >
-        <View style={styles.hero}>
-          <View style={styles.heroGlow} />
-          <View style={styles.heroIcon}>
-            <MaterialCommunityIcons name="calendar-clock" size={22} color={colors.primary} />
+        <Text style={styles.dateSectionLabel}>Select date</Text>
+      </View>
+      <DateSelector
+        dates={upcomingDates}
+        selectedDateKey={selectedDateKey}
+        onSelectDate={handleSelectDate}
+        onCalendarToggle={handleCalendarToggle}
+      />
+
+      <View
+        onLayout={(e) => {
+          slotSectionY.current = e.nativeEvent.layout.y;
+        }}
+      >
+        {!selectedDoctor ? (
+          <View style={styles.feedbackBox}>
+            <MaterialCommunityIcons name="stethoscope" size={28} color={colors.primary} />
+            <Text style={styles.feedbackText}>Open a doctor card and tap Check availability first.</Text>
           </View>
-          <Text style={styles.title}>Pick your slot</Text>
-          <Text style={styles.subtitle}>Step 1 of 2 · Date, mode & time</Text>
-        </View>
-
-        <ConsultationModeToggle value={mode} onChange={setMode} />
-
-        <View
-          style={styles.dateSection}
-          onLayout={(e) => {
-            dateSectionY.current = e.nativeEvent.layout.y;
-          }}
-        >
-          <Text style={styles.dateSectionLabel}>Select date</Text>
-        </View>
-        <DateSelector
-          dates={upcomingDates}
-          selectedDateKey={selectedDateKey}
-          onSelectDate={handleSelectDate}
-          onCalendarToggle={handleCalendarToggle}
-        />
-
-        <View
-          onLayout={(e) => {
-            slotSectionY.current = e.nativeEvent.layout.y;
-          }}
-        >
-          {!selectedDoctor ? (
-            <View style={styles.feedbackBox}>
-              <MaterialCommunityIcons name="stethoscope" size={28} color={colors.primary} />
-              <Text style={styles.feedbackText}>Open a doctor card and tap Check availability first.</Text>
-            </View>
-          ) : (
-            <>
+        ) : (
+          <>
+            {!layout.isMdUp && (
               <View style={styles.selectedDoctorBlock}>
                 <DoctorCard doctor={selectedDoctor} showAvailabilityButton={false} />
               </View>
-              <CustomTimeSlotPicker onApply={applyCustomSlot} disabled={loadingSlots} />
-              {loadingSlots ? (
-                <View style={styles.feedbackBox}>
-                  <ActivityIndicator size="small" color={colors.primary} />
-                  <Text style={styles.feedbackText}>Loading available slots...</Text>
-                </View>
-              ) : slotError ? (
-                <View style={styles.feedbackBox}>
-                  <Text style={styles.feedbackText}>{slotError}</Text>
-                </View>
-              ) : availableSlots.length === 0 ? (
-                <View style={styles.feedbackBox}>
-                  <MaterialCommunityIcons name="calendar-remove" size={28} color={colors.textMuted} />
-                  <Text style={styles.feedbackText}>No slots available for this date.</Text>
+            )}
+            <CustomTimeSlotPicker onApply={applyCustomSlot} disabled={loadingSlots} />
+            {loadingSlots ? (
+              <View style={styles.feedbackBox}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.feedbackText}>Loading available slots...</Text>
+              </View>
+            ) : slotError ? (
+              <View style={styles.feedbackBox}>
+                <Text style={styles.feedbackText}>{slotError}</Text>
+              </View>
+            ) : availableSlots.length === 0 ? (
+              <View style={styles.feedbackBox}>
+                <MaterialCommunityIcons name="calendar-remove" size={28} color={colors.textMuted} />
+                <Text style={styles.feedbackText}>No slots available for this date.</Text>
+              </View>
+            ) : (
+              <TimeSlotsGrid
+                slots={availableSlots}
+                selectedSlotId={selectedSlot?.id ?? null}
+                onSelectSlot={(slot) => {
+                  if (!slot || !selectedDoctor) {
+                    setSelectedSlot(null);
+                    return;
+                  }
+                  goToBooking(slot, selectedDoctor);
+                }}
+              />
+            )}
+          </>
+        )}
+      </View>
+    </>
+  );
+
+  const bottomBar = (
+    <View style={[styles.bottomBar, layout.isMdUp && styles.bottomBarDesktop]}>
+      <View style={[styles.selectionRow, canBook && styles.selectionRowReady]}>
+        <MaterialCommunityIcons
+          name={canBook ? "check-circle" : "information-outline"}
+          size={16}
+          color={canBook ? colors.successDark : colors.textMuted}
+        />
+        <Text style={[styles.selectionText, canBook && styles.selectionTextReady]}>
+          {selectedSummary ?? "Select a slot to continue"}
+        </Text>
+      </View>
+      <TouchableOpacity
+        style={[styles.bookBtn, !canBook && styles.bookBtnDisabled]}
+        disabled={!canBook}
+        onPress={() => {
+          if (!selectedDoctor || !selectedSlot) return;
+          goToBooking(selectedSlot, selectedDoctor);
+        }}
+      >
+        <MaterialCommunityIcons name="calendar-check" size={18} color={colors.onDark} />
+        <Text style={styles.bookBtnText}>Continue to booking</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <View
+        style={[
+          styles.pageShell,
+          {
+            maxWidth: layout.maxWidth,
+            paddingHorizontal: layout.pad,
+            paddingTop: layout.isMdUp ? 8 : 0,
+          },
+        ]}
+      >
+        <View style={styles.topBar}>
+          <IconButton
+            icon="arrow-left"
+            size={22}
+            iconColor={colors.text}
+            onPress={goBackOrHome}
+            style={styles.backIcon}
+            accessibilityLabel="Go back"
+          />
+          <View style={{ flex: 1 }}>
+            <PaperText variant="titleMedium" style={styles.pageTitle}>
+              Availability
+            </PaperText>
+            <PaperText variant="bodySmall" style={styles.pageSubtitle}>
+              Choose date, mode & time
+            </PaperText>
+          </View>
+          <TouchableOpacity
+            style={styles.homeBtn}
+            onPress={goHome}
+            accessibilityRole="button"
+            accessibilityLabel="Go to Home"
+          >
+            <MaterialCommunityIcons name="home-outline" size={18} color={colors.primary} />
+            <Text style={styles.homeBtnText}>Home</Text>
+          </TouchableOpacity>
+        </View>
+
+        {layout.isMdUp ? (
+          <View style={styles.split}>
+            <View style={styles.splitAside}>
+              {hero}
+              {selectedDoctor ? (
+                <View style={styles.asideCard}>
+                  <DoctorCard
+                    doctor={selectedDoctor}
+                    showAvailabilityButton={false}
+                    isDesktopLike
+                  />
                 </View>
               ) : (
-                <TimeSlotsGrid
-                  slots={availableSlots}
-                  selectedSlotId={selectedSlot?.id ?? null}
-                  onSelectSlot={(slot) => {
-                    if (!slot || !selectedDoctor) {
-                      setSelectedSlot(null);
-                      return;
-                    }
-                    goToBooking(slot, selectedDoctor);
-                  }}
-                />
+                <View style={[styles.feedbackBox, styles.asideFeedback]}>
+                  <MaterialCommunityIcons name="stethoscope" size={28} color={colors.primary} />
+                  <Text style={styles.feedbackText}>
+                    Choose a doctor, then pick date and time here.
+                  </Text>
+                </View>
               )}
-            </>
-          )}
-        </View>
-      </ScrollView>
-
-      <View style={styles.bottomBar}>
-        <View style={[styles.selectionRow, canBook && styles.selectionRowReady]}>
-          <MaterialCommunityIcons
-            name={canBook ? "check-circle" : "information-outline"}
-            size={16}
-            color={canBook ? colors.successDark : colors.textMuted}
-          />
-          <Text style={[styles.selectionText, canBook && styles.selectionTextReady]}>
-            {selectedSummary ?? "Select a slot to continue"}
-          </Text>
-        </View>
-        <TouchableOpacity
-          style={[styles.bookBtn, !canBook && styles.bookBtnDisabled]}
-          disabled={!canBook}
-          onPress={() => {
-            if (!selectedDoctor || !selectedSlot) return;
-            goToBooking(selectedSlot, selectedDoctor);
-          }}
-        >
-          <MaterialCommunityIcons name="calendar-check" size={18} color={colors.onDark} />
-          <Text style={styles.bookBtnText}>Continue to booking</Text>
-        </TouchableOpacity>
+              <View style={styles.asideSticky}>{bottomBar}</View>
+            </View>
+            <View style={styles.splitMain}>
+              <ScrollView
+                ref={scrollRef}
+                style={styles.scroll}
+                contentContainerStyle={styles.scrollContentDesktop}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                {scheduleBlocks}
+              </ScrollView>
+            </View>
+          </View>
+        ) : (
+          <>
+            <ScrollView
+              ref={scrollRef}
+              style={styles.scroll}
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {hero}
+              {scheduleBlocks}
+            </ScrollView>
+            {bottomBar}
+          </>
+        )}
       </View>
 
       <Modal
@@ -418,7 +544,12 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
         onRequestClose={() => setSuggestionModalOpen(false)}
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setSuggestionModalOpen(false)} />
-        <View style={styles.modalCard}>
+        <View
+          style={[
+            styles.modalCard,
+            layout.isMdUp && styles.modalCardDesktop,
+          ]}
+        >
           <Text style={styles.modalTitle}>Available doctors at {customSlotLabel}</Text>
           <ScrollView showsVerticalScrollIndicator={false}>
             {suggestedDoctors.map((doc) => (
@@ -454,8 +585,82 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  pageShell: {
+    flex: 1,
+    width: "100%",
+    alignSelf: "center",
+  },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: 4,
+    marginBottom: 8,
+    gap: 4,
+  },
+  backIcon: {
+    margin: 0,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+  },
+  pageTitle: {
+    fontWeight: "700",
+    letterSpacing: -0.3,
+    color: colors.text,
+  },
+  pageSubtitle: {
+    color: colors.textMuted,
+    marginTop: 1,
+  },
+  homeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 40,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  homeBtnText: {
+    color: colors.primary,
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  split: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 24,
+    minHeight: 0,
+  },
+  splitAside: {
+    flex: 4.2,
+    minWidth: 280,
+    maxWidth: 400,
+    gap: 14,
+    justifyContent: "space-between",
+  },
+  splitMain: {
+    flex: 7,
+    minWidth: 0,
+    backgroundColor: colors.card,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
+  },
+  asideCard: {
+    flexShrink: 0,
+  },
+  asideFeedback: {
+    marginHorizontal: 0,
+  },
+  asideSticky: {
+    flexShrink: 0,
+  },
   hero: {
-    marginHorizontal: 16,
+    marginHorizontal: 0,
     marginTop: 8,
     backgroundColor: colors.secondary,
     borderRadius: radii.xl,
@@ -480,12 +685,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 12,
   },
-  header: { paddingHorizontal: 20, paddingTop: 10 },
-  headerTop: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: { fontSize: 22, fontWeight: "700", color: colors.onDark, letterSpacing: -0.4 },
   subtitle: { marginTop: 4, color: colors.onDarkMuted, fontSize: 13 },
   dateSection: {
-    marginHorizontal: 20,
+    marginHorizontal: 16,
     marginTop: 14,
     marginBottom: -6,
   },
@@ -498,6 +701,7 @@ const styles = StyleSheet.create({
   },
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 32 },
+  scrollContentDesktop: { paddingBottom: 40, paddingTop: 8 },
   selectedDoctorBlock: { paddingHorizontal: 16, paddingTop: 20 },
   feedbackBox: {
     backgroundColor: colors.card,
@@ -521,6 +725,14 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  bottomBarDesktop: {
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderTopWidth: 1,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+  },
   selectionRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -538,7 +750,7 @@ const styles = StyleSheet.create({
   selectionTextReady: { color: colors.successDark, fontWeight: "600" },
   bookBtn: {
     backgroundColor: colors.secondary,
-    borderRadius: radii.md,
+    borderRadius: radii.pill,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 13,
@@ -564,6 +776,18 @@ const styles = StyleSheet.create({
     padding: 14,
     maxHeight: "55%",
   },
+  modalCardDesktop: {
+    alignSelf: "center",
+    left: undefined,
+    right: undefined,
+    width: 440,
+    maxWidth: "92%",
+    top: "18%",
+    maxHeight: "64%",
+    ...(Platform.OS === "web"
+      ? ({ left: "50%", transform: "translateX(-50%)" } as object)
+      : {}),
+  },
   modalTitle: { fontSize: 16, fontWeight: "700", color: colors.text, marginBottom: 10 },
   modalOption: {
     flexDirection: "row",
@@ -578,7 +802,7 @@ const styles = StyleSheet.create({
   modalOptionSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   bookNowBtn: {
     backgroundColor: colors.secondary,
-    borderRadius: radii.sm,
+    borderRadius: radii.pill,
     paddingVertical: 8,
     paddingHorizontal: 14,
   },

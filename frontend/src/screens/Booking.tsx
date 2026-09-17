@@ -17,8 +17,12 @@ import { createBooking, getBookingApiBaseUrl } from "../services/bookingApi";
 import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
 import IconBubble from "../components/common/IconBubble";
+import { useResponsive } from "../styles/responsive";
 
-const MODE_META: Record<string, { icon: "video-outline" | "hospital-building" | "home-outline"; label: string }> = {
+const MODE_META: Record<
+  string,
+  { icon: "video-outline" | "hospital-building" | "home-outline" | "stethoscope"; label: string }
+> = {
   Video: { icon: "video-outline", label: "Video consult" },
   "In-Clinic": { icon: "hospital-building", label: "In-clinic" },
   "At-Home": { icon: "home-outline", label: "At home" },
@@ -35,8 +39,7 @@ type BookingRouteParams = {
   };
 };
 
-const isValidEmail = (value: string) =>
-  !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 const isValidPhone = (value: string) => /^[0-9]{10}$/.test(value.trim());
 
 type BookingScreenProps = {
@@ -56,21 +59,18 @@ type BookingScreenProps = {
 const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const { doctor, dateKey, slotLabel, mode } = route.params;
   const { session } = useSession();
-  // Prefill from the signed-in patient so the booking stays linked to their account.
+  const layout = useResponsive();
   const patientSession = session?.role === "patient" ? session : null;
+
   const [patientName, setPatientName] = useState(patientSession?.name ?? "");
   const [patientPhone, setPatientPhone] = useState(patientSession?.phone ?? "");
-  const [patientEmail, setPatientEmail] = useState("");
+  const [patientEmail, setPatientEmail] = useState(patientSession?.email ?? "");
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
   const [showAllSymptoms, setShowAllSymptoms] = useState(false);
   const [customSymptoms, setCustomSymptoms] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const [touched, setTouched] = useState({
-    name: false,
-    phone: false,
-    email: false,
-  });
+  const [touched, setTouched] = useState({ name: false, phone: false, email: false });
 
   const dateParts = useMemo(() => {
     const d = new Date(`${dateKey}T12:00:00`);
@@ -107,9 +107,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     .join("");
 
   const symptomsSummary = useMemo(() => {
-    const chips = SYMPTOM_OPTIONS.filter((s) => selectedSymptoms.includes(s.id)).map(
-      (s) => s.label
-    );
+    const chips = SYMPTOM_OPTIONS.filter((s) => selectedSymptoms.includes(s.id)).map((s) => s.label);
     const custom = customSymptoms.trim();
     return [...chips, ...(custom ? [custom] : [])].join(", ");
   }, [selectedSymptoms, customSymptoms]);
@@ -120,21 +118,16 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     );
   };
 
-  const modeMeta = MODE_META[mode] ?? {
-    icon: "stethoscope" as const,
-    label: mode,
-  };
+  const modeMeta = MODE_META[mode] ?? { icon: "stethoscope" as const, label: mode };
 
   const visibleSymptoms = useMemo(() => {
     if (showAllSymptoms) return SYMPTOM_OPTIONS;
-    // Keep already-selected symptoms visible even while the list is collapsed.
     return SYMPTOM_OPTIONS.filter(
       (opt, index) => index < SYMPTOMS_COLLAPSED_COUNT || selectedSymptoms.includes(opt.id)
     );
   }, [showAllSymptoms, selectedSymptoms]);
 
   const hiddenSymptomCount = SYMPTOM_OPTIONS.length - visibleSymptoms.length;
-
   const scrollRef = useRef<ScrollView>(null);
   const symptomsY = useRef(0);
 
@@ -142,7 +135,11 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     setShowAllSymptoms((prev) => {
       const next = !prev;
       setTimeout(
-        () => scrollRef.current?.scrollTo({ y: Math.max(symptomsY.current - 12, 0), animated: true }),
+        () =>
+          scrollRef.current?.scrollTo({
+            y: Math.max(symptomsY.current - 12, 0),
+            animated: true,
+          }),
         120
       );
       return next;
@@ -153,9 +150,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const phoneError =
     touched.phone && !isValidPhone(patientPhone) ? "Enter a valid 10-digit phone number" : "";
   const emailError =
-    touched.email && patientEmail.trim() && !isValidEmail(patientEmail)
-      ? "Enter a valid email address"
-      : "";
+    touched.email && !isValidEmail(patientEmail) ? "Enter a valid email address" : "";
   const isFormValid =
     !!patientName.trim() && isValidPhone(patientPhone) && isValidEmail(patientEmail);
 
@@ -167,22 +162,30 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const onConfirmBooking = async () => {
     if (!isFormValid) {
       setTouched({ name: true, phone: true, email: true });
-      notify("Missing details", "Please enter a valid name and 10-digit phone number.");
+      notify("Missing details", "Please enter name, 10-digit phone, and a valid email.");
       return;
     }
     try {
       setSubmitting(true);
-      await createBooking({
-        doctorId: doctor.id,
-        doctorName: doctor.name,
-        patientName,
-        patientPhone,
-        patientEmail,
-        date: dateKey,
-        slot: slotLabel,
-        mode,
-        symptoms: symptomsSummary,
-      }, session?.role === "patient" ? session.accessToken : undefined);
+      const token = session?.role === "patient" ? session.accessToken : "";
+      if (!token) {
+        notify("Login required", "Please log in as a patient again, then book.");
+        return;
+      }
+      await createBooking(
+        {
+          doctorId: doctor.id,
+          doctorName: doctor.name,
+          patientName,
+          patientPhone,
+          patientEmail,
+          date: dateKey,
+          slot: slotLabel,
+          mode,
+          symptoms: symptomsSummary,
+        },
+        token
+      );
       setConfirmed(true);
     } catch (error: any) {
       notify(
@@ -199,10 +202,268 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     navigation.getParent?.()?.navigate("Home", { screen: "HomeMain" });
   };
 
+  const onViewAppointments = () => {
+    navigation.dispatch(StackActions.popToTop());
+    navigation.getParent?.()?.navigate("Home", { screen: "AppointmentsHistory" });
+  };
+
+  const pageMax = layout.isMdUp ? layout.maxWidth : layout.formMaxWidth;
+
+  const summaryCard = (
+    <Surface style={styles.summaryCard} elevation={0}>
+      <View style={styles.summaryGlow} />
+      <View style={styles.doctorRow}>
+        <Avatar.Text
+          size={layout.isMdUp ? 64 : 56}
+          label={initials}
+          style={{ backgroundColor: colors.primarySoft }}
+          labelStyle={{ color: colors.primary, fontWeight: "700", fontSize: 18 }}
+        />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text variant="labelMedium" style={styles.heroKicker}>
+            YOUR APPOINTMENT
+          </Text>
+          <Text variant="titleLarge" style={styles.heroName} numberOfLines={2}>
+            {doctor.name}
+          </Text>
+          <Text variant="bodyMedium" style={styles.heroSpec} numberOfLines={1}>
+            {specialty}
+          </Text>
+        </View>
+      </View>
+
+      <View style={[styles.metaGrid, layout.isSmUp && styles.metaGridWide]}>
+        {[
+          { icon: "calendar-month" as const, label: "Date", value: dateParts.short },
+          { icon: "clock-outline" as const, label: "Time", value: slotLabel },
+          { icon: modeMeta.icon, label: "Mode", value: modeMeta.label },
+          { icon: "currency-inr" as const, label: "Fee", value: feeLabel, accent: true },
+        ].map((row) => (
+          <View key={row.label} style={styles.metaCell}>
+            <MaterialCommunityIcons
+              name={row.icon}
+              size={18}
+              color={row.accent ? colors.success : colors.primary}
+            />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="labelSmall" style={styles.metaLabel}>
+                {row.label}
+              </Text>
+              <Text variant="titleSmall" style={styles.metaValue} numberOfLines={1}>
+                {row.value}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
+    </Surface>
+  );
+
+  const formBlocks = (
+    <>
+      <Surface style={styles.sectionCard} elevation={1}>
+        <View style={styles.sectionHead}>
+          <IconBubble name="account-outline" size={18} style={styles.sectionIcon} />
+          <View style={{ flex: 1 }}>
+            <Text variant="titleMedium" style={styles.sectionTitle}>
+              Patient details
+            </Text>
+            <Text variant="bodySmall" style={styles.muted}>
+              We’ll send confirmation to this email
+            </Text>
+          </View>
+        </View>
+
+        <View style={layout.isMdUp ? styles.fieldsRow : undefined}>
+          <View style={layout.isMdUp ? styles.fieldHalf : undefined}>
+            <TextInput
+              mode="outlined"
+              label="Full name"
+              value={patientName}
+              onChangeText={setPatientName}
+              onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+              error={!!nameError}
+              left={<TextInput.Icon icon="account-outline" />}
+              style={styles.input}
+              outlineStyle={styles.inputOutline}
+              activeOutlineColor={colors.primary}
+            />
+            {!!nameError && (
+              <Text variant="bodySmall" style={styles.errorText}>
+                {nameError}
+              </Text>
+            )}
+          </View>
+          <View style={layout.isMdUp ? styles.fieldHalf : undefined}>
+            <TextInput
+              mode="outlined"
+              label="Phone number"
+              value={patientPhone}
+              onChangeText={(value) => setPatientPhone(value.replace(/\D/g, "").slice(0, 10))}
+              onBlur={() => setTouched((prev) => ({ ...prev, phone: true }))}
+              keyboardType="phone-pad"
+              error={!!phoneError}
+              left={<TextInput.Icon icon="phone-outline" />}
+              style={styles.input}
+              outlineStyle={styles.inputOutline}
+              activeOutlineColor={colors.primary}
+            />
+            {!!phoneError && (
+              <Text variant="bodySmall" style={styles.errorText}>
+                {phoneError}
+              </Text>
+            )}
+          </View>
+        </View>
+
+        <TextInput
+          mode="outlined"
+          label="Email"
+          value={patientEmail}
+          onChangeText={setPatientEmail}
+          onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          error={!!emailError}
+          left={<TextInput.Icon icon="email-outline" />}
+          style={styles.input}
+          outlineStyle={styles.inputOutline}
+          activeOutlineColor={colors.primary}
+        />
+        {!!emailError && (
+          <Text variant="bodySmall" style={styles.errorText}>
+            {emailError}
+          </Text>
+        )}
+      </Surface>
+
+      <Surface
+        style={styles.sectionCard}
+        elevation={1}
+        onLayout={(e) => {
+          symptomsY.current = e.nativeEvent.layout.y;
+        }}
+      >
+        <View style={styles.sectionHead}>
+          <IconBubble name="stethoscope" size={18} style={styles.sectionIcon} />
+          <View style={{ flex: 1 }}>
+            <Text variant="titleMedium" style={styles.sectionTitle}>
+              Symptoms
+            </Text>
+            <Text variant="bodySmall" style={styles.muted}>
+              Optional — helps your doctor prepare
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.symptomWrap}>
+          {visibleSymptoms.map((opt) => {
+            const active = selectedSymptoms.includes(opt.id);
+            return (
+              <Pressable
+                key={opt.id}
+                onPress={() => toggleSymptom(opt.id)}
+                style={[styles.symptomChip, active && styles.symptomChipActive]}
+              >
+                <MaterialCommunityIcons
+                  name={opt.icon as any}
+                  size={14}
+                  color={active ? colors.onDark : colors.primary}
+                />
+                <Text style={[styles.symptomChipText, active && styles.symptomChipTextActive]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+
+          {(showAllSymptoms || hiddenSymptomCount > 0) && (
+            <Pressable
+              onPress={toggleSymptomList}
+              accessibilityRole="button"
+              style={[styles.symptomChip, styles.symptomMoreChip]}
+            >
+              <MaterialCommunityIcons
+                name={showAllSymptoms ? "chevron-up" : "plus"}
+                size={14}
+                color={colors.primary}
+              />
+              <Text style={[styles.symptomChipText, styles.symptomMoreText]}>
+                {showAllSymptoms ? "Less" : `More (${hiddenSymptomCount})`}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+
+        <TextInput
+          mode="outlined"
+          label="Describe other symptoms"
+          value={customSymptoms}
+          onChangeText={setCustomSymptoms}
+          multiline
+          numberOfLines={3}
+          placeholder="e.g. Mild fever for 2 days, cough at night…"
+          left={<TextInput.Icon icon="pencil-outline" />}
+          style={[styles.input, styles.symptomNotes]}
+          outlineStyle={styles.inputOutline}
+          activeOutlineColor={colors.primary}
+        />
+      </Surface>
+
+      <View style={styles.trustRow}>
+        <MaterialCommunityIcons name="shield-check-outline" size={16} color={colors.success} />
+        <Text variant="bodySmall" style={styles.muted}>
+          Your details are used only for this appointment
+        </Text>
+      </View>
+    </>
+  );
+
+  const confirmFooter = (
+    <Surface style={[styles.stickyFooter, layout.isMdUp && styles.stickyFooterDesktop]} elevation={4}>
+      <View style={styles.stickySummary}>
+        <View style={styles.stickySummaryText}>
+          <Text variant="labelMedium" style={styles.muted} numberOfLines={1}>
+            {modeMeta.label} · {dateParts.short} · {slotLabel}
+          </Text>
+          <Text variant="titleMedium" style={styles.stickyFee}>
+            {feeLabel}
+          </Text>
+        </View>
+        <View style={styles.stickyBadge}>
+          <MaterialCommunityIcons name="calendar-check" size={16} color={colors.primary} />
+          <Text variant="labelSmall" style={{ color: colors.primary, fontWeight: "700" }}>
+            Ready
+          </Text>
+        </View>
+      </View>
+      <Button
+        mode="contained"
+        icon="check-bold"
+        onPress={onConfirmBooking}
+        loading={submitting}
+        disabled={submitting}
+        style={styles.confirmBtn}
+        contentStyle={{ height: 52 }}
+        labelStyle={{ fontWeight: "700", letterSpacing: 0.2 }}
+        buttonColor={colors.secondary}
+        textColor={colors.onDark}
+      >
+        Confirm booking
+      </Button>
+    </Surface>
+  );
+
   if (confirmed) {
     return (
       <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-        <View style={styles.successWrap}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.successWrap,
+            { maxWidth: layout.formMaxWidth, paddingHorizontal: layout.pad },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.successHero}>
             <View style={styles.successGlow} />
             <View style={styles.successIcon}>
@@ -233,7 +494,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
               <View style={styles.successMetaRow}>
                 <MaterialCommunityIcons name="clock-outline" size={16} color={colors.primary} />
                 <Text variant="bodyMedium">
-                  {slotLabel} · {mode}
+                  {slotLabel} · {modeMeta.label}
                 </Text>
               </View>
               {!!symptomsSummary && (
@@ -249,324 +510,115 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
 
           <Button
             mode="contained"
+            icon="calendar-month"
+            buttonColor={colors.primary}
+            style={styles.doneBtn}
+            contentStyle={{ height: 50 }}
+            labelStyle={{ fontWeight: "700" }}
+            onPress={onViewAppointments}
+          >
+            View appointments
+          </Button>
+          <Button
+            mode="outlined"
             icon="home"
-            buttonColor={colors.secondary}
             style={styles.doneBtn}
             contentStyle={{ height: 50 }}
             labelStyle={{ fontWeight: "700" }}
             onPress={onBackToHome}
           >
-            Back to Home Page
+            Back to Home
           </Button>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.topBar}>
-        <IconButton
-          icon="arrow-left"
-          size={22}
-          iconColor={colors.text}
-          onPress={navigation.goBack}
-          style={styles.backIcon}
-        />
-        <View style={{ flex: 1 }}>
-          <Text variant="titleLarge" style={styles.pageTitle}>
-            Confirm booking
+      <View style={[styles.pageShell, { maxWidth: pageMax, paddingHorizontal: layout.pad }]}>
+        <View style={styles.topBar}>
+          <IconButton
+            icon="arrow-left"
+            size={22}
+            iconColor={colors.text}
+            onPress={navigation.goBack}
+            style={styles.backIcon}
+          />
+          <View style={{ flex: 1 }}>
+            <Text variant="titleLarge" style={styles.pageTitle}>
+              Confirm booking
+            </Text>
+            <Text variant="bodySmall" style={styles.muted}>
+              Review details and confirm your visit
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.progressRow}>
+          <View style={[styles.progressStep, styles.progressDone]}>
+            <MaterialCommunityIcons name="check" size={14} color={colors.onDark} />
+          </View>
+          <View style={styles.progressLine} />
+          <View style={[styles.progressStep, styles.progressActive]}>
+            <Text style={styles.progressNum}>2</Text>
+          </View>
+        </View>
+        <View style={styles.progressLabels}>
+          <Text variant="labelSmall" style={styles.progressLabelDone}>
+            Slot picked
           </Text>
-          <Text variant="bodySmall" style={styles.muted}>
-            Step 2 of 2 · Patient details
+          <Text variant="labelSmall" style={styles.progressLabelActive}>
+            Confirm
           </Text>
         </View>
-      </View>
 
-      {/* Progress */}
-      <View style={styles.progressRow}>
-        <View style={[styles.progressStep, styles.progressDone]}>
-          <MaterialCommunityIcons name="check" size={14} color={colors.onDark} />
-        </View>
-        <View style={styles.progressLine} />
-        <View style={[styles.progressStep, styles.progressActive]}>
-          <Text style={styles.progressNum}>2</Text>
-        </View>
-      </View>
-      <View style={styles.progressLabels}>
-        <Text variant="labelSmall" style={styles.progressLabelDone}>
-          Slot picked
-        </Text>
-        <Text variant="labelSmall" style={styles.progressLabelActive}>
-          Confirm
-        </Text>
-      </View>
-
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Navy hero summary */}
-        <Surface style={styles.hero} elevation={0}>
-          <View style={styles.heroGlow} />
-          <View style={styles.heroRing} />
-          <View style={styles.doctorRow}>
-            <Avatar.Text
-              size={56}
-              label={initials}
-              style={{ backgroundColor: colors.primarySoft }}
-              labelStyle={{ color: colors.primary, fontWeight: "700", fontSize: 18 }}
-            />
-            <View style={{ flex: 1 }}>
-              <Text variant="labelMedium" style={styles.heroKicker}>
-                YOUR APPOINTMENT
-              </Text>
-              <Text variant="titleLarge" style={styles.heroName}>
-                {doctor.name}
-              </Text>
-              <Text variant="bodyMedium" style={styles.heroSpec}>
-                {specialty}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.heroStats}>
-            <View style={styles.heroStat}>
-              <MaterialCommunityIcons name="calendar-month" size={18} color={colors.primary} />
-              <View style={styles.heroStatText}>
-                <Text variant="labelSmall" style={styles.heroStatLabel}>
-                  Date
-                </Text>
-                <Text variant="titleSmall" style={styles.heroStatValue}>
-                  {dateParts.short}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.heroStat}>
-              <MaterialCommunityIcons name="clock-outline" size={18} color={colors.primary} />
-              <View style={styles.heroStatText}>
-                <Text variant="labelSmall" style={styles.heroStatLabel}>
-                  Time
-                </Text>
-                <Text variant="titleSmall" style={styles.heroStatValue}>
-                  {slotLabel}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.heroStat}>
-              <MaterialCommunityIcons name={modeMeta.icon} size={18} color={colors.primary} />
-              <View style={styles.heroStatText}>
-                <Text variant="labelSmall" style={styles.heroStatLabel}>
-                  Mode
-                </Text>
-                <Text variant="titleSmall" style={styles.heroStatValue}>
-                  {modeMeta.label}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.heroStat}>
-              <MaterialCommunityIcons name="currency-inr" size={18} color={colors.success} />
-              <View style={styles.heroStatText}>
-                <Text variant="labelSmall" style={styles.heroStatLabel}>
-                  Fee
-                </Text>
-                <Text variant="titleSmall" style={styles.heroStatValue}>
-                  {feeLabel}
-                </Text>
-              </View>
-            </View>
-          </View>
-        </Surface>
-
-        {/* Patient form */}
-        <Surface style={styles.sectionCard} elevation={1}>
-          <View style={styles.sectionHead}>
-            <IconBubble name="account-outline" size={18} style={styles.sectionIcon} />
-            <View style={{ flex: 1 }}>
-              <Text variant="titleMedium" style={styles.sectionTitle}>
-                Patient details
-              </Text>
-              <Text variant="bodySmall" style={styles.muted}>
-                Confirmation goes to this email
-              </Text>
-            </View>
-          </View>
-
-          <View style={{ height: 14 }} />
-
-          <TextInput
-            mode="outlined"
-            label="Full name"
-            value={patientName}
-            onChangeText={setPatientName}
-            onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
-            error={!!nameError}
-            left={<TextInput.Icon icon="account-outline" />}
-            style={styles.input}
-            outlineStyle={styles.inputOutline}
-            activeOutlineColor={colors.primary}
-          />
-          {!!nameError && <Text variant="bodySmall" style={styles.errorText}>{nameError}</Text>}
-
-          <TextInput
-            mode="outlined"
-            label="Phone number"
-            value={patientPhone}
-            onChangeText={(value) => setPatientPhone(value.replace(/\D/g, "").slice(0, 10))}
-            onBlur={() => setTouched((prev) => ({ ...prev, phone: true }))}
-            keyboardType="phone-pad"
-            error={!!phoneError}
-            left={<TextInput.Icon icon="phone-outline" />}
-            style={styles.input}
-            outlineStyle={styles.inputOutline}
-            activeOutlineColor={colors.primary}
-          />
-          {!!phoneError && <Text variant="bodySmall" style={styles.errorText}>{phoneError}</Text>}
-
-          <TextInput
-            mode="outlined"
-            label="Email (optional)"
-            value={patientEmail}
-            onChangeText={setPatientEmail}
-            onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            error={!!emailError}
-            left={<TextInput.Icon icon="email-outline" />}
-            style={styles.input}
-            outlineStyle={styles.inputOutline}
-            activeOutlineColor={colors.primary}
-          />
-          {!!emailError && <Text variant="bodySmall" style={styles.errorText}>{emailError}</Text>}
-        </Surface>
-
-        <Surface
-          style={styles.sectionCard}
-          elevation={1}
-          onLayout={(e) => {
-            symptomsY.current = e.nativeEvent.layout.y;
-          }}
-        >
-          <View style={styles.sectionHead}>
-            <IconBubble name="stethoscope" size={18} style={styles.sectionIcon} />
-            <View style={{ flex: 1 }}>
-              <Text variant="titleMedium" style={styles.sectionTitle}>
-                Symptoms
-              </Text>
-              <Text variant="bodySmall" style={styles.muted}>
-                Select what you’re feeling, or describe in your own words
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.symptomWrap}>
-            {visibleSymptoms.map((opt) => {
-              const active = selectedSymptoms.includes(opt.id);
-              return (
-                <Pressable
-                  key={opt.id}
-                  onPress={() => toggleSymptom(opt.id)}
-                  style={[styles.symptomChip, active && styles.symptomChipActive]}
-                >
-                  <MaterialCommunityIcons
-                    name={opt.icon as any}
-                    size={14}
-                    color={active ? colors.onDark : colors.primary}
-                  />
-                  <Text
-                    style={[styles.symptomChipText, active && styles.symptomChipTextActive]}
-                  >
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-
-            {(showAllSymptoms || hiddenSymptomCount > 0) && (
-              <Pressable
-                onPress={toggleSymptomList}
-                accessibilityRole="button"
-                style={[styles.symptomChip, styles.symptomMoreChip]}
+        {layout.isMdUp ? (
+          <View style={styles.split}>
+            <View style={styles.splitAside}>{summaryCard}</View>
+            <View style={styles.splitMain}>
+              <ScrollView
+                ref={scrollRef}
+                contentContainerStyle={styles.scrollContentDesktop}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
               >
-                <MaterialCommunityIcons
-                  name={showAllSymptoms ? "chevron-up" : "plus"}
-                  size={14}
-                  color={colors.primary}
-                />
-                <Text style={[styles.symptomChipText, styles.symptomMoreText]}>
-                  {showAllSymptoms ? "Less" : `More (${hiddenSymptomCount})`}
-                </Text>
-              </Pressable>
-            )}
+                {formBlocks}
+              </ScrollView>
+              {confirmFooter}
+            </View>
           </View>
-
-          <TextInput
-            mode="outlined"
-            label="Describe other symptoms"
-            value={customSymptoms}
-            onChangeText={setCustomSymptoms}
-            multiline
-            numberOfLines={3}
-            placeholder="e.g. Mild fever for 2 days, cough at night…"
-            left={<TextInput.Icon icon="pencil-outline" />}
-            style={[styles.input, styles.symptomNotes]}
-            outlineStyle={styles.inputOutline}
-            activeOutlineColor={colors.primary}
-          />
-        </Surface>
-
-        <View style={styles.trustRow}>
-          <MaterialCommunityIcons name="shield-check-outline" size={16} color={colors.success} />
-          <Text variant="bodySmall" style={styles.muted}>
-            Your details are used only for this appointment
-          </Text>
-        </View>
-      </ScrollView>
-
-      <Surface style={styles.stickyFooter} elevation={4}>
-        <View style={styles.stickySummary}>
-          <View style={styles.stickySummaryText}>
-            <Text variant="labelMedium" style={styles.muted} numberOfLines={2}>
-              {modeMeta.label} · {slotLabel}
-            </Text>
-            <Text variant="titleMedium" style={styles.stickyFee}>
-              {feeLabel}
-            </Text>
-          </View>
-          <View style={styles.stickyBadge}>
-            <MaterialCommunityIcons name="calendar-check" size={16} color={colors.primary} />
-            <Text variant="labelSmall" style={{ color: colors.primary, fontWeight: "700" }}>
-              Ready
-            </Text>
-          </View>
-        </View>
-        <Button
-          mode="contained"
-          icon="check-bold"
-          onPress={onConfirmBooking}
-          loading={submitting}
-          disabled={submitting}
-          style={styles.confirmBtn}
-          contentStyle={{ height: 52 }}
-          labelStyle={{ fontWeight: "700", letterSpacing: 0.2 }}
-          buttonColor={colors.secondary}
-          textColor={colors.onDark}
-        >
-          Confirm booking
-        </Button>
-      </Surface>
+        ) : (
+          <>
+            <ScrollView
+              ref={scrollRef}
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {summaryCard}
+              {formBlocks}
+            </ScrollView>
+            {confirmFooter}
+          </>
+        )}
+      </View>
     </SafeAreaView>
   );
 };
 
+export default BookingScreen;
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  pageShell: {
+    flex: 1,
+    width: "100%",
+    alignSelf: "center",
+  },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 8,
     paddingTop: 4,
     gap: 4,
   },
@@ -580,13 +632,11 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
     color: colors.text,
   },
-  muted: {
-    color: colors.textMuted,
-  },
+  muted: { color: colors.textMuted },
   progressRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 28,
+    paddingHorizontal: 12,
     marginTop: 10,
   },
   progressStep: {
@@ -596,17 +646,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  progressDone: {
-    backgroundColor: colors.success,
-  },
-  progressActive: {
-    backgroundColor: colors.primary,
-  },
-  progressNum: {
-    color: colors.onDark,
-    fontWeight: "700",
-    fontSize: 12,
-  },
+  progressDone: { backgroundColor: colors.success },
+  progressActive: { backgroundColor: colors.primary },
+  progressNum: { color: colors.onDark, fontWeight: "700", fontSize: 12 },
   progressLine: {
     flex: 1,
     height: 3,
@@ -617,30 +659,43 @@ const styles = StyleSheet.create({
   progressLabels: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
+    paddingHorizontal: 8,
     marginTop: 6,
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  progressLabelDone: {
-    color: colors.successDark,
-    fontWeight: "700",
+  progressLabelDone: { color: colors.successDark, fontWeight: "700" },
+  progressLabelActive: { color: colors.primary, fontWeight: "700" },
+  split: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 20,
+    minHeight: 0,
   },
-  progressLabelActive: {
-    color: colors.primary,
-    fontWeight: "700",
+  splitAside: {
+    flex: 4.5,
+    minWidth: 280,
+    maxWidth: 380,
+  },
+  splitMain: {
+    flex: 7.5,
+    minWidth: 0,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 180,
+    paddingBottom: 200,
     gap: 14,
   },
-  hero: {
+  scrollContentDesktop: {
+    paddingBottom: 24,
+    gap: 14,
+  },
+  summaryCard: {
     backgroundColor: colors.secondary,
     borderRadius: radii.xl,
     padding: 18,
     overflow: "hidden",
+    marginBottom: 4,
   },
-  heroGlow: {
+  summaryGlow: {
     position: "absolute",
     right: -40,
     top: -40,
@@ -648,16 +703,6 @@ const styles = StyleSheet.create({
     height: 160,
     borderRadius: 80,
     backgroundColor: colors.glow,
-  },
-  heroRing: {
-    position: "absolute",
-    right: 16,
-    bottom: 16,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 2,
-    borderColor: "rgba(47,107,255,0.4)",
   },
   doctorRow: {
     flexDirection: "row",
@@ -680,33 +725,30 @@ const styles = StyleSheet.create({
     color: colors.onDarkMuted,
     marginTop: 2,
   },
-  heroStats: {
+  metaGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     backgroundColor: "rgba(255,255,255,0.08)",
     borderRadius: radii.lg,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    rowGap: 12,
-    columnGap: 8,
+    padding: 10,
+    gap: 10,
   },
-  heroStat: {
+  metaGridWide: {
+    gap: 12,
+  },
+  metaCell: {
+    width: "47%",
     flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "46%",
-    minWidth: 128,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    minWidth: 120,
   },
-  heroStatText: {
-    flexShrink: 1,
-  },
-  heroStatLabel: {
+  metaLabel: {
     color: colors.onDarkFaint,
     fontWeight: "600",
   },
-  heroStatValue: {
+  metaValue: {
     color: colors.onDark,
     fontWeight: "700",
     marginTop: 1,
@@ -717,11 +759,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
+    gap: 4,
   },
   sectionHead: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+    marginBottom: 10,
   },
   sectionIcon: {
     width: 36,
@@ -732,6 +776,13 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: -0.2,
     color: colors.text,
+  },
+  fieldsRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  fieldHalf: {
+    flex: 1,
   },
   input: {
     marginBottom: 6,
@@ -749,22 +800,21 @@ const styles = StyleSheet.create({
   symptomWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
-    marginTop: 14,
     marginBottom: 8,
   },
   symptomChip: {
     flexDirection: "row",
     alignItems: "center",
-    maxWidth: "100%",
     flexShrink: 1,
     backgroundColor: colors.background,
     borderRadius: radii.md,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderWidth: 1.5,
     borderColor: colors.border,
     marginRight: 8,
     marginBottom: 8,
+    minHeight: 40,
   },
   symptomChipActive: {
     backgroundColor: colors.secondary,
@@ -776,34 +826,28 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.text,
   },
-  symptomChipTextActive: {
-    color: colors.onDark,
-  },
+  symptomChipTextActive: { color: colors.onDark },
   symptomMoreChip: {
     backgroundColor: colors.primarySoft,
     borderColor: colors.primary,
     borderStyle: "dashed",
   },
-  symptomMoreText: {
-    color: colors.primary,
-  },
-  symptomNotes: {
-    minHeight: 88,
-    marginTop: 4,
-  },
+  symptomMoreText: { color: colors.primary },
+  symptomNotes: { minHeight: 88, marginTop: 4 },
   trustRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     paddingHorizontal: 8,
+    paddingBottom: 8,
   },
   stickyFooter: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 22,
     backgroundColor: colors.white,
@@ -813,15 +857,22 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  stickyFooterDesktop: {
+    position: "relative",
+    left: undefined,
+    right: undefined,
+    bottom: undefined,
+    borderRadius: radii.xl,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   stickySummary: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  stickySummaryText: {
-    flex: 1,
-    paddingRight: 10,
-  },
+  stickySummaryText: { flex: 1, paddingRight: 10 },
   stickyFee: {
     fontWeight: "700",
     color: colors.primary,
@@ -836,15 +887,15 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: radii.pill,
   },
-  confirmBtn: {
-    borderRadius: radii.md,
-  },
+  confirmBtn: { borderRadius: radii.md },
   successWrap: {
-    flex: 1,
-    paddingHorizontal: 20,
+    flexGrow: 1,
+    width: "100%",
+    alignSelf: "center",
     paddingTop: 24,
+    paddingBottom: 40,
     justifyContent: "center",
-    gap: 16,
+    gap: 14,
   },
   successHero: {
     backgroundColor: colors.secondary,
@@ -888,23 +939,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  doctorName: {
-    fontWeight: "700",
-    color: colors.text,
-  },
-  successMeta: {
-    marginTop: 14,
-    gap: 8,
-  },
+  doctorName: { fontWeight: "700", color: colors.text },
+  successMeta: { marginTop: 14, gap: 8 },
   successMetaRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  doneBtn: {
-    borderRadius: radii.md,
-    marginTop: 4,
-  },
+  doneBtn: { borderRadius: radii.md },
 });
-
-export default BookingScreen;

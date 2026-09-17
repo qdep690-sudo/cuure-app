@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import {
@@ -15,6 +15,7 @@ import DoctorDetails from "../components/DoctorDetails";
 import { doctorApi, type Doctor } from "../services/api";
 import { logger } from "../utils/logger";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 
 const DoctorScreen = () => {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -25,8 +26,8 @@ const DoctorScreen = () => {
   const [activeSpec, setActiveSpec] = useState<string | null>(null);
 
   const navigation = useNavigation<any>();
-  const { width } = useWindowDimensions();
-  const isDesktopLike = useMemo(() => width >= 920, [width]);
+  const layout = useResponsive();
+  const { isDesktopLike, cardColumns: cols, width, pad } = layout;
 
   const fetchDoctors = async () => {
     logger.info("DoctorScreen", "Fetching doctors…");
@@ -100,14 +101,14 @@ const DoctorScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={[styles.pageInner, isDesktopLike && styles.pageInnerDesktop]}>
+      <View style={[styles.pageInner, { maxWidth: layout.maxWidth, paddingHorizontal: pad }]}>
         <Surface style={styles.hero} elevation={0}>
           <View style={styles.heroGlow} />
           <View style={styles.heroRing} />
           <View style={styles.heroIcon}>
             <MaterialCommunityIcons name="stethoscope" size={24} color={colors.primary} />
           </View>
-          <Text variant="headlineSmall" style={styles.heroTitle}>
+          <Text variant="headlineSmall" style={[styles.heroTitle, { fontSize: layout.titleSize }]}>
             Doctors
           </Text>
           <Text variant="bodyMedium" style={styles.heroSubtitle}>
@@ -142,7 +143,7 @@ const DoctorScreen = () => {
                   accessibilityState={{ selected }}
                   style={[
                     styles.chip,
-                    { maxWidth: Math.max(120, width - 96) },
+                    { maxWidth: Math.max(120, width - pad * 2 - 48) },
                     selected ? styles.chipSelected : styles.chipIdle,
                   ]}
                 >
@@ -167,20 +168,25 @@ const DoctorScreen = () => {
         {filtered.length > 0 ? (
           <FlatList
             data={filtered}
+            key={`docs-${cols}`}
             keyExtractor={(item) => item.id}
+            numColumns={cols}
+            columnWrapperStyle={cols > 1 ? styles.columnWrap : undefined}
             renderItem={({ item }) => (
-              <DoctorCard
-                doctor={item}
-                isDesktopLike={isDesktopLike}
-                onPress={(doc) => {
-                  logger.info("DoctorScreen", `Opened details for ${doc.name}`);
-                  setSelectedDoctor(doc);
-                }}
-                onPressAvailability={(doc) => {
-                  logger.info("DoctorScreen", `Check availability → ${doc.id}`);
-                  navigation.navigate("AvailabilityDetails", { doctorId: doc.id });
-                }}
-              />
+              <View style={styles.gridCell}>
+                <DoctorCard
+                  doctor={item}
+                  isDesktopLike={isDesktopLike}
+                  onPress={(doc) => {
+                    logger.info("DoctorScreen", `Opened details for ${doc.name}`);
+                    setSelectedDoctor(doc);
+                  }}
+                  onPressAvailability={(doc) => {
+                    logger.info("DoctorScreen", `Check availability → ${doc.id}`);
+                    navigation.navigate("AvailabilityDetails", { doctorId: doc.id });
+                  }}
+                />
+              </View>
             )}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
@@ -213,17 +219,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-    paddingHorizontal: 20,
     paddingBottom: 100,
   },
   pageInner: {
     flex: 1,
-  },
-  pageInnerDesktop: {
-    maxWidth: 860,
     width: "100%",
     alignSelf: "center",
   },
+  columnWrap: { gap: 0 },
+  gridCell: { flex: 1, paddingHorizontal: 6, marginBottom: 4 },
   hero: {
     backgroundColor: colors.secondary,
     borderRadius: radii.xl,

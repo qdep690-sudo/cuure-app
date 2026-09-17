@@ -12,9 +12,11 @@ import ConsultForGrid from "../components/home/ConsultForGrid";
 import WhatsAppHelpBar from "../components/home/WhatsAppHelpBar";
 import HealthStoryBot from "../components/common/HealthStoryBot";
 import FloatingCallFab from "../components/common/FloatingCallFab";
+import { useResponsive } from "../styles/responsive";
 
 const HomeScreen = () => {
   const theme = useTheme();
+  const layout = useResponsive();
   const [isScrolled, setIsScrolled] = useState(false);
 
   return (
@@ -34,7 +36,17 @@ const HomeScreen = () => {
       >
         <HeroCarousel />
 
-        <View style={styles.bodyContent}>
+        <View
+          style={[
+            styles.bodyContent,
+            {
+              paddingHorizontal: layout.pad,
+              maxWidth: layout.maxWidth,
+              width: "100%",
+              alignSelf: "center",
+            },
+          ]}
+        >
           <QuickActions />
           <UpcomingAppointmentCard />
           <ConsultForGrid />
@@ -67,7 +79,6 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
   },
   bodyContent: {
-    paddingHorizontal: 20,
     paddingTop: 4,
   },
 });

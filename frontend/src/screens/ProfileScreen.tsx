@@ -13,6 +13,7 @@ import { deletePatientData } from "../services/providerApi";
 import { UserContext } from "../context/UserContext";
 import { useSession } from "../context/SessionContext";
 import { SUPPORT_PHONE } from "../components/common/FloatingCallFab";
+import { useResponsive } from "../styles/responsive";
 
 type TabParamList = {
   Home: undefined | { screen?: string };
@@ -94,6 +95,7 @@ const ACCOUNT_ROWS: MenuRow[] = [
 
 const ProfileScreen = () => {
   const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
+  const layout = useResponsive();
   const userCtx = useContext(UserContext);
   const { session, switchAccount, enterAsPatient } = useSession();
   const [profileVisible, setProfileVisible] = React.useState(false);
@@ -258,7 +260,15 @@ const ProfileScreen = () => {
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingHorizontal: layout.pad,
+            maxWidth: layout.maxWidth,
+            width: "100%",
+            alignSelf: "center",
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Navy hero */}
@@ -456,7 +466,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   scroll: {
-    paddingHorizontal: 20,
     paddingBottom: 120,
     paddingTop: 8,
   },

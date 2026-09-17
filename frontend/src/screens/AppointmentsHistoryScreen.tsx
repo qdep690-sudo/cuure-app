@@ -19,6 +19,7 @@ import { getNurseBookings, type NurseBooking } from "../services/nurseApi";
 import { prescriptionApi, type Prescription } from "../services/api";
 import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 
 const toDateKey = (raw: string) => String(raw).slice(0, 10);
 
@@ -67,6 +68,7 @@ const matchRemarks = (booking: PatientBooking, prescriptions: Prescription[]) =>
 
 export default function AppointmentsHistoryScreen() {
   const { session } = useSession();
+  const layout = useResponsive();
   const [bookings, setBookings] = useState<PatientBooking[]>([]);
   const [nurseBookings, setNurseBookings] = useState<NurseBooking[]>([]);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
@@ -80,17 +82,44 @@ export default function AppointmentsHistoryScreen() {
 
   const load = useCallback(async () => {
     setError(null);
+    if (!accessToken) {
+      setBookings([]);
+      setNurseBookings([]);
+      setPrescriptions([]);
+      setError("Please log in again to see your appointments.");
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
-      const [bookingRows, nurseBookingRows, rxRows] = await Promise.all([
+      const settled = await Promise.allSettled([
         getPatientBookings(accessToken),
         getNurseBookings(accessToken),
-        prescriptionApi.getAll(phone ? { phone } : undefined),
+        prescriptionApi.getAll(phone ? { phone } : undefined).catch(() => [] as Prescription[]),
       ]);
-      setBookings(bookingRows);
-      setNurseBookings(nurseBookingRows);
-      setPrescriptions(rxRows);
+
+      const doctorResult = settled[0];
+      const nurseResult = settled[1];
+      const rxResult = settled[2];
+
+      if (doctorResult.status === "rejected" && nurseResult.status === "rejected") {
+        throw doctorResult.reason instanceof Error
+          ? doctorResult.reason
+          : new Error("Failed to load appointments");
+      }
+
+      setBookings(doctorResult.status === "fulfilled" ? doctorResult.value : []);
+      setNurseBookings(nurseResult.status === "fulfilled" ? nurseResult.value : []);
+      setPrescriptions(rxResult.status === "fulfilled" ? rxResult.value : []);
+
+      if (doctorResult.status === "rejected") {
+        setError(doctorResult.reason?.message ?? "Could not load doctor appointments");
+      }
     } catch (err: any) {
       setError(err?.message ?? "Failed to load appointments");
+      setBookings([]);
+      setNurseBookings([]);
+      setPrescriptions([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -188,7 +217,15 @@ export default function AppointmentsHistoryScreen() {
   return (
     <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingHorizontal: layout.pad,
+            maxWidth: layout.maxWidth,
+            width: "100%",
+            alignSelf: "center",
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -202,7 +239,7 @@ export default function AppointmentsHistoryScreen() {
           />
         }
       >
-        <Text style={styles.title}>Know your appointments</Text>
+        <Text style={[styles.title, { fontSize: layout.titleSize }]}>Know your appointments</Text>
         <Text style={styles.subtitle}>
           Past and upcoming visits, with doctor notes below each booking
         </Text>
@@ -269,7 +306,6 @@ export default function AppointmentsHistoryScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   scrollContent: {
-    paddingHorizontal: 20,
     paddingVertical: 16,
     flexGrow: 1,
     paddingBottom: 120,

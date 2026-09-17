@@ -151,6 +151,7 @@ class NurseRegisterRequest(BaseModel):
     """Nurse/Caretaker self-registration"""
     name: str = Field(min_length=1, max_length=100)
     email: str = Field(min_length=5, max_length=120)
+    password: str = Field(min_length=6, max_length=128)
     role: str = Field(default="Nurse", max_length=50, description="Nurse, Caretaker, etc")
     clinic: str = Field(default="", max_length=100)
     initials: str = Field(default="", max_length=10)
@@ -165,6 +166,18 @@ class NurseRegisterRequest(BaseModel):
     @classmethod
     def validate_email(cls, v):
         """Basic email validation"""
+        if not v or "@" not in v:
+            raise ValueError("Invalid email format")
+        return v.strip().lower()
+
+
+class NurseLoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=120)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v):
         if not v or "@" not in v:
             raise ValueError("Invalid email format")
         return v.strip().lower()
@@ -901,6 +914,7 @@ def register_nurse(
         id=nurse_id,
         name=payload.name.strip(),
         email=email_normalized,
+        password_hash=hash_password(payload.password),
         role=payload.role.strip(),
         clinic=payload.clinic.strip(),
         initials=payload.initials.strip(),
@@ -914,6 +928,7 @@ def register_nurse(
         recommendation=0,
         photo=None,
         certificate_image=None,
+        auth_provider="password",
     )
     
     db.add(new_nurse)
@@ -923,3 +938,20 @@ def register_nurse(
     logger.info("Nurse registered successfully: id=%s email=%s", nurse_id, email_normalized)
     
     return _authenticated(_nurse_identity(new_nurse))
+
+
+@router.post("/nurses/login", response_model=AuthenticatedIdentityOut)
+def login_nurse(payload: NurseLoginRequest, db: Session = Depends(get_db)):
+    """Log a nurse/caretaker in with the email/password used at registration."""
+    email_normalized = payload.email.strip().lower()
+    nurse = db.query(Nurse).filter(Nurse.email.ilike(email_normalized)).first()
+    if not nurse:
+        raise HTTPException(status_code=404, detail="No care account found")
+    if not nurse.password_hash:
+        raise HTTPException(
+            status_code=409,
+            detail="This care account has no password set. Continue with your nurse ID or email.",
+        )
+    if not verify_password(payload.password, nurse.password_hash):
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+    return _authenticated(_nurse_identity(nurse))

@@ -83,7 +83,6 @@ export default function AppointmentsTimeline({ items, onUpdated }: Props) {
       await updateBooking(bookingId, {
         outcome,
         marked_by: "patient",
-        outcome_note: "",
         ...(session?.role === "patient" && session.phone ? { patient_phone: session.phone } : {}),
       }, { accessToken: session?.role === "patient" ? session.accessToken : undefined });
       onUpdated();

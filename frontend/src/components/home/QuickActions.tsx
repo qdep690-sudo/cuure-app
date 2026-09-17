@@ -38,7 +38,7 @@ const QuickActions = () => {
             if (action.id === "prescriptions") {
               navigation.navigate("PrescriptionsReports");
             } else if (action.id === "appointments") {
-              tabNavigation?.navigate("Doctor");
+              navigation.navigate("NearbyProviders");
             } else if (action.id === "health") {
               tabNavigation?.navigate("Profile");
             }

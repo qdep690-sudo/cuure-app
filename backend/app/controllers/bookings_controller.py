@@ -182,11 +182,21 @@ def create_booking(
     patient_email = (payload.patient_email or "").strip().lower()
     patient_name = payload.patient_name.strip()
     patient_phone = payload.patient_phone.strip()
-    if current and current.role == PATIENT_ROLE:
-        patient = db.get(Patient, current.id)
-        if not patient:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Patient account not found")
-        patient_name, patient_phone, patient_email = _patient_booking_identity(patient)
+    if not current or current.role != PATIENT_ROLE:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Please log in as a patient to book",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    patient = db.get(Patient, current.id)
+    if patient is None:
+        try:
+            patient = db.get(Patient, int(current.id))
+        except (TypeError, ValueError):
+            patient = None
+    if not patient:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Patient account not found")
+    patient_name, patient_phone, patient_email = _patient_booking_identity(patient)
 
     booking = AppointmentRequest(
         doctor_id=payload.doctor_id,
@@ -255,6 +265,11 @@ def list_bookings(
     
     # Load patient from database to get their phone/email
     patient = db.query(Patient).filter(Patient.id == current.id).first()
+    if patient is None:
+        try:
+            patient = db.query(Patient).filter(Patient.id == int(current.id)).first()
+        except (TypeError, ValueError):
+            patient = None
     if not patient:
         logger.warning("Patient %s not found in database", current.id)
         raise HTTPException(
@@ -348,6 +363,11 @@ def update_booking(
     else:
         if current and current.role == PATIENT_ROLE:
             patient = db.get(Patient, current.id)
+            if patient is None:
+                try:
+                    patient = db.get(Patient, int(current.id))
+                except (TypeError, ValueError):
+                    patient = None
             owns_booking = patient is not None and _same_patient_identity(
                 booking, patient.phone_no, patient.email
             )
@@ -362,6 +382,10 @@ def update_booking(
                 detail="You can only modify your own appointment",
             )
 
+    # Snapshot before mutations — cancel payloads also send patient_phone for ownership,
+    # which must not be treated as a reschedule after outcome is already applied.
+    prior_outcome = (booking.outcome or "").strip()
+
     if payload.outcome is not None:
         if payload.outcome not in ALLOWED_OUTCOMES:
             raise HTTPException(
@@ -374,6 +398,8 @@ def update_booking(
             booking.outcome_marked_by = payload.marked_by
         if payload.outcome_note is not None:
             booking.outcome_note = payload.outcome_note.strip()
+        if payload.outcome in MISSED_OUTCOMES and payload.status is None:
+            booking.status = "cancelled"
 
     if payload.outcome_note is not None and payload.outcome is None:
         booking.outcome_note = payload.outcome_note.strip()
@@ -407,13 +433,15 @@ def update_booking(
     if payload.status is not None:
         booking.status = payload.status.strip()
 
-    # Reschedule / edit core appointment fields
+    # Reschedule / edit core appointment fields.
+    # patient_phone / patient_email are often sent only as ownership proof on cancel —
+    # they must not alone trigger the reschedule path.
     schedule_changing = any(
         getattr(payload, field) is not None
-        for field in ("doctor_id", "date", "slot", "mode", "symptoms", "patient_name", "patient_phone", "patient_email")
+        for field in ("doctor_id", "date", "slot", "mode", "symptoms", "patient_name")
     )
     if schedule_changing:
-        if (booking.outcome or "") in MISSED_OUTCOMES or (booking.outcome or "") == "completed":
+        if prior_outcome in MISSED_OUTCOMES or prior_outcome == "completed":
             raise HTTPException(
                 status_code=400,
                 detail="Cannot reschedule a cancelled or consulted visit",

@@ -158,13 +158,23 @@ def create_nurse_booking(
     patient_email = (payload.patient_email or "").strip().lower()
     patient_name = payload.patient_name.strip()
     patient_phone = payload.patient_phone.strip()
-    if current and current.role == PATIENT_ROLE:
-        patient = db.get(Patient, current.id)
-        if not patient:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Patient account not found")
-        patient_name = patient.name.strip()
-        patient_phone = (patient.phone_no or "").strip()
-        patient_email = (patient.email or "").strip().lower()
+    if not current or current.role != PATIENT_ROLE:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Please log in as a patient to book",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    patient = db.get(Patient, current.id)
+    if patient is None:
+        try:
+            patient = db.get(Patient, int(current.id))
+        except (TypeError, ValueError):
+            patient = None
+    if not patient:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Patient account not found")
+    patient_name = patient.name.strip()
+    patient_phone = (patient.phone_no or "").strip()
+    patient_email = (patient.email or "").strip().lower()
 
     booking = NurseBooking(
         nurse_id=payload.nurse_id,
@@ -276,6 +286,11 @@ def list_patient_nurse_bookings(
     
     # Load patient from database to get their phone/email
     patient = db.query(Patient).filter(Patient.id == current.id).first()
+    if patient is None:
+        try:
+            patient = db.query(Patient).filter(Patient.id == int(current.id)).first()
+        except (TypeError, ValueError):
+            patient = None
     if not patient:
         logger.warning("Patient %s not found in database", current.id)
         raise HTTPException(

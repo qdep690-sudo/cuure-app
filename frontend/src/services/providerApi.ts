@@ -262,6 +262,7 @@ export type DoctorRegistrationData = {
 export type NurseRegistrationData = {
   name: string;
   email: string;
+  password: string;
   role?: string;
   clinic?: string;
   initials?: string;
@@ -430,6 +431,7 @@ export const registerNurse = async (data: NurseRegistrationData): Promise<Provid
     body: JSON.stringify({
       name: data.name,
       email: data.email,
+      password: data.password,
       role: data.role || "Nurse",
       clinic: data.clinic || "",
       initials: data.initials || "",
@@ -443,6 +445,27 @@ export const registerNurse = async (data: NurseRegistrationData): Promise<Provid
   });
   const body = await res.json();
   if (!res.ok) throw new Error(body?.detail ?? "Nurse registration failed");
+  return body as ProviderIdentity;
+};
+
+export class CarePasswordUnsupportedError extends Error {}
+
+export const loginNurse = async (
+  email: string,
+  password: string
+): Promise<ProviderIdentity> => {
+  const url = `${API_ROOT_URL}/api/nurses/login`;
+  logger.info("identity", `→ POST ${url} (nurse login)`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await res.json();
+  if (res.status === 409) {
+    throw new CarePasswordUnsupportedError(body?.detail ?? "Password login unavailable");
+  }
+  if (!res.ok) throw new Error(body?.detail ?? "Care login failed");
   return body as ProviderIdentity;
 };
 

@@ -45,6 +45,13 @@ class Doctor(Base):
     certificate_image = Column(String, nullable=True)
     about = Column(Text, nullable=True)
 
+    # location (degrees) for nearby discovery
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    location_label = Column(String, default="")
+    qualification = Column(String, default="")
+    review_count = Column(Integer, default=0)
+
     # relationships
     requests = relationship(
         "AppointmentRequest",
