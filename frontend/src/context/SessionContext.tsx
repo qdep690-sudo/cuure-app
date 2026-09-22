@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
-import type { ProviderIdentity, ProviderRole } from "../services/providerApi";
+import type { ProviderIdentity, ProviderRole, DoctorVerificationStatus } from "../services/providerApi";
 
 export type AppRole = "patient" | ProviderRole;
 
@@ -29,6 +29,9 @@ export type Session =
       email: string;
       title: string;
       accessToken: string;
+      verificationStatus?: DoctorVerificationStatus;
+      licenseNumber?: string;
+      verificationRejectionReason?: string;
     };
 
 const cleanText = (value: unknown, fallback: string) => {
@@ -64,6 +67,11 @@ const normalizeSession = (value: any): Session | null => {
       email: cleanText(value.email, ""),
       title: cleanText(value.title, titleFallback),
       accessToken: cleanText(value.accessToken, ""),
+      verificationStatus: (cleanText(value.verificationStatus, "") || undefined) as
+        | DoctorVerificationStatus
+        | undefined,
+      licenseNumber: cleanText(value.licenseNumber, ""),
+      verificationRejectionReason: cleanText(value.verificationRejectionReason, ""),
     };
   }
 
@@ -183,6 +191,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         email: cleanText(identity.email, ""),
         title: cleanText(identity.title, titleFallback),
         accessToken: cleanText(identity.access_token, carriedToken),
+        verificationStatus: identity.verification_status,
+        licenseNumber: identity.license_number,
+        verificationRejectionReason: identity.verification_rejection_reason,
       };
       void writeStored(next);
       return next;

@@ -5,6 +5,8 @@ import { API_ROOT_URL } from "./apiConfig";
 
 export type ProviderRole = "doctor" | "care";
 
+export type DoctorVerificationStatus = "unsubmitted" | "pending" | "approved" | "rejected";
+
 export type ProviderIdentity = {
   role: ProviderRole;
   id: string;
@@ -13,6 +15,22 @@ export type ProviderIdentity = {
   title: string;
   /** Bearer token issued by the backend on register/login. */
   access_token?: string;
+  verification_status?: DoctorVerificationStatus;
+  license_number?: string;
+  verification_rejection_reason?: string;
+};
+
+export type DoctorVerificationProfile = {
+  doctor_id: string;
+  name: string;
+  email: string;
+  license_number: string;
+  license_document_url: string;
+  license_document_name: string;
+  verification_status: DoctorVerificationStatus;
+  verification_submitted_at: string;
+  verification_reviewed_at: string;
+  verification_rejection_reason: string;
 };
 
 export type GoogleAuthenticatedIdentity = {
@@ -23,6 +41,9 @@ export type GoogleAuthenticatedIdentity = {
   phone?: string;
   title: string;
   access_token: string;
+  verification_status?: DoctorVerificationStatus;
+  license_number?: string;
+  verification_rejection_reason?: string;
 };
 
 export type PatientAuthData = {
@@ -248,7 +269,7 @@ export type DoctorRegistrationData = {
   name: string;
   email: string;
   password: string;
-  specialization: string;
+  specialization?: string;
   clinic?: string;
   initials?: string;
   fee?: number;
@@ -284,7 +305,7 @@ export const registerDoctor = async (data: DoctorRegistrationData): Promise<Prov
       name: data.name,
       email: data.email,
       password: data.password,
-      specialization: data.specialization,
+      specialization: data.specialization || "",
       clinic: data.clinic || "",
       initials: data.initials || "",
       fee: data.fee ?? 500,
@@ -298,6 +319,56 @@ export const registerDoctor = async (data: DoctorRegistrationData): Promise<Prov
   const body = await res.json();
   if (!res.ok) throw new Error(errorMessage(body, "Doctor registration failed"));
   return body as ProviderIdentity;
+};
+
+export const getDoctorVerification = async (
+  accessToken?: string
+): Promise<DoctorVerificationProfile> => {
+  const url = `${API_ROOT_URL}/api/doctors/me/verification`;
+  if (!accessToken) throw new Error("Please sign in again to continue");
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(errorMessage(body, "Failed to load verification status"));
+  return body as DoctorVerificationProfile;
+};
+
+export const submitDoctorVerification = async (
+  accessToken: string | undefined,
+  data: {
+    name: string;
+    email: string;
+    licenseNumber: string;
+    file: { uri: string; name: string; type: string };
+  }
+): Promise<DoctorVerificationProfile> => {
+  const url = `${API_ROOT_URL}/api/doctors/me/verification`;
+  if (!accessToken) throw new Error("Please sign in again to continue");
+  const form = new FormData();
+  form.append("name", data.name);
+  form.append("email", data.email);
+  form.append("license_number", data.licenseNumber);
+  if (data.file.uri.startsWith("blob:") || data.file.uri.startsWith("data:") || Platform.OS === "web") {
+    const blobRes = await fetch(data.file.uri);
+    const blob = await blobRes.blob();
+    form.append("file", blob, data.file.name);
+  } else {
+    form.append("file", {
+      uri: data.file.uri,
+      name: data.file.name,
+      type: data.file.type,
+    } as any);
+  }
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: form,
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(errorMessage(body, "Failed to submit verification"));
+  return body as DoctorVerificationProfile;
 };
 
 export class DoctorPasswordUnsupportedError extends Error {}
