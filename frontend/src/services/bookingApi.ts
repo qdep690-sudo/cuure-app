@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import { logger } from "../utils/logger";
-import { API_ROOT_URL } from "./apiConfig";
+import { API_BASE_URL } from "./apiConfig";
 
 export type CreateBookingPayload = {
   doctorId: string;
@@ -28,7 +28,7 @@ export const getAvailableSlots = async (
   if (opts?.excludeBookingId != null) {
     params.set("exclude_booking_id", String(opts.excludeBookingId));
   }
-  const url = `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doctorId)}/available-slots?${params}`;
+  const url = `${API_BASE_URL}/doctors/${encodeURIComponent(doctorId)}/available-slots?${params}`;
   logger.info("booking", `→ GET slots doctor=${doctorId} date=${date}`);
   const res = await fetch(url);
   const body = await res.json();
@@ -56,7 +56,7 @@ export const createBooking = async (payload: CreateBookingPayload, accessToken?:
     throw new Error("Missing doctor id for this booking");
   }
 
-  const url = `${API_ROOT_URL}/api/bookings`;
+  const url = `${API_BASE_URL}/bookings`;
   const bookingBody: any = {
     doctor_id: resolvedDoctorId,
     patient_name: payload.patientName.trim(),
@@ -91,7 +91,7 @@ export const createBooking = async (payload: CreateBookingPayload, accessToken?:
   return body;
 };
 
-export const getBookingApiBaseUrl = () => API_ROOT_URL;
+export const getBookingApiBaseUrl = () => API_BASE_URL;
 
 export type PatientBooking = {
   id: number;
@@ -149,7 +149,7 @@ const mapBooking = (b: any): PatientBooking => ({
 export const getPatientBookings = async (accessToken?: string): Promise<PatientBooking[]> => {
   // Patient identity is now determined server-side from the JWT token.
   // Query parameters (phone/email) are no longer used for authorization.
-  const url = `${API_ROOT_URL}/api/bookings`;
+  const url = `${API_BASE_URL}/bookings`;
   logger.info("booking", `-> GET bookings (authenticated)`);
   const headers: Record<string, string> = {};
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -186,7 +186,7 @@ export const updateBooking = async (
   },
   options?: { accessToken?: string }
 ): Promise<PatientBooking> => {
-  const url = `${API_ROOT_URL}/api/bookings/${bookingId}`;
+  const url = `${API_BASE_URL}/bookings/${bookingId}`;
   logger.info("booking", `-> PATCH booking ${bookingId}`, payload);
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (options?.accessToken) {
@@ -218,7 +218,7 @@ export const uploadBookingMedia = async (
   file: { uri: string; name: string; type: string },
   options?: { accessToken?: string }
 ): Promise<PatientBooking> => {
-  const url = `${API_ROOT_URL}/api/bookings/${bookingId}/media`;
+  const url = `${API_BASE_URL}/bookings/${bookingId}/media`;
   logger.info("booking", `-> POST media booking ${bookingId} file=${file.name}`);
   const form = new FormData();
 
@@ -257,5 +257,6 @@ export const uploadBookingMedia = async (
 export const mediaAbsoluteUrl = (path: string) => {
   if (!path) return "";
   if (path.startsWith("http")) return path;
-  return `${API_ROOT_URL}${path.startsWith("/") ? "" : "/"}${path}`;
+  // API_BASE_URL ends with /api, so we need to use it for media URLs
+  return `${API_BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
 };

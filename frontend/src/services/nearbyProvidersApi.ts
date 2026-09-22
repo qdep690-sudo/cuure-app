@@ -1,4 +1,4 @@
-import { API_ROOT_URL } from "./apiConfig";
+import { API_BASE_URL } from "./apiConfig";
 import { logger } from "../utils/logger";
 
 export type NearbyProviderType = "doctor" | "nurse";
@@ -39,7 +39,7 @@ export async function checkServiceability(params: {
     lat: String(params.lat),
     lng: String(params.lng),
   });
-  const url = `${API_ROOT_URL}/api/providers/check-serviceability?${qs.toString()}`;
+  const url = `${API_BASE_URL}/providers/check-serviceability?${qs.toString()}`;
   logger.info("nearby", `→ GET serviceability check lat=${params.lat} lng=${params.lng}`);
   const res = await fetch(url);
   const body = await res.json().catch(() => ({}));
@@ -64,7 +64,7 @@ export async function fetchNearbyProviders(params: {
     radius_km: String(radius),
     provider_type: type,
   });
-  const url = `${API_ROOT_URL}/api/providers/nearby?${qs.toString()}`;
+  const url = `${API_BASE_URL}/providers/nearby?${qs.toString()}`;
   logger.info("nearby", `→ GET ${url}`);
   const res = await fetch(url);
   const body = await res.json().catch(() => ({}));
