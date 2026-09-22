@@ -129,6 +129,9 @@ def register_new_doctor(client, name="Dr. Sushmitha Gowda", email="sushmitha@exa
             "password": "secret123",
             "specialization": "Gynecologist",
             "available_from": "09:00",
+            "available_to": "18:00",
+        },
+    )
     assert res.status_code == 201, res.text
     body = res.json()
     approve_doctor_row(client.app.state.session_factory, body["id"])

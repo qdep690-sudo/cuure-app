@@ -179,10 +179,10 @@ def review_doctor_verification(
 
     approved = action in {VERIFICATION_APPROVED, "approve"}
     if approved:
-        if not (doctor.license_number or "").strip() or not (doctor.license_document_url or "").strip():
+        if not (doctor.license_document_url or "").strip():
             raise HTTPException(
                 status_code=400,
-                detail="Cannot approve a doctor who has not submitted license details",
+                detail="Cannot approve a doctor who has not submitted a license document",
             )
         doctor.verification_status = VERIFICATION_APPROVED
         doctor.verification_rejection_reason = ""
