@@ -36,7 +36,7 @@
       "@react-native-community/datetimepicker",
       "expo-apple-authentication",
       "expo-font",
-      "expo-secure-store"
+      "expo-document-picker",
     ],
     "extra": {
       "eas": {

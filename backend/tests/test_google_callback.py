@@ -248,6 +248,7 @@ def test_google_callback_creates_doctor_with_verified_identity(exchange, client)
     assert response.status_code == 200, response.text
     assert response.json()["role"] == "doctor"
     assert response.json()["title"] == "Dermatology"
+    assert response.json()["verification_status"] == "unsubmitted"
 
 
 @patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
@@ -269,7 +270,7 @@ def test_google_callback_creates_nurse_with_verified_identity(exchange, client):
 
 
 @patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
-def test_google_callback_requires_new_doctor_specialization(exchange, client):
+def test_google_callback_creates_doctor_without_specialization(exchange, client):
     exchange.return_value = GoogleIdentity(
         google_id="google-subject-6",
         email="doctor@example.com",
@@ -279,5 +280,6 @@ def test_google_callback_requires_new_doctor_specialization(exchange, client):
 
     response = client.post("/api/auth/google/callback", json=callback_payload("doctor"))
 
-    assert response.status_code == 400
-    assert response.json()["detail"] == "Specialization is required for doctors"
+    assert response.status_code == 200, response.text
+    assert response.json()["role"] == "doctor"
+    assert response.json()["verification_status"] == "unsubmitted"

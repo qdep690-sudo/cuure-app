@@ -235,6 +235,22 @@ def _ensure_required_columns():
                 conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN oauth_verified_at VARCHAR"))
                 added.append(f"{table_name}.oauth_verified_at")
 
+            if table_name == "doctors":
+                doctor_verify_cols = (
+                    ("license_number", "ALTER TABLE doctors ADD COLUMN license_number VARCHAR NOT NULL DEFAULT ''"),
+                    ("license_document_url", "ALTER TABLE doctors ADD COLUMN license_document_url VARCHAR"),
+                    ("license_document_name", "ALTER TABLE doctors ADD COLUMN license_document_name VARCHAR NOT NULL DEFAULT ''"),
+                    ("verification_status", "ALTER TABLE doctors ADD COLUMN verification_status VARCHAR NOT NULL DEFAULT 'approved'"),
+                    ("verification_submitted_at", "ALTER TABLE doctors ADD COLUMN verification_submitted_at VARCHAR"),
+                    ("verification_reviewed_at", "ALTER TABLE doctors ADD COLUMN verification_reviewed_at VARCHAR"),
+                    ("verification_rejection_reason", "ALTER TABLE doctors ADD COLUMN verification_rejection_reason VARCHAR NOT NULL DEFAULT ''"),
+                )
+                for col_name, ddl in doctor_verify_cols:
+                    if col_name not in table_columns:
+                        conn.execute(text(ddl))
+                        added.append(f"doctors.{col_name}")
+                        table_columns.add(col_name)
+
             index_names = {index["name"] for index in inspector.get_indexes(table_name)}
             google_index = f"ux_{table_name}_google_id"
             if google_index not in index_names:
@@ -330,7 +346,7 @@ app.add_middleware(
     rules=[
         RateLimitRule(method="POST", path_prefix="/api/admin/login", limit=20, window_seconds=15 * 60),
         RateLimitRule(method="POST", path_prefix="/api/doctors/login", limit=30, window_seconds=15 * 60),
-        RateLimitRule(method="POST", path_prefix="/api/doctors/register", limit=20, window_seconds=60 * 60),
+        RateLimitRule(method="POST", path_prefix="/api/doctors/me/verification", limit=20, window_seconds=60 * 60),
         RateLimitRule(method="POST", path_prefix="/api/nurses/register", limit=20, window_seconds=60 * 60),
         RateLimitRule(method="POST", path_prefix="/api/bookings", limit=80, window_seconds=15 * 60),
         RateLimitRule(method="POST", path_prefix="/api/nurse-bookings", limit=80, window_seconds=15 * 60),

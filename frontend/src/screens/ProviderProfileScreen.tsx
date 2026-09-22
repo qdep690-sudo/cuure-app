@@ -31,6 +31,7 @@ import {
 } from "../services/providerApi";
 import { removeStoredAccount } from "../services/localAuthStorage";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 
 type ProviderTabs = {
   Bookings: undefined;
@@ -84,6 +85,9 @@ const emptyEditForm: DoctorEditForm = {
 const ProviderProfileScreen = () => {
   const { session, switchAccount, enterAsProvider } = useSession();
   const navigation = useNavigation<BottomTabNavigationProp<ProviderTabs>>();
+  const layout = useResponsive();
+  // Web/desktop only (min-width: 900px). Native + narrow web keep the existing mobile UI.
+  const isWebDesktop = Platform.OS === "web" && layout.isMdUp;
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -400,15 +404,22 @@ const ProviderProfileScreen = () => {
   const renderRow = (row: MenuRow, isLast: boolean) => (
     <Pressable
       key={row.id}
-      style={[styles.row, !isLast && styles.rowBorder]}
+      style={[
+        isWebDesktop ? webStyles.row : styles.row,
+        !isLast && (isWebDesktop ? webStyles.rowBorder : styles.rowBorder),
+      ]}
       onPress={row.onPress}
     >
-      <IconBubble name={row.icon} size={20} style={styles.rowIcon} />
-      <View style={styles.rowText}>
-        <Text variant="titleSmall" style={styles.rowLabel}>
+      <IconBubble name={row.icon} size={20} style={isWebDesktop ? webStyles.rowIcon : styles.rowIcon} />
+      <View style={isWebDesktop ? webStyles.rowText : styles.rowText}>
+        <Text variant="titleSmall" style={isWebDesktop ? webStyles.rowLabel : styles.rowLabel}>
           {row.label}
         </Text>
-        <Text variant="bodySmall" style={styles.rowHint} numberOfLines={1}>
+        <Text
+          variant="bodySmall"
+          style={isWebDesktop ? webStyles.rowHint : styles.rowHint}
+          numberOfLines={1}
+        >
           {row.hint}
         </Text>
       </View>
@@ -416,27 +427,164 @@ const ProviderProfileScreen = () => {
     </Pressable>
   );
 
-  return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {loading && !profile ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} size="large" />
-        </View>
+  const desktopName = isDoctor ? `Dr. ${withoutDoctorPrefix(display.name)}` : display.name;
+  const desktopSubtitle = display.email || display.title;
+  const workSectionLabel = isDoctor ? "Practice" : "Care";
+
+  const profileScroll = (
+    <ScrollView
+      contentContainerStyle={
+        isWebDesktop
+          ? [
+              webStyles.scroll,
+              {
+                paddingHorizontal: layout.pad,
+                maxWidth: layout.maxWidth,
+                width: "100%",
+                alignSelf: "center",
+              },
+            ]
+          : styles.scroll
+      }
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            load();
+          }}
+          tintColor={colors.primary}
+        />
+      }
+    >
+      {isWebDesktop ? (
+        <>
+          <Surface style={webStyles.hero} elevation={0}>
+            <View style={webStyles.heroGlow} />
+            <View style={webStyles.heroRing} />
+            <View style={webStyles.heroTop}>
+              <Avatar.Text
+                size={64}
+                label={initials}
+                style={webStyles.avatar}
+                labelStyle={webStyles.avatarLabel}
+              />
+              <View style={{ flex: 1 }}>
+                <Text variant="labelMedium" style={webStyles.heroKicker}>
+                  YOUR ACCOUNT
+                </Text>
+                <Text variant="headlineSmall" style={webStyles.heroName}>
+                  {desktopName}
+                </Text>
+                <Text variant="bodyMedium" style={webStyles.heroPhone}>
+                  {desktopSubtitle}
+                </Text>
+              </View>
+            </View>
+            <View style={webStyles.badgeRow}>
+              <View style={webStyles.memberBadge}>
+                <MaterialCommunityIcons
+                  name={isDoctor ? "stethoscope" : "hand-heart"}
+                  size={14}
+                  color={colors.primary}
+                />
+                <Text variant="labelSmall" style={webStyles.memberBadgeText}>
+                  {isDoctor ? "Cuure doctor" : display.title || "Care staff"}
+                </Text>
+              </View>
+              <View style={webStyles.verifiedBadge}>
+                <MaterialCommunityIcons name="check-decagram" size={14} color={colors.success} />
+                <Text variant="labelSmall" style={webStyles.verifiedText}>
+                  Verified
+                </Text>
+              </View>
+            </View>
+          </Surface>
+
+          {!!error && <Text style={styles.error}>{error}</Text>}
+
+          <View style={webStyles.statsRow}>
+            <Surface style={webStyles.statCard} elevation={1}>
+              <IconBubble name="calendar-check" size={18} style={webStyles.statIcon} />
+              <Text variant="titleMedium" style={webStyles.statValue}>
+                {totalBookings || "—"}
+              </Text>
+              <Text variant="labelSmall" style={webStyles.statLabel}>
+                Appointments
+              </Text>
+            </Surface>
+            <Surface style={webStyles.statCard} elevation={1}>
+              <IconBubble
+                name="clipboard-text-outline"
+                size={18}
+                style={webStyles.statIcon}
+                backgroundColor={colors.skySoft}
+                color={colors.sky}
+              />
+              <Text variant="titleMedium" style={webStyles.statValue}>
+                {todayBookings || "—"}
+              </Text>
+              <Text variant="labelSmall" style={webStyles.statLabel}>
+                Today
+              </Text>
+            </Surface>
+            <Surface style={webStyles.statCard} elevation={1}>
+              <IconBubble
+                name={isDoctor ? "star-outline" : "heart-pulse"}
+                size={18}
+                style={webStyles.statIcon}
+                backgroundColor={colors.successSoft}
+                color={colors.successDark}
+              />
+              <Text variant="titleMedium" style={webStyles.statValue}>
+                {display.rating ? display.rating.toFixed(1) : "—"}
+              </Text>
+              <Text variant="labelSmall" style={webStyles.statLabel}>
+                Rating
+              </Text>
+            </Surface>
+          </View>
+
+          <Text variant="labelLarge" style={webStyles.sectionLabel}>
+            {workSectionLabel}
+          </Text>
+          <Surface style={webStyles.card} elevation={1}>
+            {professionalRows.map((row, i) => renderRow(row, i === professionalRows.length - 1))}
+          </Surface>
+
+          <Text variant="labelLarge" style={[webStyles.sectionLabel, { marginTop: 18 }]}>
+            Account
+          </Text>
+          <Surface style={webStyles.card} elevation={1}>
+            {accountRows.map((row, i) => renderRow(row, i === accountRows.length - 1))}
+          </Surface>
+
+          <Pressable style={webStyles.logoutBtn} onPress={handleSwitchAccount}>
+            <MaterialCommunityIcons name="account-switch-outline" size={18} color={colors.danger} />
+            <Text variant="titleSmall" style={webStyles.logoutText}>
+              Switch account
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={[webStyles.logoutBtn, webStyles.deleteBtn, deleting && { opacity: 0.6 }]}
+            onPress={handleDeleteAccount}
+            disabled={deleting}
+          >
+            <MaterialCommunityIcons name="delete-outline" size={18} color={colors.danger} />
+            <Text variant="titleSmall" style={webStyles.logoutText}>
+              {deleting ? "Deleting account..." : "Delete account"}
+            </Text>
+          </Pressable>
+
+          <Divider style={webStyles.footerDivider} />
+          <Text variant="bodySmall" style={webStyles.footerMeta}>
+            Cuure Health · {isDoctor ? "Doctor" : "Care"} profile
+          </Text>
+        </>
       ) : (
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                load();
-              }}
-              tintColor={colors.primary}
-            />
-          }
-        >
+        <>
           <Text variant="labelLarge" style={styles.pageTitle}>
             PROFILE
           </Text>
@@ -603,7 +751,19 @@ const ProviderProfileScreen = () => {
           <Text variant="bodySmall" style={styles.footerMeta}>
             Cuure Health · {isDoctor ? "Doctor" : "Care"} profile
           </Text>
-        </ScrollView>
+        </>
+      )}
+    </ScrollView>
+  );
+
+  return (
+    <SafeAreaView style={[styles.container, isWebDesktop && webStyles.container]} edges={["top"]}>
+      {loading && !profile ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.primary} size="large" />
+        </View>
+      ) : (
+        profileScroll
       )}
       {editVisible && (
         <Modal
@@ -890,4 +1050,202 @@ const styles = StyleSheet.create({
   modalBtnGhostText: { color: colors.text, fontWeight: "700" },
   modalBtnPrimary: { backgroundColor: colors.primary },
   modalBtnPrimaryText: { color: "#FFFFFF", fontWeight: "700" },
+});
+
+/** Patient-profile-matching styles for web/desktop only (min-width: 900px). */
+const webStyles = StyleSheet.create({
+  container: {
+    backgroundColor: colors.background,
+  },
+  scroll: {
+    paddingBottom: 120,
+    paddingTop: 8,
+  },
+  hero: {
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    padding: 18,
+    overflow: "hidden",
+    marginBottom: 14,
+  },
+  heroGlow: {
+    position: "absolute",
+    right: -40,
+    top: -40,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: colors.glow,
+  },
+  heroRing: {
+    position: "absolute",
+    right: 18,
+    bottom: 18,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 2,
+    borderColor: "rgba(47,107,255,0.4)",
+  },
+  heroTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  avatar: {
+    backgroundColor: colors.primarySoft,
+  },
+  avatarLabel: {
+    color: colors.primary,
+    fontWeight: "700",
+    fontSize: 20,
+  },
+  heroKicker: {
+    color: colors.onDarkFaint,
+    letterSpacing: 0.8,
+    fontWeight: "700",
+  },
+  heroName: {
+    color: colors.onDark,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+    marginTop: 2,
+  },
+  heroPhone: {
+    color: colors.onDarkMuted,
+    marginTop: 2,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 16,
+  },
+  memberBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+  },
+  memberBadgeText: {
+    color: colors.onDark,
+    fontWeight: "700",
+  },
+  verifiedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.successSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+  },
+  verifiedText: {
+    color: colors.successDark,
+    fontWeight: "700",
+  },
+  statsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 8,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderRadius: radii.lg,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    marginBottom: 8,
+  },
+  statValue: {
+    fontWeight: "700",
+    color: colors.text,
+  },
+  statLabel: {
+    color: colors.textMuted,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  sectionLabel: {
+    color: colors.textMuted,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginBottom: 8,
+    marginLeft: 4,
+    marginTop: 10,
+  },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radii.lg,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    gap: 12,
+  },
+  rowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  rowIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+  },
+  rowText: {
+    flex: 1,
+    gap: 1,
+  },
+  rowLabel: {
+    fontWeight: "700",
+    color: colors.text,
+    letterSpacing: -0.2,
+  },
+  rowHint: {
+    color: colors.textMuted,
+  },
+  logoutBtn: {
+    marginTop: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#FEF2F2",
+    borderRadius: radii.md,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  deleteBtn: {
+    marginTop: 10,
+  },
+  logoutText: {
+    color: colors.danger,
+    fontWeight: "700",
+  },
+  footerDivider: {
+    marginTop: 20,
+    marginBottom: 10,
+    backgroundColor: colors.border,
+  },
+  footerMeta: {
+    textAlign: "center",
+    color: colors.gray,
+    marginBottom: 4,
+  },
 });

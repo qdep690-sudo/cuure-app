@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.logging_config import get_logger
 from app.core.security import decode_access_token
 from app.db.database import get_db
+from app.core.doctor_verification import require_approved_doctor
 from app.models.doctor import Doctor
 from app.models.nurse import Nurse
 from app.models.patient import Patient
@@ -139,6 +140,21 @@ def get_optional_current_admin(request: Request) -> Optional[CurrentProvider]:
         return None
 
     return CurrentProvider(id=subject_id, role=ADMIN_ROLE)
+
+
+def get_current_approved_doctor(
+    current: CurrentProvider = Depends(get_current_provider),
+    db: Session = Depends(get_db),
+) -> CurrentProvider:
+    """Authenticated doctor who has completed admin-approved medical verification."""
+    if current.role != DOCTOR_ROLE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Doctor account required",
+        )
+    doctor = db.query(Doctor).filter(Doctor.id == current.id).first()
+    require_approved_doctor(doctor)
+    return current
 
 
 def require_provider_self(current: CurrentProvider, role: str, target_id: str) -> None:

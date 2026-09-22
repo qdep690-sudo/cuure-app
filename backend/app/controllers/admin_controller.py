@@ -5,14 +5,22 @@ doctors / nurses / appointment_requests / nurse_bookings tables used by the
 patient-facing and provider-facing apps.
 """
 
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.auth import ADMIN_ROLE, CurrentProvider, get_current_admin
 from app.core.config import settings
+from app.core.doctor_verification import (
+    VERIFICATION_APPROVED,
+    VERIFICATION_REJECTED,
+    normalize_status,
+)
 from app.core.logging_config import get_logger
 from app.core.security import create_access_token
 from app.db.database import get_db
@@ -23,6 +31,7 @@ from app.models.nurse_booking import NurseBooking
 from app.schemas.admin import (
     AdminAppointmentOut,
     AdminDoctorOut,
+    AdminDoctorVerificationAction,
     AdminLoginRequest,
     AdminLoginResponse,
     AdminNurseOut,
@@ -141,9 +150,99 @@ def list_doctors(
             available_to=d.available_to,
             appointments_completed=completed_counts.get(d.id, 0),
             appointments_total=total_counts.get(d.id, 0),
+            license_number=d.license_number or "",
+            license_document_url=d.license_document_url or "",
+            license_document_name=d.license_document_name or "",
+            verification_status=normalize_status(d.verification_status),
+            verification_submitted_at=d.verification_submitted_at or "",
+            verification_reviewed_at=d.verification_reviewed_at or "",
+            verification_rejection_reason=d.verification_rejection_reason or "",
         )
         for d in rows
     ]
+
+
+@router.post("/doctors/{doctor_id}/verification", response_model=AdminDoctorOut)
+def review_doctor_verification(
+    doctor_id: str,
+    payload: AdminDoctorVerificationAction,
+    db: Session = Depends(get_db),
+    _admin: CurrentProvider = Depends(get_current_admin),
+):
+    action = (payload.action or "").strip().lower()
+    if action not in {VERIFICATION_APPROVED, VERIFICATION_REJECTED, "approve", "reject"}:
+        raise HTTPException(status_code=400, detail="Action must be approve or reject")
+
+    doctor = db.query(Doctor).filter(Doctor.id == doctor_id).first()
+    if not doctor:
+        raise HTTPException(status_code=404, detail="Doctor not found")
+
+    approved = action in {VERIFICATION_APPROVED, "approve"}
+    if approved:
+        if not (doctor.license_number or "").strip() or not (doctor.license_document_url or "").strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot approve a doctor who has not submitted license details",
+            )
+        doctor.verification_status = VERIFICATION_APPROVED
+        doctor.verification_rejection_reason = ""
+    else:
+        doctor.verification_status = VERIFICATION_REJECTED
+        doctor.verification_rejection_reason = (payload.reason or "").strip()
+    doctor.verification_reviewed_at = datetime.now(timezone.utc).isoformat()
+    db.commit()
+    db.refresh(doctor)
+    logger.info("Admin %s doctor %s", doctor.verification_status, doctor.id)
+    return AdminDoctorOut(
+        id=doctor.id,
+        name=doctor.name,
+        email=doctor.email or "",
+        specialization=doctor.specialization or "",
+        clinic=doctor.clinic or "",
+        fee=doctor.fee or 0,
+        rating=doctor.rating or 0,
+        experience_years=doctor.experience_years or 0,
+        experience_months=doctor.experience_months or 0,
+        available_from=doctor.available_from,
+        available_to=doctor.available_to,
+        license_number=doctor.license_number or "",
+        license_document_url=doctor.license_document_url or "",
+        license_document_name=doctor.license_document_name or "",
+        verification_status=normalize_status(doctor.verification_status),
+        verification_submitted_at=doctor.verification_submitted_at or "",
+        verification_reviewed_at=doctor.verification_reviewed_at or "",
+        verification_rejection_reason=doctor.verification_rejection_reason or "",
+    )
+
+
+@router.get("/doctors/{doctor_id}/license-document")
+def download_doctor_license_document(
+    doctor_id: str,
+    db: Session = Depends(get_db),
+    _admin: CurrentProvider = Depends(get_current_admin),
+):
+    from app.core.doctor_verification import LICENSE_DIR, UPLOADS_DIR
+
+    doctor = db.query(Doctor).filter(Doctor.id == doctor_id).first()
+    if not doctor or not (doctor.license_document_url or "").strip():
+        raise HTTPException(status_code=404, detail="License document not found")
+
+    relative = doctor.license_document_url.strip().lstrip("/")
+    if relative.startswith("uploads/"):
+        dest = UPLOADS_DIR / relative[len("uploads/") :]
+    else:
+        dest = LICENSE_DIR / Path(relative).name
+    dest = dest.resolve()
+    uploads_root = UPLOADS_DIR.resolve()
+    if uploads_root not in dest.parents and dest != uploads_root:
+        raise HTTPException(status_code=404, detail="License document not found")
+    if not dest.is_file():
+        raise HTTPException(status_code=404, detail="License document not found")
+    return FileResponse(
+        path=str(dest),
+        filename=doctor.license_document_name or dest.name,
+        media_type="application/octet-stream",
+    )
 
 
 @router.get("/nurses", response_model=List[AdminNurseOut])

@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -81,7 +83,6 @@ const ContinueAsScreen = () => {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [specialization, setSpecialization] = useState(""); // For doctors: specialization
   const [providerLookup, setProviderLookup] = useState(""); // For login: doctor/nurse id or email
 
   const [loading, setLoading] = useState(false);
@@ -208,7 +209,6 @@ const ContinueAsScreen = () => {
             name: name.trim(),
             email: emailKey,
             password,
-            specialization: specialization.trim(),
           });
         } else {
           registeredProvider = await registerNurse({
@@ -371,14 +371,10 @@ const ContinueAsScreen = () => {
 
       let registeredProvider;
       if (role === "doctor") {
-        if (!specialization.trim()) {
-          throw new Error("Please enter your specialization");
-        }
         registeredProvider = await registerDoctor({
           name: socialName.trim(),
           email: emailKey,
           password: `${authProvider}-oauth-${emailKey}`,
-          specialization: specialization.trim(),
         });
       } else {
         registeredProvider = await registerNurse({
@@ -432,7 +428,6 @@ const ContinueAsScreen = () => {
     const identity = await googleCallback({
       ...payload,
       role,
-      specialization: role === "doctor" ? specialization.trim() : undefined,
       careRole: role === "care" ? "Caretaker" : undefined,
     });
 
@@ -460,7 +455,18 @@ const ContinueAsScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <View style={[styles.page, { maxWidth: layout.formMaxWidth, paddingHorizontal: layout.pad }]}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
+      >
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={[styles.scrollContent, { maxWidth: layout.formMaxWidth, paddingHorizontal: layout.pad }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+      <View style={styles.page}>
       <View style={styles.hero}>
         <View style={styles.heroGlow} />
         <Text style={[styles.brand, layout.isMdUp && { fontSize: 14 }]}>Cuure</Text>
@@ -572,22 +578,6 @@ const ContinueAsScreen = () => {
           </>
         )}
 
-        {mode === "signup" && role === "doctor" && (
-          <>
-            <Text style={styles.fieldLabel}>Specialization</Text>
-            <TextInput
-              value={specialization}
-              onChangeText={(v) => {
-                setSpecialization(v);
-                clearAuthError();
-              }}
-              placeholder="e.g. Cardiologist, General Physician"
-              placeholderTextColor={colors.gray}
-              style={styles.input}
-            />
-          </>
-        )}
-
         {mode === "login" && role !== "patient" && (
           <>
             <Text style={styles.fieldLabel}>
@@ -693,8 +683,10 @@ const ContinueAsScreen = () => {
         />
 
         <Text style={styles.helperText}>
-          {mode === "signup" && role !== "patient"
-            ? `New ${role === "doctor" ? "doctors" : "nurses/caretakers"} can register here. You'll get a unique provider ID.`
+          {mode === "signup" && role === "doctor"
+            ? "New doctors can register with name, email, and password. You'll complete license verification next."
+            : mode === "signup" && role === "care"
+            ? "New nurses/caretakers can register here. You'll get a unique provider ID."
             : "Doctor and Nurse/Caretaker roles require provider ID or email for login."}
         </Text>
         <Text style={styles.helperTextMuted}>
@@ -702,6 +694,8 @@ const ContinueAsScreen = () => {
         </Text>
       </View>
       </View>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
@@ -710,8 +704,14 @@ export default ContinueAsScreen;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
+  scrollContent: {
+    width: "100%",
+    alignSelf: "center",
+    paddingBottom: 48,
+    flexGrow: 1,
+  },
   page: {
-    flex: 1,
     width: "100%",
     alignSelf: "center",
   },
