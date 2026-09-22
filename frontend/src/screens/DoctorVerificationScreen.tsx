@@ -248,7 +248,7 @@ export default function DoctorVerificationScreen() {
                     keyboardType="email-address"
                     style={styles.input}
                   />
-                  <Text style={styles.fieldLabel}>Medical Registration / KMC Number (Optional)</Text>
+                  <Text style={styles.fieldLabel}>Medical Registration / KMC Number</Text>
                   <TextInput
                     value={licenseNumber}
                     onChangeText={setLicenseNumber}
