@@ -12,6 +12,11 @@ export type CreateBookingPayload = {
   slot: string;
   mode: string;
   symptoms?: string;
+  location?: {
+    lat?: number;
+    lng?: number;
+    label?: string;
+  };
 };
 
 export const getAvailableSlots = async (
@@ -52,22 +57,28 @@ export const createBooking = async (payload: CreateBookingPayload, accessToken?:
   }
 
   const url = `${API_ROOT_URL}/api/bookings`;
+  const bookingBody: any = {
+    doctor_id: resolvedDoctorId,
+    patient_name: payload.patientName.trim(),
+    patient_phone: payload.patientPhone.trim(),
+    patient_email: payload.patientEmail.trim(),
+    date: payload.date,
+    slot: payload.slot,
+    mode: payload.mode,
+    symptoms: (payload.symptoms || "").trim(),
+  };
+  if (payload.location) {
+    bookingBody.location_lat = payload.location.lat;
+    bookingBody.location_lng = payload.location.lng;
+    bookingBody.location_label = payload.location.label;
+  }
   const res = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
-    body: JSON.stringify({
-      doctor_id: resolvedDoctorId,
-      patient_name: payload.patientName.trim(),
-      patient_phone: payload.patientPhone.trim(),
-      patient_email: payload.patientEmail.trim(),
-      date: payload.date,
-      slot: payload.slot,
-      mode: payload.mode,
-      symptoms: (payload.symptoms || "").trim(),
-    }),
+    body: JSON.stringify(bookingBody),
   });
 
   const body = await res.json();

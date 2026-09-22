@@ -27,6 +27,10 @@ class AppointmentRequest(Base):
     mode = Column(String, nullable=False)  # Video | In-Clinic | At-Home
     symptoms = Column(Text, nullable=False, default="")
     status = Column(String, default="pending")  # pending | confirmed | cancelled
+    # Location where patient wants the appointment (relevant for At-Home mode)
+    location_lat = Column(String, nullable=True, default="")  # latitude if provided
+    location_lng = Column(String, nullable=True, default="")  # longitude if provided
+    location_label = Column(String, nullable=True, default="")  # location name/address label
     # Shared visit outcome visible on patient + doctor sides
     # confirmed | completed | doctor_unavailable | patient_no_show | not_consulted
     outcome = Column(String, nullable=False, default="")

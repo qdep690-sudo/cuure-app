@@ -13,6 +13,11 @@ export type DoctorStackParamList = {
     dateKey: string;
     slotLabel: string;
     mode: string;
+    location?: {
+      lat: number;
+      lng: number;
+      label: string;
+    };
   };
 };
 

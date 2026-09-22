@@ -29,6 +29,13 @@ function verificationTone(status: AdminDoctor["verification_status"]): StatusTon
   return "inactive";
 }
 
+const COMMON_REJECTION_REASONS = [
+  "Document is invalid",
+  "Document has expired",
+  "Document details do not match",
+  "Document appears to be fraudulent",
+];
+
 export default function DoctorsPage() {
   const theme = useTheme();
   const isCompact = useMediaQuery(theme.breakpoints.down("lg"));
@@ -37,6 +44,9 @@ export default function DoctorsPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [showMoreReasons, setShowMoreReasons] = useState(false);
+  const [customReason, setCustomReason] = useState("");
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const activeViewMode = isCompact && viewMode === "table" ? "grid" : viewMode;
@@ -68,17 +78,34 @@ export default function DoctorsPage() {
 
   const review = async (action: "approve" | "reject") => {
     if (!selected) return;
+    if (action === "reject" && !rejectReason.trim()) {
+      setActionError("Please provide a rejection reason");
+      return;
+    }
     setBusy(true);
     setActionError("");
     try {
       await adminApi.reviewDoctorVerification(selected.id, action, rejectReason);
       setRejectReason("");
+      setShowRejectDialog(false);
       reload();
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : "Could not update verification");
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleRejectClick = () => {
+    setShowRejectDialog(true);
+    setRejectReason("");
+    setShowMoreReasons(false);
+    setCustomReason("");
+    setActionError("");
+  };
+
+  const selectCommonReason = (reason: string) => {
+    setRejectReason(reason);
   };
 
   const openDocument = async () => {
@@ -180,7 +207,61 @@ export default function DoctorsPage() {
         </QueryState>
       </SectionCard>
 
-      <Dialog open={!!selected} onClose={() => setSelectedId(null)} maxWidth="md" scroll="paper">
+      <Dialog open={showRejectDialog} onClose={() => setShowRejectDialog(false)} maxWidth="sm" scroll="paper">
+        <DialogTitle>Reject verification</DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2} mt={1}>
+            <Typography variant="body2" color="text.secondary">
+              Select a reason for rejection:
+            </Typography>
+            <Stack spacing={1}>
+              {COMMON_REJECTION_REASONS.map((reason) => (
+                <Button
+                  key={reason}
+                  variant={rejectReason === reason ? "contained" : "outlined"}
+                  onClick={() => selectCommonReason(reason)}
+                  sx={{ justifyContent: "flex-start" }}
+                >
+                  {reason}
+                </Button>
+              ))}
+            </Stack>
+            {!showMoreReasons && (
+              <Button variant="text" onClick={() => setShowMoreReasons(true)}>
+                More reasons
+              </Button>
+            )}
+            {showMoreReasons && (
+              <TextField
+                label="Custom reason"
+                value={customReason}
+                onChange={(e) => setCustomReason(e.target.value)}
+                multiline
+                minRows={3}
+                placeholder="Enter your reason for rejection..."
+              />
+            )}
+            {actionError ? <Typography color="error">{actionError}</Typography> : null}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 3, gap: 1 }}>
+          <Button onClick={() => setShowRejectDialog(false)}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            disabled={busy || !rejectReason.trim()}
+            onClick={() => {
+              const finalReason = showMoreReasons && customReason.trim() ? customReason.trim() : rejectReason;
+              setRejectReason(finalReason);
+              review("reject").then(() => setShowRejectDialog(false));
+            }}
+          >
+            Confirm rejection
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!selected && !showRejectDialog} onClose={() => setSelectedId(null)} maxWidth="md" scroll="paper">
         {selected && (
           <>
             <DialogTitle>{selected.name}</DialogTitle>
@@ -203,15 +284,6 @@ export default function DoctorsPage() {
                     >
                       View / download {selected.license_document_name || "certificate"}
                     </Button>
-                    {selected.verification_status === "pending" || selected.verification_status === "unsubmitted" ? (
-                      <TextField
-                        label="Rejection reason (optional)"
-                        value={rejectReason}
-                        onChange={(e) => setRejectReason(e.target.value)}
-                        multiline
-                        minRows={2}
-                      />
-                    ) : null}
                     {actionError ? <Typography color="error">{actionError}</Typography> : null}
                   </Stack>
                 </SectionCard>
@@ -230,7 +302,7 @@ export default function DoctorsPage() {
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 3, gap: 1, flexWrap: "wrap" }}>
               <Button onClick={() => setSelectedId(null)}>Close</Button>
-              <Button color="error" variant="outlined" disabled={busy || selected.verification_status === "rejected"} onClick={() => review("reject")}>
+              <Button color="error" variant="outlined" disabled={busy || selected.verification_status === "rejected"} onClick={handleRejectClick}>
                 Reject
               </Button>
               <Button variant="contained" disabled={busy || selected.verification_status === "approved" || !selected.license_document_url} onClick={() => review("approve")}>

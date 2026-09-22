@@ -6,18 +6,23 @@ export type GeoPoint = {
   label: string;
 };
 
-/** Curated places for manual fallback when GPS is denied. */
+/** Curated places for manual fallback when GPS is denied. Mysuru and surrounding areas. */
 export const LOCATION_PRESETS: GeoPoint[] = [
-  { lat: 12.9784, lng: 77.6408, label: "Indiranagar, Bengaluru (560038)" },
-  { lat: 12.9716, lng: 77.5946, label: "MG Road, Bengaluru (560001)" },
-  { lat: 12.9352, lng: 77.6245, label: "Koramangala, Bengaluru (560034)" },
-  { lat: 13.0358, lng: 77.5970, label: "Hebbal, Bengaluru (560024)" },
-  { lat: 12.9698, lng: 77.7500, label: "Whitefield, Bengaluru (560066)" },
-  { lat: 19.0760, lng: 72.8777, label: "Mumbai (400001)" },
-  { lat: 28.6139, lng: 77.2090, label: "New Delhi (110001)" },
-  { lat: 17.3850, lng: 78.4867, label: "Hyderabad (500001)" },
-  { lat: 13.0827, lng: 80.2707, label: "Chennai (600001)" },
-  { lat: 18.5204, lng: 73.8567, label: "Pune (411001)" },
+  { lat: 12.2958, lng: 76.6394, label: "Mysuru City Center (570001)" },
+  { lat: 12.2954, lng: 76.6340, label: "Mandi Mohalla, Mysuru" },
+  { lat: 12.3016, lng: 76.6421, label: "Vijayanagar, Mysuru" },
+  { lat: 12.3050, lng: 76.6450, label: "Vidyaranyapuram, Mysuru" },
+  { lat: 12.3100, lng: 76.6500, label: "JP Nagar, Mysuru" },
+  { lat: 12.2900, lng: 76.6300, label: "Dattagalli, Mysuru" },
+  { lat: 12.2850, lng: 76.6250, label: "Kuvempu Nagar, Mysuru" },
+  { lat: 12.3150, lng: 76.6550, label: "Siddhartha Layout, Mysuru" },
+  { lat: 12.2800, lng: 76.6200, label: "Jayalakshmipuram, Mysuru" },
+  { lat: 12.2750, lng: 76.6150, label: "Saraswathipuram, Mysuru" },
+  { lat: 12.3200, lng: 76.6600, label: "Hebbal, Mysuru" },
+  { lat: 12.2650, lng: 76.6000, label: "Bannur Road, Mysuru" },
+  { lat: 12.2600, lng: 76.6100, label: "Bogadi, Mysuru" },
+  { lat: 12.2700, lng: 76.6350, label: "Hootagalli, Mysuru" },
+  { lat: 12.3250, lng: 76.6700, label: "Hebbal Industrial Area, Mysuru" },
 ];
 
 export type LocationPermissionResult =

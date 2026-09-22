@@ -718,7 +718,7 @@ def get_my_doctor_verification(
 
 @router.post("/doctors/me/verification", response_model=DoctorVerificationOut)
 async def submit_my_doctor_verification(
-    license_number: str = Form(...),
+    license_number: str = Form(default=""),
     name: Optional[str] = Form(default=None),
     email: Optional[str] = Form(default=None),
     file: UploadFile = File(...),
@@ -741,8 +741,6 @@ async def submit_my_doctor_verification(
         raise HTTPException(status_code=400, detail="This doctor account is already verified.")
 
     kmc = (license_number or "").strip()
-    if not kmc:
-        raise HTTPException(status_code=400, detail="Doctor License / KMC Number is required.")
 
     content = await file.read()
     document_url, document_name = save_license_document(doctor.id, file, content)

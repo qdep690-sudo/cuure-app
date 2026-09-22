@@ -31,6 +31,25 @@ export type NearbyProvidersResponse = {
   lng: number;
 };
 
+export async function checkServiceability(params: {
+  lat: number;
+  lng: number;
+}): Promise<{ serviceable: boolean }> {
+  const qs = new URLSearchParams({
+    lat: String(params.lat),
+    lng: String(params.lng),
+  });
+  const url = `${API_ROOT_URL}/api/providers/check-serviceability?${qs.toString()}`;
+  logger.info("nearby", `→ GET serviceability check lat=${params.lat} lng=${params.lng}`);
+  const res = await fetch(url);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = typeof body?.detail === "string" ? body.detail : "Failed to check serviceability";
+    throw new Error(detail);
+  }
+  return body as { serviceable: boolean };
+}
+
 export async function fetchNearbyProviders(params: {
   lat: number;
   lng: number;

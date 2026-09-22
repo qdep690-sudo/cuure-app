@@ -18,6 +18,7 @@ import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
 import type { HomeStackParamList } from "../navigation/HomeStackNavigator";
 import {
+  checkServiceability,
   fetchNearbyProviders,
   type NearbyProvider,
   type NearbyProviderFilter,
@@ -230,7 +231,7 @@ const NearbyProvidersScreen = () => {
   const tabNav = navigation.getParent<TabNav>();
   const layout = useLayout();
 
-  const [phase, setPhase] = useState<"locating" | "manual" | "results">("locating");
+  const [phase, setPhase] = useState<"locating" | "manual" | "results" | "checking-service">("locating");
   const [point, setPoint] = useState<GeoPoint | null>(null);
   const [radiusKm, setRadiusKm] = useState<number>(30);
   const [filter, setFilter] = useState<NearbyProviderFilter>("all");
@@ -239,9 +240,45 @@ const NearbyProvidersScreen = () => {
   const [error, setError] = useState("");
   const [placeQuery, setPlaceQuery] = useState("");
   const [showMapMobile, setShowMapMobile] = useState(false);
+  const [serviceabilityError, setServiceabilityError] = useState("");
 
   const placeOptions = useMemo(() => filterLocationPresets(placeQuery), [placeQuery]);
   const cols = layout.cols;
+
+  const verifyLocationAndLoadProviders = useCallback(
+    async (origin: GeoPoint, radius: number, type: NearbyProviderFilter) => {
+      setPhase("checking-service");
+      setServiceabilityError("");
+      try {
+        const serviceCheck = await checkServiceability({
+          lat: origin.lat,
+          lng: origin.lng,
+        });
+        if (!serviceCheck.serviceable) {
+          setServiceabilityError("We currently don't serve this location. We're expanding our services soon.");
+          setPhase("manual");
+          return;
+        }
+        setLoading(true);
+        setError("");
+        const res = await fetchNearbyProviders({
+          lat: origin.lat,
+          lng: origin.lng,
+          radiusKm: radius,
+          providerType: type,
+        });
+        setProviders(res.providers);
+        setPhase("results");
+      } catch (e: any) {
+        setError(e?.message ?? "Could not load nearby providers");
+        setProviders([]);
+        setPhase("results");
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
 
   const loadProviders = useCallback(
     async (origin: GeoPoint, radius: number, type: NearbyProviderFilter) => {
@@ -270,6 +307,7 @@ const NearbyProvidersScreen = () => {
   const startWithLocation = useCallback(async () => {
     setPhase("locating");
     setError("");
+    setServiceabilityError("");
     const result = await requestCurrentLocation();
     if (!result.ok) {
       setError(result.message);
@@ -277,8 +315,8 @@ const NearbyProvidersScreen = () => {
       return;
     }
     setPoint(result.point);
-    await loadProviders(result.point, radiusKm, filter);
-  }, [filter, loadProviders, radiusKm]);
+    await verifyLocationAndLoadProviders(result.point, radiusKm, filter);
+  }, [filter, verifyLocationAndLoadProviders, radiusKm]);
 
   useEffect(() => {
     startWithLocation();
@@ -287,7 +325,7 @@ const NearbyProvidersScreen = () => {
 
   const onSelectPlace = async (place: GeoPoint) => {
     setPoint(place);
-    await loadProviders(place, radiusKm, filter);
+    await verifyLocationAndLoadProviders(place, radiusKm, filter);
   };
 
   const onChangeRadius = async (next: number) => {
@@ -304,7 +342,16 @@ const NearbyProvidersScreen = () => {
     if (p.provider_type === "doctor") {
       tabNav?.navigate("Doctor", {
         screen: "AvailabilityDetails",
-        params: { doctorId: p.id },
+        params: {
+          doctorId: p.id,
+          location: point
+            ? {
+                lat: point.lat,
+                lng: point.lng,
+                label: point.label,
+              }
+            : undefined,
+        },
       });
       return;
     }
@@ -444,10 +491,12 @@ const NearbyProvidersScreen = () => {
           </Pressable>
         </View>
 
-        {phase === "locating" && (
+        {(phase === "locating" || phase === "checking-service") && (
           <View style={styles.centered}>
             <ActivityIndicator color={colors.primary} />
-            <Text style={[styles.muted, { marginTop: 12 }]}>Requesting your location…</Text>
+            <Text style={[styles.muted, { marginTop: 12 }]}>
+              {phase === "locating" ? "Requesting your location…" : "Checking service availability…"}
+            </Text>
             <Button mode="text" onPress={() => setPhase("manual")} style={{ marginTop: 8 }}>
               Enter location manually
             </Button>
@@ -459,8 +508,14 @@ const NearbyProvidersScreen = () => {
             <Text variant="titleMedium" style={styles.manualTitle}>
               Choose a location
             </Text>
-            <Text variant="bodySmall" style={styles.muted}>
-              {error || "Search a city, area, or pin code to find nearby doctors and nurses."}
+            <Text
+              variant="bodySmall"
+              style={[
+                styles.muted,
+                serviceabilityError && { color: colors.danger, fontWeight: "500" },
+              ]}
+            >
+              {serviceabilityError || error || "Search a city, area, or pin code to find nearby doctors and nurses."}
             </Text>
             <Searchbar
               placeholder="City, area, or pin code"

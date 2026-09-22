@@ -52,7 +52,11 @@ const buildUpcomingDates = () => {
 };
 
 type AvailabilityRouteParams = {
-  AvailabilityDetails: { doctor?: Doctor; doctorId?: string };
+  AvailabilityDetails: {
+    doctor?: Doctor;
+    doctorId?: string;
+    location?: { lat: number; lng: number; label: string };
+  };
 };
 
 type DoctorAvailabilityScreenProps = {
@@ -105,6 +109,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
   const [suggestionModalOpen, setSuggestionModalOpen] = useState(false);
   const [suggestedDoctors, setSuggestedDoctors] = useState<Doctor[]>([]);
   const [customSlotLabel, setCustomSlotLabel] = useState("");
+  const location = route?.params?.location;
 
   const scrollRef = useRef<ScrollView>(null);
   const dateSectionY = useRef(0);
@@ -334,6 +339,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
       dateKey: selectedDateKey,
       slotLabel: slot.label,
       mode,
+      location,
     });
   };
 
@@ -569,6 +575,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
                       dateKey: selectedDateKey,
                       slotLabel: customSlotLabel,
                       mode,
+                      location,
                     });
                   }}
                 >

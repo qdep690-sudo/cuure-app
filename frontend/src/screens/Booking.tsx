@@ -36,6 +36,11 @@ type BookingRouteParams = {
     dateKey: string;
     slotLabel: string;
     mode: string;
+    location?: {
+      lat: number;
+      lng: number;
+      label: string;
+    };
   };
 };
 
@@ -57,7 +62,7 @@ type BookingScreenProps = {
 };
 
 const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
-  const { doctor, dateKey, slotLabel, mode } = route.params;
+  const { doctor, dateKey, slotLabel, mode, location } = route.params;
   const { session } = useSession();
   const layout = useResponsive();
   const patientSession = session?.role === "patient" ? session : null;
@@ -183,6 +188,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
           slot: slotLabel,
           mode,
           symptoms: symptomsSummary,
+          location: location ? { lat: location.lat, lng: location.lng, label: location.label } : undefined,
         },
         token
       );
@@ -238,6 +244,9 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
           { icon: "clock-outline" as const, label: "Time", value: slotLabel },
           { icon: modeMeta.icon, label: "Mode", value: modeMeta.label },
           { icon: "currency-inr" as const, label: "Fee", value: feeLabel, accent: true },
+          ...(location
+            ? [{ icon: "map-marker" as const, label: "Location", value: location.label }]
+            : []),
         ].map((row) => (
           <View key={row.label} style={styles.metaCell}>
             <MaterialCommunityIcons

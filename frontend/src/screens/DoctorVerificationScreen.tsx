@@ -82,6 +82,7 @@ export default function DoctorVerificationScreen() {
   const [email, setEmail] = useState(session && session.role === "doctor" ? session.email : "");
   const [licenseNumber, setLicenseNumber] = useState("");
   const [file, setFile] = useState<PickedFile | null>(null);
+  const [showSuccessMessage, setShowSuccessMessage] = useState(false);
 
   const accessToken = session && session.role === "doctor" ? session.accessToken : "";
 
@@ -144,10 +145,6 @@ export default function DoctorVerificationScreen() {
   };
 
   const onSubmit = async () => {
-    if (!licenseNumber.trim()) {
-      setError("Doctor License / KMC Number is required.");
-      return;
-    }
     if (!file) {
       setError("Please upload a medical license / registration certificate.");
       return;
@@ -164,6 +161,7 @@ export default function DoctorVerificationScreen() {
         })
       );
       setFile(null);
+      setShowSuccessMessage(true);
     } catch (e: any) {
       setError(e?.message ?? "Failed to submit verification");
     } finally {
@@ -194,6 +192,17 @@ export default function DoctorVerificationScreen() {
 
           {loading ? (
             <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
+          ) : showSuccessMessage ? (
+            <View style={styles.statusCard}>
+              <MaterialCommunityIcons name="check-circle-outline" size={48} color={colors.primary} />
+              <Text style={styles.statusTitle}>Verification submitted</Text>
+              <Text style={styles.statusBody}>
+                Your verification has been submitted successfully. Please wait while our team reviews your medical credentials. You will be notified by SMS or email once your verification is approved or rejected.
+              </Text>
+              <Pressable style={styles.secondaryBtn} onPress={() => setShowSuccessMessage(false)}>
+                <Text style={styles.secondaryText}>Got it</Text>
+              </Pressable>
+            </View>
           ) : (
             <>
               {status === "pending" && (
@@ -239,11 +248,11 @@ export default function DoctorVerificationScreen() {
                     keyboardType="email-address"
                     style={styles.input}
                   />
-                  <Text style={styles.fieldLabel}>Doctor License / KMC Number</Text>
+                  <Text style={styles.fieldLabel}>Medical Registration / KMC Number (Optional)</Text>
                   <TextInput
                     value={licenseNumber}
                     onChangeText={setLicenseNumber}
-                    placeholder="e.g. KMC Number: 12345"
+                    placeholder="e.g. KMC / State Medical Council Registration Number"
                     placeholderTextColor={colors.gray}
                     style={styles.input}
                   />
