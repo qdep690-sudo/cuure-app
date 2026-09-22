@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import { logger } from "../utils/logger";
 import localAppointments from "../data/appointments.json";
-import { API_ROOT_URL } from "./apiConfig";
+import { API_BASE_URL } from "./apiConfig";
 
 export type ProviderRole = "doctor" | "care";
 
@@ -54,7 +54,7 @@ export type PatientAuthData = {
 };
 
 const patientAuth = async (path: string, data: PatientAuthData) => {
-  const res = await fetch(`${API_ROOT_URL}/api/patients/${path}`, {
+  const res = await fetch(`${API_BASE_URL}/patients/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
@@ -224,7 +224,7 @@ export const resolveIdentity = async (
   careStaff: ProviderIdentity[];
 }> => {
   const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
-  const url = `${API_ROOT_URL}/api/identity/resolve${qs}`;
+  const url = `${API_BASE_URL}/identity/resolve${qs}`;
   logger.info("identity", `→ GET ${url}`);
   const res = await fetch(url);
   const body = await res.json();
@@ -253,7 +253,7 @@ export const googleCallback = async (data: {
   specialization?: string;
   careRole?: string;
 }): Promise<GoogleAuthenticatedIdentity> => {
-  const url = `${API_ROOT_URL}/api/auth/google/callback`;
+  const url = `${API_BASE_URL}/auth/google/callback`;
   logger.info("identity", `→ POST ${url} (Google OAuth callback)`);
   const res = await fetch(url, {
     method: "POST",
@@ -296,7 +296,7 @@ export type NurseRegistrationData = {
 };
 
 export const registerDoctor = async (data: DoctorRegistrationData): Promise<ProviderIdentity> => {
-  const url = `${API_ROOT_URL}/api/doctors/register`;
+  const url = `${API_BASE_URL}/doctors/register`;
   logger.info("identity", `→ POST ${url} (doctor registration)`);
   const res = await fetch(url, {
     method: "POST",
@@ -324,7 +324,7 @@ export const registerDoctor = async (data: DoctorRegistrationData): Promise<Prov
 export const getDoctorVerification = async (
   accessToken?: string
 ): Promise<DoctorVerificationProfile> => {
-  const url = `${API_ROOT_URL}/api/doctors/me/verification`;
+  const url = `${API_BASE_URL}/doctors/me/verification`;
   if (!accessToken) throw new Error("Please sign in again to continue");
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -343,7 +343,7 @@ export const submitDoctorVerification = async (
     file: { uri: string; name: string; type: string };
   }
 ): Promise<DoctorVerificationProfile> => {
-  const url = `${API_ROOT_URL}/api/doctors/me/verification`;
+  const url = `${API_BASE_URL}/doctors/me/verification`;
   if (!accessToken) throw new Error("Please sign in again to continue");
   const form = new FormData();
   form.append("name", data.name);
@@ -377,7 +377,7 @@ export const loginDoctor = async (
   email: string,
   password: string
 ): Promise<ProviderIdentity> => {
-  const url = `${API_ROOT_URL}/api/doctors/login`;
+  const url = `${API_BASE_URL}/doctors/login`;
   logger.info("identity", `→ POST ${url} (doctor login)`);
   const res = await fetch(url, {
     method: "POST",
@@ -412,7 +412,7 @@ export const updateDoctorProfile = async (
   data: DoctorProfileUpdateData,
   accessToken?: string
 ): Promise<ProviderIdentity> => {
-  const url = `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doctorId)}`;
+  const url = `${API_BASE_URL}/doctors/${encodeURIComponent(doctorId)}`;
   logger.info("provider", `→ PUT ${url} (doctor profile update)`);
   if (!accessToken) {
     throw new Error("Please sign in again to update your profile");
@@ -435,7 +435,7 @@ export const updateCareProfile = async (
   data: DoctorProfileUpdateData,
   accessToken?: string
 ): Promise<ProviderIdentity> => {
-  const url = `${API_ROOT_URL}/api/nurses/${encodeURIComponent(nurseId)}`;
+  const url = `${API_BASE_URL}/nurses/${encodeURIComponent(nurseId)}`;
   logger.info("provider", `→ PUT ${url} (care profile update)`);
   if (!accessToken) {
     throw new Error("Please sign in again to update your profile");
@@ -457,7 +457,7 @@ export const updateCareProfile = async (
 };
 
 export const deleteProviderAccount = async (accessToken?: string): Promise<void> => {
-  const url = `${API_ROOT_URL}/api/account/me`;
+  const url = `${API_BASE_URL}/account/me`;
   logger.info("provider", `→ DELETE ${url} (self delete)`);
   if (!accessToken) {
     throw new Error("Please sign in again to delete your account");
@@ -478,7 +478,7 @@ export const deletePatientData = async (payload: {
   phone?: string;
   email?: string;
 }): Promise<{ deleted_doctor_bookings: number; deleted_nurse_bookings: number }> => {
-  const url = `${API_ROOT_URL}/api/account/delete-patient-data`;
+  const url = `${API_BASE_URL}/account/delete-patient-data`;
   logger.info("patient", `→ POST ${url} (delete patient data)`);
   const res = await fetch(url, {
     method: "POST",
@@ -494,7 +494,7 @@ export const deletePatientData = async (payload: {
 };
 
 export const registerNurse = async (data: NurseRegistrationData): Promise<ProviderIdentity> => {
-  const url = `${API_ROOT_URL}/api/nurses/register`;
+  const url = `${API_BASE_URL}/nurses/register`;
   logger.info("identity", `→ POST ${url} (nurse registration)`);
   const res = await fetch(url, {
     method: "POST",
@@ -525,7 +525,7 @@ export const loginNurse = async (
   email: string,
   password: string
 ): Promise<ProviderIdentity> => {
-  const url = `${API_ROOT_URL}/api/nurses/login`;
+  const url = `${API_BASE_URL}/nurses/login`;
   logger.info("identity", `→ POST ${url} (nurse login)`);
   const res = await fetch(url, {
     method: "POST",
@@ -541,7 +541,7 @@ export const loginNurse = async (
 };
 
 export const getDoctorProfile = async (doctorId: string): Promise<ProviderProfile | null> => {
-  const url = `${API_ROOT_URL}/api/doctors`;
+  const url = `${API_BASE_URL}/doctors`;
   logger.info("provider", `→ GET doctors for profile ${doctorId}`);
   const res = await fetch(url);
   const body = await res.json();
@@ -570,7 +570,7 @@ export const getDoctorProfile = async (doctorId: string): Promise<ProviderProfil
 };
 
 export const getCareProfile = async (nurseId: string): Promise<ProviderProfile | null> => {
-  const url = `${API_ROOT_URL}/api/nurses`;
+  const url = `${API_BASE_URL}/nurses`;
   logger.info("provider", `→ GET nurses for profile ${nurseId}`);
   const res = await fetch(url);
   const body = await res.json();
@@ -602,7 +602,7 @@ export const getDoctorBookings = async (
   doctorId: string,
   accessToken?: string
 ): Promise<DoctorBooking[]> => {
-  const url = `${API_ROOT_URL}/api/bookings/doctor/${encodeURIComponent(doctorId)}`;
+  const url = `${API_BASE_URL}/bookings/doctor/${encodeURIComponent(doctorId)}`;
   logger.info("provider", `→ GET doctor bookings ${doctorId}`);
   const localRows = loadLocalDoctorBookings(doctorId);
   try {
@@ -626,7 +626,7 @@ export const getCareBookings = async (
   nurseId: string,
   accessToken?: string
 ): Promise<CareBooking[]> => {
-  const url = `${API_ROOT_URL}/api/nurse-bookings/nurse/${encodeURIComponent(nurseId)}`;
+  const url = `${API_BASE_URL}/nurse-bookings/nurse/${encodeURIComponent(nurseId)}`;
   logger.info("provider", `→ GET care bookings ${nurseId}`);
   const headers: Record<string, string> = {};
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -636,4 +636,4 @@ export const getCareBookings = async (
   return Array.isArray(body) ? body : [];
 };
 
-export const getProviderApiBaseUrl = () => API_ROOT_URL;
+export const getProviderApiBaseUrl = () => API_BASE_URL;
