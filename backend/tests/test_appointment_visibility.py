@@ -26,6 +26,7 @@ from app.models.patient import Patient  # noqa: E402
 from app.models import doctor_slot as _doctor_slot_model  # noqa: E402,F401
 from app.models import nurse as _nurse_model  # noqa: E402,F401
 from app.models import nurse_booking as _nurse_booking_model  # noqa: E402,F401
+from tests.db_helpers import approve_doctor_row  # noqa: E402
 
 PATIENT = {
     "patient_name": "Asha",
@@ -81,6 +82,7 @@ def client():
     app.include_router(identity_router)
     app.include_router(bookings_router)
     app.include_router(availability_router)
+    app.state.session_factory = TestingSession
 
     def override_get_db():
         session = TestingSession()
@@ -127,11 +129,10 @@ def register_new_doctor(client, name="Dr. Sushmitha Gowda", email="sushmitha@exa
             "password": "secret123",
             "specialization": "Gynecologist",
             "available_from": "09:00",
-            "available_to": "18:00",
-        },
-    )
     assert res.status_code == 201, res.text
-    return res.json()
+    body = res.json()
+    approve_doctor_row(client.app.state.session_factory, body["id"])
+    return body
 
 
 def test_case1_seeded_doctor_appointment_is_visible(client):

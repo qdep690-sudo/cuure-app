@@ -42,8 +42,20 @@ class AdminDoctorOut(BaseModel):
     available_to: Optional[time] = None
     appointments_completed: int = 0
     appointments_total: int = 0
+    license_number: str = ""
+    license_document_url: str = ""
+    license_document_name: str = ""
+    verification_status: str = "approved"
+    verification_submitted_at: str = ""
+    verification_reviewed_at: str = ""
+    verification_rejection_reason: str = ""
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AdminDoctorVerificationAction(BaseModel):
+    action: str
+    reason: str = ""
 
 
 class AdminNurseOut(BaseModel):

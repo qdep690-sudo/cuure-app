@@ -7,11 +7,13 @@ from app.core.auth import (
     CurrentProvider,
     DOCTOR_ROLE,
     get_current_admin,
-    get_current_provider,
+    get_current_approved_doctor,
     require_provider_self,
 )
+from app.core.doctor_verification import is_approved
 from app.core.logging_config import get_logger
 from app.db.database import get_db
+from app.models.doctor import Doctor
 from app.schemas.doctor import DoctorCreate, DoctorUpdate, DoctorResponse
 from app.services import doctor_service
 
@@ -22,7 +24,7 @@ logger = get_logger("doctor_crud")
 @router.get("/", response_model=list[DoctorResponse])
 def list_doctors(db: Session = Depends(get_db)):
     logger.info("CRUD list doctors")
-    rows = doctor_service.get_all_doctors(db)
+    rows = [row for row in doctor_service.get_all_doctors(db) if is_approved(db.get(Doctor, row["id"]))]
     logger.info("Returning %s doctors", len(rows))
     return rows
 
@@ -31,7 +33,7 @@ def list_doctors(db: Session = Depends(get_db)):
 def get_doctor(doctor_id: str, db: Session = Depends(get_db)):
     logger.info("CRUD get doctor id=%s", doctor_id)
     doctor = doctor_service.get_doctor_by_id(db, doctor_id)
-    if not doctor:
+    if not doctor or not is_approved(db.get(Doctor, doctor_id)):
         logger.warning("Doctor not found: %s", doctor_id)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
     return doctor
@@ -46,7 +48,7 @@ def get_doctor_slots(
 ):
     logger.info("CRUD slots doctor=%s from=%s days=%s", doctor_id, from_, days)
     doctor = doctor_service.get_doctor_by_id(db, doctor_id)
-    if not doctor:
+    if not doctor or not is_approved(db.get(Doctor, doctor_id)):
         logger.warning("Doctor not found: %s", doctor_id)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor not found")
 
@@ -69,7 +71,7 @@ def update_doctor(
     doctor_id: str,
     data: DoctorUpdate,
     db: Session = Depends(get_db),
-    current: CurrentProvider = Depends(get_current_provider),
+    current: CurrentProvider = Depends(get_current_approved_doctor),
 ):
     logger.info("CRUD update doctor id=%s", doctor_id)
     require_provider_self(current, DOCTOR_ROLE, doctor_id)

@@ -24,6 +24,7 @@ from app.models.doctor import Doctor  # noqa: E402
 from app.models import AppointmentRequest as _appointment_request_model  # noqa: E402,F401
 from app.models import nurse as _nurse_model  # noqa: E402,F401
 from app.models import nurse_booking as _nurse_booking_model  # noqa: E402,F401
+from tests.db_helpers import approve_doctor_row  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -46,6 +47,7 @@ def client():
     app = FastAPI()
     app.include_router(identity_router)
     app.include_router(bookings_router)
+    app.state.session_factory = TestingSession
 
     def override_get_db():
         db = TestingSession()
@@ -93,7 +95,9 @@ def _register_doctor(client: TestClient):
         },
     )
     assert res.status_code == 201, res.text
-    return res.json()
+    body = res.json()
+    approve_doctor_row(client.app.state.session_factory, body["id"])
+    return body
 
 
 def _create_booking(client: TestClient, doctor_id: str = "doc-1") -> dict:

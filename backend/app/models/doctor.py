@@ -29,6 +29,15 @@ class Doctor(Base):
     # set when a doctor self-registers; legacy seeded doctors keep it NULL
     password_hash = Column(String, nullable=True)
 
+    # Medical verification — existing/seeded doctors default to approved.
+    license_number = Column(String, default="")
+    license_document_url = Column(String, nullable=True)
+    license_document_name = Column(String, default="")
+    verification_status = Column(String, default="approved", index=True)
+    verification_submitted_at = Column(String, nullable=True)
+    verification_reviewed_at = Column(String, nullable=True)
+    verification_rejection_reason = Column(String, default="")
+
     # OAuth authentication fields
     auth_provider = Column(String, default="password", index=True)  # "password" or "google"
     google_id = Column(String, nullable=True, unique=True)  # Google's unique user ID (sub claim)

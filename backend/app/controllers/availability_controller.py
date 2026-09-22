@@ -4,6 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.core.doctor_verification import is_approved
 from app.core.logging_config import get_logger
 from ..db.database import get_db
 from ..models.doctor import Doctor
@@ -23,6 +24,7 @@ def list_doctors(
 ):
     logger.info("Listing doctors (date=%s, mode=%s)", date, mode)
     rows = db.query(Doctor).order_by(Doctor.name.asc()).all()
+    rows = [d for d in rows if is_approved(d)]
 
     def map_doctor(d: Doctor):
         years = int(d.experience_years)
@@ -74,7 +76,7 @@ def get_available_slots(
     )
     doctor = db.get(Doctor, doctor_id)
 
-    if not doctor:
+    if not doctor or not is_approved(doctor):
         logger.warning("Doctor not found: %s", doctor_id)
         raise HTTPException(status_code=404, detail="Doctor not found")
 

@@ -7,7 +7,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Qu
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.auth import ADMIN_ROLE, PATIENT_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_provider, get_optional_current_provider, get_optional_current_admin, require_provider_self
+from app.core.auth import ADMIN_ROLE, PATIENT_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_approved_doctor, get_current_provider, get_optional_current_provider, get_optional_current_admin, require_provider_self
+from app.core.doctor_verification import is_approved, require_approved_doctor
 from app.core.logging_config import get_logger
 from app.core.timeutils import ensure_not_past_date
 from ..db.database import get_db
@@ -159,6 +160,8 @@ def create_booking(
     if not doctor:
         logger.warning("Booking failed - doctor not found: %s", payload.doctor_id)
         raise HTTPException(status_code=404, detail="Doctor not found")
+    if not is_approved(doctor):
+        raise HTTPException(status_code=400, detail="This doctor is not available for booking")
 
     ensure_not_past_date(payload.date)
 
@@ -310,7 +313,7 @@ def list_bookings(
 def list_bookings_for_doctor(
     doctor_id: str,
     db: Session = Depends(get_db),
-    current: CurrentProvider = Depends(get_current_provider),
+    current: CurrentProvider = Depends(get_current_approved_doctor),
 ):
     logger.info("Listing bookings for doctor=%s", doctor_id)
     require_provider_self(current, DOCTOR_ROLE, doctor_id)
@@ -360,6 +363,8 @@ def update_booking(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only the assigned doctor can add clinical updates",
             )
+        doctor = db.get(Doctor, current.id)
+        require_approved_doctor(doctor)
     else:
         if current and current.role == PATIENT_ROLE:
             patient = db.get(Patient, current.id)
@@ -515,6 +520,8 @@ async def upload_booking_media(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only the assigned doctor can upload appointment files",
         )
+    doctor = db.get(Doctor, current.id)
+    require_approved_doctor(doctor)
     if (booking.outcome or "") in MISSED_OUTCOMES:
         raise HTTPException(
             status_code=400,

@@ -2,13 +2,27 @@ from typing import List, Literal, Optional
 from datetime import datetime, time, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.auth import CARE_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_provider, require_provider_self
+from app.core.auth import (
+    CARE_ROLE,
+    CurrentProvider,
+    DOCTOR_ROLE,
+    get_current_approved_doctor,
+    get_current_provider,
+    require_provider_self,
+)
+from app.core.doctor_verification import (
+    VERIFICATION_PENDING,
+    VERIFICATION_UNSUBMITTED,
+    normalize_status,
+    save_license_document,
+    verification_public_payload,
+)
 from app.core.config import settings
 from app.core.google_oauth import (
     GoogleOAuthClient,
@@ -35,6 +49,22 @@ class IdentityOut(BaseModel):
     email: str = ""
     phone: str = ""
     title: str = ""  # specialization or Nurse/Caretaker
+    verification_status: str = "approved"
+    license_number: str = ""
+    verification_rejection_reason: str = ""
+
+
+class DoctorVerificationOut(BaseModel):
+    doctor_id: str
+    name: str
+    email: str = ""
+    license_number: str = ""
+    license_document_url: str = ""
+    license_document_name: str = ""
+    verification_status: str
+    verification_submitted_at: str = ""
+    verification_reviewed_at: str = ""
+    verification_rejection_reason: str = ""
 
 
 class AuthenticatedIdentityOut(IdentityOut):
@@ -56,11 +86,11 @@ class GoogleCallbackRequest(BaseModel):
 
 
 class DoctorRegisterRequest(BaseModel):
-    """Doctor self-registration"""
+    """Doctor self-registration. Specialization is optional and can be completed later."""
     name: str = Field(min_length=1, max_length=100)
     email: str = Field(min_length=5, max_length=120)
     password: str = Field(min_length=6, max_length=128)
-    specialization: str = Field(min_length=1, max_length=100, description="e.g. General Physician, Cardiologist")
+    specialization: str = Field(default="", max_length=100, description="Optional; can be completed later")
     clinic: str = Field(default="", max_length=100)
     initials: str = Field(default="", max_length=10)
     fee: float = Field(default=500, ge=0, le=10000)
@@ -78,12 +108,17 @@ class DoctorRegisterRequest(BaseModel):
             raise ValueError("Invalid email format")
         return v.strip().lower()
 
-    @field_validator("name", "specialization")
+    @field_validator("name")
     @classmethod
     def validate_not_blank(cls, v):
         if not v or not v.strip():
             raise ValueError("This field is required")
         return v.strip()
+
+    @field_validator("specialization")
+    @classmethod
+    def normalize_specialization(cls, v):
+        return (v or "").strip()
 
 
 class DoctorLoginRequest(BaseModel):
@@ -239,6 +274,9 @@ def _doctor_identity(d: Doctor) -> IdentityOut:
         name=d.name,
         email=d.email or "",
         title=d.specialization or "Doctor",
+        verification_status=normalize_status(d.verification_status),
+        license_number=d.license_number or "",
+        verification_rejection_reason=d.verification_rejection_reason or "",
     )
 
 
@@ -415,8 +453,6 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
         account_identity = _patient_identity
     elif payload.role == "doctor":
         specialization = (payload.specialization or "").strip()
-        if not specialization:
-            raise HTTPException(status_code=400, detail="Specialization is required for doctors")
         account = Doctor(
             id=_next_doctor_id(db),
             name=identity.name or "Doctor",
@@ -426,6 +462,7 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
             google_id=identity.google_id,
             google_email_verified=1,
             oauth_verified_at=verified_at,
+            verification_status=VERIFICATION_UNSUBMITTED,
         )
         account_identity = _doctor_identity
     else:
@@ -666,6 +703,78 @@ def _next_doctor_id(db: Session) -> str:
     return f"{DOCTOR_ID_PREFIX}{highest + 1}"
 
 
+@router.get("/doctors/me/verification", response_model=DoctorVerificationOut)
+def get_my_doctor_verification(
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
+):
+    if current.role != DOCTOR_ROLE:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Doctor account required")
+    doctor = db.query(Doctor).filter(Doctor.id == current.id).first()
+    if not doctor:
+        raise HTTPException(status_code=404, detail="Doctor not found")
+    return DoctorVerificationOut(**verification_public_payload(doctor))
+
+
+@router.post("/doctors/me/verification", response_model=DoctorVerificationOut)
+async def submit_my_doctor_verification(
+    license_number: str = Form(...),
+    name: Optional[str] = Form(default=None),
+    email: Optional[str] = Form(default=None),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
+):
+    if current.role != DOCTOR_ROLE:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Doctor account required")
+    doctor = db.query(Doctor).filter(Doctor.id == current.id).first()
+    if not doctor:
+        raise HTTPException(status_code=404, detail="Doctor not found")
+
+    status_now = normalize_status(doctor.verification_status)
+    if status_now == VERIFICATION_PENDING:
+        raise HTTPException(
+            status_code=400,
+            detail="Your verification is already under review. Please wait for admin approval.",
+        )
+    if status_now == "approved":
+        raise HTTPException(status_code=400, detail="This doctor account is already verified.")
+
+    kmc = (license_number or "").strip()
+    if not kmc:
+        raise HTTPException(status_code=400, detail="Doctor License / KMC Number is required.")
+
+    content = await file.read()
+    document_url, document_name = save_license_document(doctor.id, file, content)
+
+    if name and name.strip():
+        doctor.name = name.strip()
+    if email and email.strip():
+        new_email = email.strip().lower()
+        if "@" not in new_email:
+            raise HTTPException(status_code=400, detail="Enter a valid email address.")
+        if new_email != (doctor.email or "").lower():
+            taken = db.query(Doctor).filter(
+                func.lower(Doctor.email) == new_email,
+                Doctor.id != doctor.id,
+            ).first()
+            if taken:
+                raise HTTPException(status_code=409, detail="Email already registered as a doctor")
+            doctor.email = new_email
+
+    doctor.license_number = kmc
+    doctor.license_document_url = document_url
+    doctor.license_document_name = document_name
+    doctor.verification_status = VERIFICATION_PENDING
+    doctor.verification_submitted_at = datetime.now(timezone.utc).isoformat()
+    doctor.verification_reviewed_at = None
+    doctor.verification_rejection_reason = ""
+    db.commit()
+    db.refresh(doctor)
+    logger.info("Doctor verification submitted id=%s", doctor.id)
+    return DoctorVerificationOut(**verification_public_payload(doctor))
+
+
 @router.post("/doctors/register", response_model=AuthenticatedIdentityOut, status_code=status.HTTP_201_CREATED)
 def register_doctor(
     payload: DoctorRegisterRequest,
@@ -703,7 +812,7 @@ def register_doctor(
         name=payload.name.strip(),
         email=email_normalized,
         password_hash=hash_password(payload.password),
-        specialization=payload.specialization.strip(),
+        specialization=(payload.specialization or "").strip(),
         clinic=payload.clinic.strip(),
         initials=payload.initials.strip(),
         fee=payload.fee,
@@ -717,6 +826,7 @@ def register_doctor(
         photo=None,
         resume_image=None,
         certificate_image=None,
+        verification_status=VERIFICATION_UNSUBMITTED,
     )
 
     # Retry protects against two registrations racing for the same generated id.
@@ -824,11 +934,12 @@ def update_doctor_profile(
     doctor_id: str,
     payload: DoctorProfileUpdateRequest,
     db: Session = Depends(get_db),
-    current: CurrentProvider = Depends(get_current_provider),
+    current: CurrentProvider = Depends(get_current_approved_doctor),
 ):
     """Update the authenticated doctor's own profile.
 
     Authorization comes from the bearer token only; doctor_id in the URL is never trusted.
+    Unverified doctors cannot edit the live doctor profile until admin approval.
     """
     require_provider_self(current, DOCTOR_ROLE, doctor_id)
 

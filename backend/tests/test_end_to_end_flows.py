@@ -29,6 +29,7 @@ from app.models import doctor_slot as _doctor_slot_model  # noqa: E402,F401
 from app.models import nurse as _nurse_model  # noqa: E402,F401
 from app.models import nurse_booking as _nurse_booking_model  # noqa: E402,F401
 from app.models.patient import Patient  # noqa: E402
+from tests.db_helpers import approve_doctor_row  # noqa: E402
 
 pytestmark = pytest.mark.e2e
 
@@ -72,6 +73,7 @@ def client():
     app.include_router(doctors_router)
     app.include_router(bookings_router)
     app.include_router(nurses_router)
+    app.state.session_factory = testing_session
 
     def override_get_db():
         db = testing_session()
@@ -105,7 +107,9 @@ def register_doctor(client: TestClient, email: str = "doctor@example.com") -> di
         },
     )
     assert response.status_code == 201, response.text
-    return response.json()
+    body = response.json()
+    approve_doctor_row(client.app.state.session_factory, body["id"])
+    return body
 
 
 def register_nurse(client: TestClient, email: str = "nurse@example.com") -> dict:
@@ -114,6 +118,7 @@ def register_nurse(client: TestClient, email: str = "nurse@example.com") -> dict
         json={
             "name": "Nina Journey",
             "email": email,
+            "password": "secret123",
             "role": "Nurse",
             "clinic": "Cuure Care",
             "available_from": "09:00",
@@ -145,6 +150,7 @@ def test_doctor_booking_journey_round_trip(client: TestClient):
     assert slots.status_code == 200, slots.text
     assert "10:00 AM" in slots.json()["slots"]
 
+    patient_token = create_access_token(subject_id="1", role="patient")
     booking = client.post(
         "/api/bookings",
         json={
@@ -157,6 +163,7 @@ def test_doctor_booking_journey_round_trip(client: TestClient):
             "mode": "In-Clinic",
             "symptoms": "Fever and headache",
         },
+        headers={"Authorization": f"Bearer {patient_token}"},
     )
     assert booking.status_code == 201, booking.text
     booking_id = booking.json()["id"]
@@ -243,6 +250,7 @@ def test_nurse_booking_and_patient_deletion_journey(client: TestClient):
     assert slots.status_code == 200, slots.text
     assert "10:00 AM" in slots.json()["slots"]
 
+    patient_token = create_access_token(subject_id="1", role="patient")
     booking = client.post(
         "/api/nurse-bookings",
         json={
@@ -259,6 +267,7 @@ def test_nurse_booking_and_patient_deletion_journey(client: TestClient):
             "patient_address": "42 Example Street",
             "patient_notes": "Needs help walking",
         },
+        headers={"Authorization": f"Bearer {patient_token}"},
     )
     assert booking.status_code == 201, booking.text
     assert booking.json()["status"] == "confirmed"
@@ -278,7 +287,7 @@ def test_nurse_booking_and_patient_deletion_journey(client: TestClient):
 
     deletion = client.post(
         "/api/account/delete-patient-data",
-        json={"email": "family@example.com"},
+        json={"email": "asha@example.com"},
     )
     assert deletion.status_code == 200, deletion.text
     assert deletion.json() == {

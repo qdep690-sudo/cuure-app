@@ -3,7 +3,7 @@
 // doctors / nurses / appointment_requests / nurse_bookings tables used by
 // the patient-facing and provider-facing apps — there is no mock data here.
 
-import { apiRequest } from "./apiClient";
+import { apiRequest, API_BASE_URL, getAdminToken } from "./apiClient";
 
 export type DashboardStats = {
   total_patients: number;
@@ -32,6 +32,13 @@ export type AdminDoctor = {
   available_to: string | null;
   appointments_completed: number;
   appointments_total: number;
+  license_number: string;
+  license_document_url: string;
+  license_document_name: string;
+  verification_status: "unsubmitted" | "pending" | "approved" | "rejected";
+  verification_submitted_at: string;
+  verification_reviewed_at: string;
+  verification_rejection_reason: string;
 };
 
 export type AdminNurse = {
@@ -97,6 +104,32 @@ export const adminApi = {
   getPatients: () => apiRequest<AdminPatient[]>("/admin/patients"),
 
   getDoctors: () => apiRequest<AdminDoctor[]>("/admin/doctors"),
+
+  reviewDoctorVerification: (doctorId: string, action: "approve" | "reject", reason = "") =>
+    apiRequest<AdminDoctor>(`/admin/doctors/${encodeURIComponent(doctorId)}/verification`, {
+      method: "POST",
+      body: JSON.stringify({ action, reason }),
+    }),
+
+  doctorLicenseDocumentUrl: (doctorId: string) =>
+    `${API_BASE_URL}/admin/doctors/${encodeURIComponent(doctorId)}/license-document`,
+
+  openDoctorLicense: async (doctorId: string, fallbackName = "license") => {
+    const token = getAdminToken();
+    const res = await fetch(`${API_BASE_URL}/admin/doctors/${encodeURIComponent(doctorId)}/license-document`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) throw new Error("Could not open the license document");
+    const blob = await res.blob();
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.download = fallbackName;
+    link.click();
+    window.open(href, "_blank", "noopener,noreferrer");
+  },
 
   getNurses: () => apiRequest<AdminNurse[]>("/admin/nurses"),
 

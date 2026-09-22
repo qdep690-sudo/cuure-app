@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.core.doctor_verification import is_approved
 from app.core.logging_config import get_logger
 from app.db.database import get_db
 from app.models.doctor import Doctor
@@ -67,6 +68,8 @@ def nearby_providers(
 
     if provider_type in ("all", "doctor"):
         for d in db.query(Doctor).filter(Doctor.latitude.isnot(None), Doctor.longitude.isnot(None)).all():
+            if not is_approved(d):
+                continue
             dist = haversine_km(lat, lng, float(d.latitude), float(d.longitude))
             if dist > radius_km:
                 continue
