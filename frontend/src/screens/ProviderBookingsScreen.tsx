@@ -31,6 +31,7 @@ import {
   type VisitOutcome,
 } from "../services/bookingApi";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 import {
   isMissedVisit,
   isVisitLocked,
@@ -317,6 +318,7 @@ const sameAdvancedFilters = (a: AdvancedFilterState, b: AdvancedFilterState) =>
 
 const ProviderBookingsScreen = () => {
   const { session } = useSession();
+  const layout = useResponsive();
   const route = useRoute<any>();
   const [filter, setFilter] = useState<Filter>("upcoming");
   const [loading, setLoading] = useState(true);
@@ -842,12 +844,32 @@ const ProviderBookingsScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.headBlock}>
+      <View
+        style={[
+          styles.headBlock,
+          layout.isMdUp && {
+            paddingHorizontal: layout.pad,
+            maxWidth: layout.maxWidth,
+            alignSelf: "center",
+            width: "100%",
+          },
+        ]}
+      >
         <Text style={styles.pageTitle}>Appointments</Text>
         <Text style={styles.pageSubtitle}>Manage your upcoming and past appointments</Text>
       </View>
 
-      <View style={styles.filterBarRow}>
+      <View
+        style={[
+          styles.filterBarRow,
+          layout.isMdUp && {
+            paddingHorizontal: layout.pad,
+            maxWidth: layout.maxWidth,
+            alignSelf: "center",
+            width: "100%",
+          },
+        ]}
+      >
         <View style={styles.tabsTopRow}>
           <View style={styles.tabsRow}>
             {(["upcoming", "past", "all"] as Filter[]).map((f) => {
@@ -936,7 +958,15 @@ const ProviderBookingsScreen = () => {
         </View>
       ) : (
         <ScrollView
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[
+            styles.list,
+            layout.isMdUp && {
+              paddingHorizontal: layout.pad,
+              maxWidth: layout.maxWidth,
+              alignSelf: "center",
+              width: "100%",
+            },
+          ]}
           onScroll={(e) => {
             if (!hasPendingDraftFilters) return;
             if (e.nativeEvent.contentOffset.y < AUTO_APPLY_SCROLL_Y) return;

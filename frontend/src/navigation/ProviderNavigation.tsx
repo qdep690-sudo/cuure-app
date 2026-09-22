@@ -9,6 +9,8 @@ import ProviderBookingsScreen from "../screens/ProviderBookingsScreen";
 import ProviderProfileScreen from "../screens/ProviderProfileScreen";
 import DoctorHomeScreen from "../screens/DoctorHomeScreen";
 import CareHomeScreen from "../screens/CareHomeScreen";
+import DoctorHomeWeb from "../screens/DoctorHomeWeb";
+import NurseHomeWeb from "../screens/NurseHomeWeb";
 import { useSession } from "../context/SessionContext";
 import { colors } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
@@ -86,7 +88,13 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
 
 export default function ProviderNavigation() {
   const { session } = useSession();
+  const layout = useResponsive();
   const isDoctor = session?.role === "doctor";
+
+  // Use web screens on desktop (≥900px), mobile screens on smaller screens
+  const HomeComponent = layout.isMdUp
+    ? (isDoctor ? DoctorHomeWeb : NurseHomeWeb)
+    : (isDoctor ? DoctorHomeScreen : CareHomeScreen);
 
   return (
     <Tab.Navigator
@@ -94,7 +102,7 @@ export default function ProviderNavigation() {
       tabBar={(props) => <ProviderTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
-      <Tab.Screen name="Home" component={isDoctor ? DoctorHomeScreen : CareHomeScreen} />
+      <Tab.Screen name="Home" component={HomeComponent} />
       <Tab.Screen name="Bookings" component={ProviderBookingsScreen} />
       <Tab.Screen name="Account" component={ProviderProfileScreen} />
     </Tab.Navigator>

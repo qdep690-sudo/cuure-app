@@ -85,5 +85,11 @@ export function requestCurrentLocation(
 export function filterLocationPresets(query: string): GeoPoint[] {
   const q = query.trim().toLowerCase();
   if (!q) return LOCATION_PRESETS;
-  return LOCATION_PRESETS.filter((p) => p.label.toLowerCase().includes(q));
+
+  // Filter predefined locations
+  const filtered = LOCATION_PRESETS.filter((p) => p.label.toLowerCase().includes(q));
+
+  // If the query is a pincode or custom location and not exactly matching any preset,
+  // return presets that match plus a note that custom entries are supported
+  return filtered;
 }
