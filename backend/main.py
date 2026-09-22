@@ -175,6 +175,9 @@ def _ensure_required_columns():
                 ("doctor_media_url", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_url VARCHAR NOT NULL DEFAULT ''"),
                 ("doctor_media_name", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_name VARCHAR NOT NULL DEFAULT ''"),
                 ("reschedule_notice", "ALTER TABLE appointment_requests ADD COLUMN reschedule_notice VARCHAR NOT NULL DEFAULT ''"),
+                ("location_lat", "ALTER TABLE appointment_requests ADD COLUMN location_lat VARCHAR NOT NULL DEFAULT ''"),
+                ("location_lng", "ALTER TABLE appointment_requests ADD COLUMN location_lng VARCHAR NOT NULL DEFAULT ''"),
+                ("location_label", "ALTER TABLE appointment_requests ADD COLUMN location_label VARCHAR NOT NULL DEFAULT ''"),
             ):
                 if col_name not in appt_columns:
                     conn.execute(text(col_sql))
