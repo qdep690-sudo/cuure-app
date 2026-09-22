@@ -13,7 +13,7 @@ from app.core.logging_config import get_logger
 from app.db.database import get_db
 from app.models.doctor import Doctor
 from app.models.nurse import Nurse
-from app.services.geo import availability_label, haversine_km
+from app.services.geo import availability_label, haversine_km, is_serviceable
 
 router = APIRouter(prefix="/api/providers", tags=["providers"])
 logger = get_logger("providers")
@@ -129,3 +129,23 @@ def nearby_providers(
         lat=lat,
         lng=lng,
     )
+
+
+@router.get("/check-serviceability")
+def check_serviceability(
+    lat: float = Query(..., ge=-90, le=90, description="User latitude"),
+    lng: float = Query(..., ge=-180, le=180, description="User longitude"),
+):
+    """Check if a location is within our service area."""
+    serviceable = is_serviceable(lat, lng)
+    logger.info(
+        "Serviceability check lat=%.4f lng=%.4f serviceable=%s",
+        lat,
+        lng,
+        serviceable,
+    )
+    return {
+        "serviceable": serviceable,
+        "lat": lat,
+        "lng": lng,
+    }

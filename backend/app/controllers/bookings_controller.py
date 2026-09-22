@@ -211,6 +211,9 @@ def create_booking(
         mode=payload.mode,
         symptoms=(payload.symptoms or "").strip(),
         status="confirmed",
+        location_lat=(payload.location_lat or "").strip(),
+        location_lng=(payload.location_lng or "").strip(),
+        location_label=(payload.location_label or "").strip(),
     )
     db.add(booking)
     db.commit()

@@ -20,6 +20,9 @@ class AppointmentRequestCreate(BaseModel):
     slot: str = Field(min_length=1, max_length=20)
     mode: str = Field(min_length=1, max_length=20)
     symptoms: str = Field(default="", max_length=800)
+    location_lat: Optional[str] = Field(default=None, max_length=20)
+    location_lng: Optional[str] = Field(default=None, max_length=20)
+    location_label: Optional[str] = Field(default=None, max_length=255)
 
     @field_validator("patient_email")
     @classmethod
@@ -53,6 +56,9 @@ class AppointmentRequestOut(BaseModel):
     doctor_media_url: str = ""
     doctor_media_name: str = ""
     reschedule_notice: str = ""
+    location_lat: str = ""
+    location_lng: str = ""
+    location_label: str = ""
 
     model_config = ConfigDict(from_attributes=True)
 
