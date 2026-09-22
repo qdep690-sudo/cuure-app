@@ -261,16 +261,21 @@ const NearbyProvidersScreen = () => {
         }
         setLoading(true);
         setError("");
-        const res = await fetchNearbyProviders({
-          lat: origin.lat,
-          lng: origin.lng,
-          radiusKm: radius,
-          providerType: type,
-        });
-        setProviders(res.providers);
+        try {
+          const res = await fetchNearbyProviders({
+            lat: origin.lat,
+            lng: origin.lng,
+            radiusKm: radius,
+            providerType: type,
+          });
+          setProviders(res.providers);
+        } catch (e: any) {
+          setError(e?.message ?? "Could not load nearby providers");
+          setProviders([]);
+        }
         setPhase("results");
       } catch (e: any) {
-        setError(e?.message ?? "Could not load nearby providers");
+        setError(e?.message ?? "Could not verify location");
         setProviders([]);
         setPhase("results");
       } finally {
@@ -414,10 +419,10 @@ const NearbyProvidersScreen = () => {
     <View style={styles.empty}>
       <MaterialCommunityIcons name="map-search-outline" size={40} color={colors.gray} />
       <Text variant="titleMedium" style={{ marginTop: 12, fontWeight: "700" }}>
-        No providers within {radiusKm} km
+        No providers nearby
       </Text>
       <Text style={[styles.muted, { textAlign: "center", marginTop: 6 }]}>
-        Expand the search radius or pick a different location.
+        But you can still browse all doctors and nurses or expand your search radius.
       </Text>
       <View style={styles.emptyActions}>
         {radiusKm < 100 && (
@@ -429,6 +434,24 @@ const NearbyProvidersScreen = () => {
             Expand to {radiusKm === 30 ? 50 : 100} km
           </Button>
         )}
+        <Button
+          mode="contained"
+          onPress={() => {
+            tabNav?.navigate("Doctor", { screen: "DoctorHome" });
+          }}
+          style={{ borderRadius: 12 }}
+        >
+          Browse all doctors
+        </Button>
+        <Button
+          mode="contained"
+          onPress={() => {
+            tabNav?.navigate("Care", { screen: "NurseHome" });
+          }}
+          style={{ borderRadius: 12 }}
+        >
+          Browse all nurses
+        </Button>
         <Button mode="outlined" onPress={() => setPhase("manual")} style={{ borderRadius: 12 }}>
           Change location
         </Button>
@@ -732,7 +755,7 @@ const styles = StyleSheet.create({
   bookBtnContent: { minHeight: 44, paddingVertical: 2 },
   bookBtnLabel: { fontWeight: "700" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", padding: 28 },
-  emptyActions: { marginTop: 18, gap: 10, width: "100%", maxWidth: 280 },
+  emptyActions: { marginTop: 18, gap: 10, width: "100%", maxWidth: 280, alignSelf: "center" },
   sidePanel: {
     flex: 1,
     borderRadius: radii.lg,
