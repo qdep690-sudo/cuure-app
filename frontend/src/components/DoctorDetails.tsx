@@ -1,10 +1,12 @@
 import React from "react";
-import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Chip, Divider, Text } from "react-native-paper";
+import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Button, Chip, Divider, IconButton, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Doctor } from "../services/api";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
+import { formatDoctorName } from "../utils/doctorName";
 import IconBubble from "./common/IconBubble";
 
 type Props = {
@@ -28,6 +30,8 @@ export default function DoctorDetails({
   onPressAvailability,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const layout = useResponsive();
+  const isDesktopLike = layout.isMdUp;
   if (!doctor) return null;
 
   const years = doctor.experience?.years ?? 0;
@@ -57,11 +61,32 @@ export default function DoctorDetails({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+    <Modal
+      visible={visible}
+      animationType={isDesktopLike ? "fade" : "slide"}
+      transparent
+      onRequestClose={onClose}
+    >
+      <View style={[styles.overlay, isDesktopLike && styles.overlayCentered]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <View style={styles.handle} />
+        <View
+          style={[
+            styles.sheet,
+            isDesktopLike
+              ? [styles.sheetDesktop, { paddingBottom: 16 }]
+              : { paddingBottom: Math.max(insets.bottom, 16) },
+          ]}
+        >
+          {isDesktopLike ? (
+            <View style={styles.desktopHeader}>
+              <Text variant="titleMedium" style={styles.desktopHeaderTitle}>
+                Doctor profile
+              </Text>
+              <IconButton icon="close" size={20} onPress={onClose} accessibilityLabel="Close" />
+            </View>
+          ) : (
+            <View style={styles.handle} />
+          )}
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
             <View style={styles.hero}>
@@ -69,7 +94,7 @@ export default function DoctorDetails({
               <Image source={{ uri: photoUri }} style={styles.image} />
               <View style={styles.heroText}>
                 <Text variant="titleLarge" style={styles.name}>
-                  {doctor.name}
+                  {formatDoctorName(doctor.name)}
                 </Text>
                 <Text variant="bodyMedium" style={styles.spec}>
                   {doctor.specialization}
@@ -194,12 +219,38 @@ const styles = StyleSheet.create({
     backgroundColor: colors.overlay,
     justifyContent: "flex-end",
   },
+  overlayCentered: {
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
   sheet: {
     backgroundColor: colors.background,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     maxHeight: "88%",
     paddingTop: 8,
+  },
+  sheetDesktop: {
+    width: "100%",
+    maxWidth: 560,
+    maxHeight: "85%",
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...(Platform.OS === "web" ? ({ boxShadow: "0 24px 60px rgba(15,23,42,0.25)" } as object) : {}),
+  },
+  desktopHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 4,
+  },
+  desktopHeaderTitle: {
+    fontWeight: "700",
+    color: colors.text,
   },
   handle: {
     alignSelf: "center",

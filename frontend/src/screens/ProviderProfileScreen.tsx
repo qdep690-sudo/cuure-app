@@ -32,6 +32,7 @@ import {
 import { removeStoredAccount } from "../services/localAuthStorage";
 import { colors, radii } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
+import ServiceAreaSelect from "../components/common/ServiceAreaSelect";
 
 type ProviderTabs = {
   Bookings: undefined;
@@ -69,6 +70,7 @@ type DoctorEditForm = {
   experienceYears: string;
   experienceMonths: string;
   about: string;
+  serviceAreas: string[];
 };
 
 const emptyEditForm: DoctorEditForm = {
@@ -80,6 +82,7 @@ const emptyEditForm: DoctorEditForm = {
   experienceYears: "",
   experienceMonths: "",
   about: "",
+  serviceAreas: [],
 };
 
 const ProviderProfileScreen = () => {
@@ -219,6 +222,7 @@ const ProviderProfileScreen = () => {
       experienceYears: profile?.experienceYears ? String(profile.experienceYears) : "0",
       experienceMonths: profile?.experienceMonths ? String(profile.experienceMonths) : "0",
       about: profile?.about ?? "",
+      serviceAreas: profile?.serviceAreas ?? [],
     });
     setEditVisible(true);
   };
@@ -231,6 +235,10 @@ const ProviderProfileScreen = () => {
     }
     if (!form.specialization.trim()) {
       setEditError("Specialization is required");
+      return;
+    }
+    if (isDoctor && form.serviceAreas.length === 0) {
+      setEditError("Please select at least one service area");
       return;
     }
     setSaving(true);
@@ -247,6 +255,7 @@ const ProviderProfileScreen = () => {
         fee: form.fee.trim() ? Number(form.fee) : undefined,
         experience_years: form.experienceYears.trim() ? Number(form.experienceYears) : undefined,
         experience_months: form.experienceMonths.trim() ? Number(form.experienceMonths) : undefined,
+        ...(isDoctor ? { service_areas: form.serviceAreas } : {}),
       };
       const updated = isDoctor
         ? await updateDoctorProfile(session.id, updateData, session.accessToken)
@@ -304,6 +313,20 @@ const ProviderProfileScreen = () => {
   const professionalRows: MenuRow[] = useMemo(
     () => [
       ...workRows,
+      ...(isDoctor
+        ? [
+            {
+              id: "service-areas",
+              icon: "map-marker-radius" as const,
+              label: "Service areas",
+              hint:
+                profile?.serviceAreas && profile.serviceAreas.length > 0
+                  ? `${profile.serviceAreas.length} area${profile.serviceAreas.length === 1 ? "" : "s"} selected`
+                  : "Not set — tap to select",
+              onPress: openEditProfile,
+            },
+          ]
+        : []),
       {
         id: "fees",
         icon: "currency-inr",
@@ -822,6 +845,16 @@ const ProviderProfileScreen = () => {
                   multiline
                   placeholderTextColor={colors.gray}
                 />
+
+                {isDoctor && (
+                  <>
+                    <Text style={styles.modalLabel}>Service areas</Text>
+                    <ServiceAreaSelect
+                      selected={form.serviceAreas}
+                      onSelect={(ids) => setForm((prev) => ({ ...prev, serviceAreas: ids }))}
+                    />
+                  </>
+                )}
 
                 {!!editError && <Text style={styles.error}>{editError}</Text>}
               </ScrollView>

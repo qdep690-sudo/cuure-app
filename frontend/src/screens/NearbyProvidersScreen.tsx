@@ -18,10 +18,7 @@ import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
 import type { HomeStackParamList } from "../navigation/HomeStackNavigator";
 import {
-  checkServiceability,
-  fetchNearbyProviders,
   fetchProvidersByArea,
-  fetchServiceAreas,
   type NearbyProvider,
   type NearbyProviderFilter,
 } from "../services/nearbyProvidersApi";
@@ -31,6 +28,11 @@ import {
   type GeoPoint,
 } from "../utils/location";
 import { colors, radii } from "../styles/colors";
+import { logger } from "../utils/logger";
+import { formatDoctorName } from "../utils/doctorName";
+
+const NOT_SERVING_MESSAGE =
+  "We are not serving in this area. Please select a nearby serviceable location.";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "NearbyProviders">;
 type TabNav = BottomTabNavigationProp<{
@@ -121,7 +123,7 @@ function ProviderCard({
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={styles.nameRow}>
               <Text variant="titleMedium" style={styles.name} numberOfLines={1}>
-                {item.name}
+                {isDoctor ? formatDoctorName(item.name) : item.name}
               </Text>
               <Chip
                 compact
@@ -171,12 +173,10 @@ function ProviderCard({
 function MapSummaryPanel({
   providers,
   pointLabel,
-  radiusKm,
   onSelect,
 }: {
   providers: NearbyProvider[];
   pointLabel: string;
-  radiusKm: number;
   onSelect: (p: NearbyProvider) => void;
 }) {
   const doctors = providers.filter((p) => p.provider_type === "doctor").length;
@@ -212,7 +212,7 @@ function MapSummaryPanel({
             />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.name} numberOfLines={1}>
-                {item.name}
+                {item.provider_type === "doctor" ? formatDoctorName(item.name) : item.name}
               </Text>
               <Text style={styles.muted} numberOfLines={1}>
                 {item.distance_km.toFixed(1)} km · {item.title}
@@ -249,6 +249,10 @@ const NearbyProvidersScreen = () => {
       setLoading(true);
       setError("");
       setMatchedArea("");
+      logger.info("booking", `Location selected: ${origin.label}`, {
+        lat: origin.lat,
+        lng: origin.lng,
+      });
       try {
         const res = await fetchProvidersByArea({
           location: origin.label,
@@ -257,8 +261,13 @@ const NearbyProvidersScreen = () => {
           providerType: type,
         });
 
+        logger.info(
+          "booking",
+          `Serviceability result: ${res.area_recognized ? `matched ${res.matched_area}` : "not recognized"}`
+        );
+
         if (!res.area_recognized) {
-          setError("We couldn't match that to a supported Mysuru area. Choose one below or try a different search.");
+          setError(NOT_SERVING_MESSAGE);
           setPhase("manual");
           setProviders([]);
           return;
@@ -268,9 +277,10 @@ const NearbyProvidersScreen = () => {
         setMatchedArea(res.matched_area_label || "");
         setPhase("results");
       } catch (e: any) {
-        setError(e?.message ?? "Could not load nearby providers");
+        logger.error("booking", `Providers-by-area request failed: ${e?.message ?? e}`);
+        setError("Unable to load providers right now. Please try again.");
         setProviders([]);
-        setPhase("results");
+        setPhase("manual");
       } finally {
         setLoading(false);
       }
@@ -283,6 +293,7 @@ const NearbyProvidersScreen = () => {
     setError("");
     const result = await requestCurrentLocation();
     if (!result.ok) {
+      logger.warn("booking", `GPS unavailable: ${result.reason}`);
       setError(result.message);
       setPhase("manual");
       return;
@@ -301,9 +312,25 @@ const NearbyProvidersScreen = () => {
     await verifyLocationAndLoadProviders(place, filter);
   };
 
+  const onSubmitManualQuery = async () => {
+    const text = placeQuery.trim();
+    if (!text) return;
+    const place: GeoPoint = { label: text };
+    setPoint(place);
+    await verifyLocationAndLoadProviders(place, filter);
+  };
+
   const onChangeFilter = async (next: NearbyProviderFilter) => {
     setFilter(next);
     if (point) await verifyLocationAndLoadProviders(point, next);
+  };
+
+  const onRetry = () => {
+    if (point) {
+      void verifyLocationAndLoadProviders(point, filter);
+    } else {
+      setPhase("manual");
+    }
   };
 
   const bookProvider = (p: NearbyProvider) => {
@@ -452,12 +479,10 @@ const NearbyProvidersScreen = () => {
           </Pressable>
         </View>
 
-        {(phase === "locating" || phase === "checking-service") && (
+        {phase === "locating" && (
           <View style={styles.centered}>
             <ActivityIndicator color={colors.primary} />
-            <Text style={[styles.muted, { marginTop: 12 }]}>
-              {phase === "locating" ? "Requesting your location…" : "Checking service availability…"}
-            </Text>
+            <Text style={[styles.muted, { marginTop: 12 }]}>Requesting your location…</Text>
             <Button mode="text" onPress={() => setPhase("manual")} style={{ marginTop: 8 }}>
               Enter location manually
             </Button>
@@ -471,20 +496,34 @@ const NearbyProvidersScreen = () => {
             </Text>
             <Text
               variant="bodySmall"
-              style={[
-                styles.muted,
-                serviceabilityError && { color: colors.danger, fontWeight: "500" },
-              ]}
+              style={[styles.muted, !!error && { color: colors.danger, fontWeight: "500" }]}
             >
-              {serviceabilityError || error || "Search a city, area, or pin code to find nearby doctors and nurses."}
+              {error || "Search a city, area, or pin code to find nearby doctors and nurses."}
             </Text>
             <Searchbar
               placeholder="City, area, or pin code"
               value={placeQuery}
               onChangeText={setPlaceQuery}
+              onSubmitEditing={onSubmitManualQuery}
               style={styles.search}
             />
-            <Button mode="outlined" onPress={startWithLocation} style={{ marginBottom: 12 }}>
+            {placeQuery.trim().length > 0 && (
+              <Button
+                mode="contained"
+                onPress={onSubmitManualQuery}
+                loading={loading}
+                disabled={loading}
+                style={{ marginBottom: 12 }}
+              >
+                Use this location
+              </Button>
+            )}
+            <Button
+              mode="outlined"
+              onPress={startWithLocation}
+              disabled={loading}
+              style={{ marginBottom: 12 }}
+            >
               Use my current location
             </Button>
             <FlatList
@@ -496,6 +535,12 @@ const NearbyProvidersScreen = () => {
                   <Text style={styles.placeLabel}>{item.label}</Text>
                 </Pressable>
               )}
+              ListEmptyComponent={
+                <Text style={[styles.muted, { paddingVertical: 12 }]}>
+                  No suggested areas match. You can still type a full address above and tap “Use this
+                  location”.
+                </Text>
+              }
             />
           </View>
         )}
@@ -515,11 +560,7 @@ const NearbyProvidersScreen = () => {
             ) : error ? (
               <View style={styles.centered}>
                 <Text style={{ color: colors.danger, textAlign: "center" }}>{error}</Text>
-                <Button
-                  mode="contained"
-                  onPress={() => point && loadProviders(point, radiusKm, filter)}
-                  style={{ marginTop: 12 }}
-                >
+                <Button mode="contained" onPress={onRetry} style={{ marginTop: 12 }}>
                   Retry
                 </Button>
               </View>
@@ -532,7 +573,6 @@ const NearbyProvidersScreen = () => {
                   <MapSummaryPanel
                     providers={providers}
                     pointLabel={point?.label || "you"}
-                    radiusKm={radiusKm}
                     onSelect={bookProvider}
                   />
                 </View>
@@ -541,7 +581,6 @@ const NearbyProvidersScreen = () => {
               <MapSummaryPanel
                 providers={providers}
                 pointLabel={point?.label || "you"}
-                radiusKm={radiusKm}
                 onSelect={bookProvider}
               />
             ) : (

@@ -41,6 +41,7 @@ import {
   DOCTOR_CANCEL_OPTION,
 } from "../utils/visitOutcome";
 import FloatingCallFab from "../components/common/FloatingCallFab";
+import { Surface } from "react-native-paper";
 
 type Filter = "upcoming" | "past" | "all";
 type StatusFilter = "all" | "upcoming" | "completed" | "cancelled";
@@ -844,20 +845,36 @@ const ProviderBookingsScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View
-        style={[
-          styles.headBlock,
-          layout.isMdUp && {
-            paddingHorizontal: layout.pad,
-            maxWidth: layout.maxWidth,
-            alignSelf: "center",
-            width: "100%",
-          },
-        ]}
-      >
-        <Text style={styles.pageTitle}>Appointments</Text>
-        <Text style={styles.pageSubtitle}>Manage your upcoming and past appointments</Text>
-      </View>
+      {isDoctor && layout.isMdUp ? (
+        <View
+          style={[
+            styles.heroOuterDesktop,
+            { paddingHorizontal: layout.pad, maxWidth: layout.maxWidth, alignSelf: "center", width: "100%" },
+          ]}
+        >
+          <Surface style={styles.heroDesktop} elevation={0}>
+            <View style={styles.heroGlowDesktop} />
+            <View style={styles.heroGlowSoftDesktop} />
+            <Text style={styles.pageTitleDesktop}>Appointments</Text>
+            <Text style={styles.pageSubtitleDesktop}>Manage your upcoming and past appointments</Text>
+          </Surface>
+        </View>
+      ) : (
+        <View
+          style={[
+            styles.headBlock,
+            layout.isMdUp && {
+              paddingHorizontal: layout.pad,
+              maxWidth: layout.maxWidth,
+              alignSelf: "center",
+              width: "100%",
+            },
+          ]}
+        >
+          <Text style={styles.pageTitle}>Appointments</Text>
+          <Text style={styles.pageSubtitle}>Manage your upcoming and past appointments</Text>
+        </View>
+      )}
 
       <View
         style={[
@@ -1285,6 +1302,46 @@ const styles = StyleSheet.create({
   pageSubtitle: {
     color: "#66758E",
     marginTop: 3,
+    fontSize: 13,
+  },
+  heroOuterDesktop: {
+    marginTop: 8,
+    marginBottom: 14,
+  },
+  heroDesktop: {
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    paddingHorizontal: 24,
+    paddingVertical: 26,
+    overflow: "hidden",
+  },
+  heroGlowDesktop: {
+    position: "absolute",
+    right: -46,
+    top: -46,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: colors.glow,
+  },
+  heroGlowSoftDesktop: {
+    position: "absolute",
+    left: -50,
+    bottom: -50,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: colors.glowSoft,
+  },
+  pageTitleDesktop: {
+    color: colors.onDark,
+    fontSize: 26,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+  },
+  pageSubtitleDesktop: {
+    color: colors.onDarkMuted,
+    marginTop: 4,
     fontSize: 13,
   },
   filterBarRow: {

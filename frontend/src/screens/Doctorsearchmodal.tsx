@@ -23,6 +23,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { Bot } from "lucide-react-native";
 import { doctorApi, type Doctor } from "../services/api";
+import { formatDoctorName } from "../utils/doctorName";
 import { colors } from "../styles/colors";
 
 interface Props {
@@ -277,7 +278,7 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
               </Text>
             </View>
             <View style={styles.cardInfo}>
-              <Text style={styles.cardName}> {doc.name}</Text>
+              <Text style={styles.cardName}> {formatDoctorName(doc.name)}</Text>
               <View style={styles.specRow}>
                 <Ionicons name="medical-outline" size={12} color={colors.primary} />
                 <Text style={styles.cardSpec}>{doc.specialization}</Text>

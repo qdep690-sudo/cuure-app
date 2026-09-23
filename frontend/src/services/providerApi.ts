@@ -573,6 +573,7 @@ export const getDoctorProfile = async (doctorId: string): Promise<ProviderProfil
     availableTo: formatTime(d.available_to),
     photo: d.photo,
     initials: String(d.initials ?? ""),
+    serviceAreas: Array.isArray(d.service_areas) ? d.service_areas.map(String) : [],
   };
 };
 

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.doctor_verification import is_approved
 from app.core.logging_config import get_logger
+from app.services.service_areas import deserialize_service_areas
 from ..db.database import get_db
 from ..models.doctor import Doctor
 from ..models.AppointmentRequest import AppointmentRequest
@@ -50,6 +51,7 @@ def list_doctors(
             "resume_image": d.resume_image,
             "certificate_image": d.certificate_image,
             "about": d.about,
+            "service_areas": deserialize_service_areas(getattr(d, "service_areas", None)),
             "experience": {
                 "years": years,
                 "months": months,
@@ -76,9 +78,28 @@ def get_available_slots(
     )
     doctor = db.get(Doctor, doctor_id)
 
-    if not doctor or not is_approved(doctor):
+    if not doctor:
         logger.warning("Doctor not found: %s", doctor_id)
         raise HTTPException(status_code=404, detail="Doctor not found")
+
+    if not is_approved(doctor):
+        logger.warning(
+            "Doctor %s (%s) is not approved yet (status=%s); refusing to list slots",
+            doctor_id,
+            doctor.name,
+            getattr(doctor, "verification_status", None),
+        )
+        raise HTTPException(status_code=404, detail="Doctor not found")
+
+    if not doctor.available_from or not doctor.available_to:
+        logger.warning(
+            "Doctor %s (%s) has no availability window configured (from=%s, to=%s); returning no slots",
+            doctor_id,
+            doctor.name,
+            doctor.available_from,
+            doctor.available_to,
+        )
+        return {"doctor_id": doctor_id, "date": date, "slots": []}
 
     booked_q = db.query(AppointmentRequest).filter(
         AppointmentRequest.doctor_id == doctor_id,

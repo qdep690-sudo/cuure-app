@@ -20,12 +20,16 @@ import ConsultationModeToggle, { ConsultMode } from "../components/ConsultationM
 import CustomTimeSlotPicker from "../components/CustomTimeSlotPicker";
 import DateSelector from "../components/Dateselector";
 import DoctorCard from "../components/DoctorCard";
+import LocationPickerModal from "../components/common/LocationPickerModal";
 import TimeSlotsGrid, { TimeSlot } from "../components/TimeSlot";
 import type { Doctor } from "../data/doctors";
 import { getAvailableSlots } from "../services/bookingApi";
 import { API_ROOT_URL } from "../services/apiConfig";
+import type { GeoPoint } from "../utils/location";
 import { colors, radii } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
+import { logger } from "../utils/logger";
+import { formatDoctorName } from "../utils/doctorName";
 
 const DAYS_TO_SHOW = 7;
 
@@ -55,7 +59,7 @@ type AvailabilityRouteParams = {
   AvailabilityDetails: {
     doctor?: Doctor;
     doctorId?: string;
-    location?: { lat: number; lng: number; label: string };
+    location?: { lat?: number; lng?: number; label: string };
   };
 };
 
@@ -109,7 +113,10 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
   const [suggestionModalOpen, setSuggestionModalOpen] = useState(false);
   const [suggestedDoctors, setSuggestedDoctors] = useState<Doctor[]>([]);
   const [customSlotLabel, setCustomSlotLabel] = useState("");
-  const location = route?.params?.location;
+  const [pickedLocation, setPickedLocation] = useState<GeoPoint | null>(null);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const pendingBookingRef = useRef<{ slot: TimeSlot; doctor: Doctor } | null>(null);
+  const location = route?.params?.location ?? pickedLocation ?? undefined;
 
   const scrollRef = useRef<ScrollView>(null);
   const dateSectionY = useRef(0);
@@ -334,6 +341,15 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
   const goToBooking = (slot: TimeSlot, doctor: Doctor = selectedDoctor!) => {
     if (!doctor || !slot) return;
     setSelectedSlot(slot);
+
+    if (!location) {
+      logger.info("booking", `Location required before booking doctor=${doctor.id}`);
+      pendingBookingRef.current = { slot, doctor };
+      setLocationModalOpen(true);
+      return;
+    }
+
+    logger.info("booking", `Continue to booking doctor=${doctor.id} date=${selectedDateKey} slot=${slot.label}`);
     navigation.navigate("Booking", {
       doctor,
       dateKey: selectedDateKey,
@@ -341,6 +357,22 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
       mode,
       location,
     });
+  };
+
+  const onLocationConfirmed = (point: GeoPoint) => {
+    setPickedLocation(point);
+    setLocationModalOpen(false);
+    const pending = pendingBookingRef.current;
+    pendingBookingRef.current = null;
+    if (pending) {
+      navigation.navigate("Booking", {
+        doctor: pending.doctor,
+        dateKey: selectedDateKey,
+        slotLabel: pending.slot.label,
+        mode,
+        location: point,
+      });
+    }
   };
 
   const hero = (
@@ -561,7 +593,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
             {suggestedDoctors.map((doc) => (
               <View key={doc.id} style={styles.modalOption}>
                 <View style={styles.modalDocInfo}>
-                  <Text style={styles.modalOptionText}>{doc.name}</Text>
+                  <Text style={styles.modalOptionText}>{formatDoctorName(doc.name)}</Text>
                   <Text style={styles.modalOptionSub}>
                     {(doc as any).specialization ?? (doc as any).specialty ?? "Doctor"}
                   </Text>
@@ -586,6 +618,16 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
           </ScrollView>
         </View>
       </Modal>
+
+      <LocationPickerModal
+        visible={locationModalOpen}
+        onClose={() => {
+          setLocationModalOpen(false);
+          pendingBookingRef.current = null;
+        }}
+        onConfirm={onLocationConfirmed}
+        providerType="doctor"
+      />
     </SafeAreaView>
   );
 };

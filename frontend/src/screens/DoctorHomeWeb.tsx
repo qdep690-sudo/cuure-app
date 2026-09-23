@@ -16,6 +16,7 @@ import { useSession } from "../context/SessionContext";
 import { getDoctorBookings, type DoctorBooking } from "../services/providerApi";
 import { colors, radii } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
+import { formatDoctorName } from "../utils/doctorName";
 import FloatingCallFab from "../components/common/FloatingCallFab";
 
 type TabParamList = {
@@ -206,10 +207,10 @@ const DoctorHomeWeb = () => {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
+        {/* Navy hero header */}
         <View
           style={[
-            styles.header,
+            styles.heroOuter,
             {
               paddingHorizontal: layout.pad,
               maxWidth: contentWidth,
@@ -218,14 +219,16 @@ const DoctorHomeWeb = () => {
             },
           ]}
         >
-          <View>
+          <Surface style={styles.hero} elevation={0}>
+            <View style={styles.heroGlow} />
+            <View style={styles.heroGlowSoft} />
             <Text variant="headlineSmall" style={styles.greeting}>
-              {greetingByHour()}, Dr. {doctorName}
+              {greetingByHour()}, {formatDoctorName(doctorName)}
             </Text>
             <Text variant="bodySmall" style={styles.date}>
               {formatScreenDate()}
             </Text>
-          </View>
+          </Surface>
         </View>
 
         {/* Content */}
@@ -359,17 +362,43 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 100,
   },
-  header: {
-    paddingVertical: 24,
+  heroOuter: {
     paddingTop: 8,
+    paddingBottom: 4,
+  },
+  hero: {
+    backgroundColor: colors.secondary,
+    borderRadius: radii.xl,
+    paddingHorizontal: 24,
+    paddingVertical: 28,
+    overflow: "hidden",
+  },
+  heroGlow: {
+    position: "absolute",
+    right: -46,
+    top: -46,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: colors.glow,
+  },
+  heroGlowSoft: {
+    position: "absolute",
+    left: -50,
+    bottom: -50,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: colors.glowSoft,
   },
   greeting: {
     fontWeight: "700",
     letterSpacing: -0.4,
+    color: colors.onDark,
   },
   date: {
     marginTop: 4,
-    color: colors.textMuted,
+    color: colors.onDarkMuted,
   },
   content: {
     flexDirection: "column",

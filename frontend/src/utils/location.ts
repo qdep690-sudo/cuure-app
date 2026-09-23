@@ -1,8 +1,8 @@
 import { Platform } from "react-native";
 
 export type GeoPoint = {
-  lat: number;
-  lng: number;
+  lat?: number;
+  lng?: number;
   label: string;
 };
 

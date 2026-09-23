@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { View, Pressable, StyleSheet, ActivityIndicator, Modal, FlatList } from "react-native";
+import { View, Pressable, Platform, StyleSheet, ActivityIndicator, Modal, FlatList } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { fetchServiceAreas, type ServiceArea } from "../../services/nearbyProvidersApi";
 import { colors, radii } from "../../styles/colors";
+import { useResponsive } from "../../styles/responsive";
 import { logger } from "../../utils/logger";
 
 interface ServiceAreaSelectProps {
@@ -36,6 +37,8 @@ export default function ServiceAreaSelect({
   onSelect,
   disabled = false,
 }: ServiceAreaSelectProps) {
+  const layout = useResponsive();
+  const isDesktopLike = layout.isMdUp;
   const [areas, setAreas] = useState<ServiceArea[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
@@ -104,73 +107,80 @@ export default function ServiceAreaSelect({
       <Modal
         visible={modalVisible}
         transparent={true}
-        animationType="slide"
+        animationType={isDesktopLike ? "fade" : "slide"}
         onRequestClose={() => setModalVisible(false)}
       >
-        <SafeAreaView style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Select Service Areas</Text>
-            <Pressable onPress={() => setModalVisible(false)}>
-              <MaterialCommunityIcons
-                name="close"
-                size={24}
-                color={colors.text}
-              />
-            </Pressable>
-          </View>
-
-          <FlatList
-            data={areas}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <Pressable
-                style={[
-                  styles.option,
-                  selected.includes(item.id) && styles.optionSelected,
-                ]}
-                onPress={() => toggleArea(item.id)}
-              >
-                <View
-                  style={[
-                    styles.checkbox,
-                    selected.includes(item.id) && styles.checkedBox,
-                  ]}
-                >
-                  {selected.includes(item.id) && (
-                    <MaterialCommunityIcons
-                      name="check"
-                      size={16}
-                      color={colors.white}
-                    />
-                  )}
-                </View>
-                <Text
-                  style={[
-                    styles.optionLabel,
-                    selected.includes(item.id) && styles.optionLabelSelected,
-                  ]}
-                >
-                  {item.label}
-                </Text>
+        <View style={[styles.overlay, isDesktopLike && styles.overlayCentered]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setModalVisible(false)} />
+          <SafeAreaView
+            style={isDesktopLike ? styles.modalContainerDesktop : styles.modalContainer}
+            edges={isDesktopLike ? [] : ["bottom"]}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Service Areas</Text>
+              <Pressable onPress={() => setModalVisible(false)}>
+                <MaterialCommunityIcons
+                  name="close"
+                  size={24}
+                  color={colors.text}
+                />
               </Pressable>
-            )}
-          />
+            </View>
 
-          <View style={styles.modalFooter}>
-            <Pressable
-              style={styles.cancelButton}
-              onPress={() => setModalVisible(false)}
-            >
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              style={styles.doneButton}
-              onPress={() => setModalVisible(false)}
-            >
-              <Text style={styles.doneText}>Done</Text>
-            </Pressable>
-          </View>
-        </SafeAreaView>
+            <FlatList
+              data={areas}
+              keyExtractor={(item) => item.id}
+              style={isDesktopLike ? styles.listDesktop : undefined}
+              renderItem={({ item }) => (
+                <Pressable
+                  style={[
+                    styles.option,
+                    selected.includes(item.id) && styles.optionSelected,
+                  ]}
+                  onPress={() => toggleArea(item.id)}
+                >
+                  <View
+                    style={[
+                      styles.checkbox,
+                      selected.includes(item.id) && styles.checkedBox,
+                    ]}
+                  >
+                    {selected.includes(item.id) && (
+                      <MaterialCommunityIcons
+                        name="check"
+                        size={16}
+                        color={colors.white}
+                      />
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.optionLabel,
+                      selected.includes(item.id) && styles.optionLabelSelected,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              )}
+            />
+
+            <View style={styles.modalFooter}>
+              <Pressable
+                style={styles.cancelButton}
+                onPress={() => setModalVisible(false)}
+              >
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={styles.doneButton}
+                onPress={() => setModalVisible(false)}
+              >
+                <Text style={styles.doneText}>Done</Text>
+              </Pressable>
+            </View>
+          </SafeAreaView>
+        </View>
       </Modal>
 
       {selectedLabels.length > 0 && (
@@ -221,9 +231,33 @@ const styles = StyleSheet.create({
     fontSize: 15,
     flex: 1,
   },
+  overlay: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: "flex-end",
+  },
+  overlayCentered: {
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
   modalContainer: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  modalContainerDesktop: {
+    width: "100%",
+    maxWidth: 480,
+    maxHeight: "80%",
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    overflow: "hidden",
+    ...(Platform.OS === "web" ? ({ boxShadow: "0 24px 60px rgba(15,23,42,0.25)" } as object) : {}),
+  },
+  listDesktop: {
+    maxHeight: 360,
   },
   modalHeader: {
     flexDirection: "row",
