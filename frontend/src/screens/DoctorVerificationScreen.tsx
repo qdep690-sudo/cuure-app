@@ -19,7 +19,7 @@ import {
   type DoctorVerificationProfile,
   type ProviderIdentity,
 } from "../services/providerApi";
-import ServiceAreaMultiSelect from "../components/common/ServiceAreaMultiSelect";
+import ServiceAreaSelect from "../components/common/ServiceAreaSelect";
 import { colors, radii } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
 
@@ -279,7 +279,7 @@ export default function DoctorVerificationScreen() {
                   <Text style={styles.helperNote}>
                     Choose the areas of Mysuru where you will provide your services.
                   </Text>
-                  <ServiceAreaMultiSelect selected={selectedAreas} onSelect={setSelectedAreas} />
+                  <ServiceAreaSelect selected={selectedAreas} onSelect={setSelectedAreas} />
 
                   {!!error && <Text style={styles.error}>{error}</Text>}
                   <Pressable
