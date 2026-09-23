@@ -27,7 +27,7 @@ const ConsultBanner = () => {
           Book appointment
         </Text>
         <Text variant="bodyMedium" style={styles.subtitle}>
-          Find doctors and nurses within 30 km of your location
+          Find doctors and nurses serving your area
         </Text>
         <Button
           mode="contained"

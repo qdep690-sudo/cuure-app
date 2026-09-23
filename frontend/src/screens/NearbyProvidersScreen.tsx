@@ -20,6 +20,8 @@ import type { HomeStackParamList } from "../navigation/HomeStackNavigator";
 import {
   checkServiceability,
   fetchNearbyProviders,
+  fetchProvidersByArea,
+  fetchServiceAreas,
   type NearbyProvider,
   type NearbyProviderFilter,
 } from "../services/nearbyProvidersApi";
@@ -41,8 +43,6 @@ type TabNav = BottomTabNavigationProp<{
 /** MUI-aligned breakpoints: xs < 600, sm ≥ 600, md ≥ 900, lg ≥ 1200 */
 const BP = { sm: 600, md: 900, lg: 1200 } as const;
 const CONTAINER_MAX = 1120;
-
-const RADIUS_OPTIONS = [30, 50, 100] as const;
 
 const FILTERS: { key: NearbyProviderFilter; label: string }[] = [
   { key: "all", label: "All" },
@@ -187,10 +187,10 @@ function MapSummaryPanel({
       <View style={styles.sideHero}>
         <MaterialCommunityIcons name="map-marker-radius" size={28} color={colors.primary} />
         <Text variant="titleMedium" style={styles.sideTitle}>
-          Near {pointLabel}
+          {pointLabel}
         </Text>
         <Text style={styles.muted}>
-          {providers.length} providers within {radiusKm} km · {doctors} doctors · {nurses} nurses
+          {providers.length} providers · {doctors} doctors · {nurses} nurses
         </Text>
       </View>
 
@@ -231,72 +231,41 @@ const NearbyProvidersScreen = () => {
   const tabNav = navigation.getParent<TabNav>();
   const layout = useLayout();
 
-  const [phase, setPhase] = useState<"locating" | "manual" | "results" | "checking-service">("locating");
+  const [phase, setPhase] = useState<"locating" | "manual" | "results">("locating");
   const [point, setPoint] = useState<GeoPoint | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number>(30);
   const [filter, setFilter] = useState<NearbyProviderFilter>("all");
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [placeQuery, setPlaceQuery] = useState("");
   const [showMapMobile, setShowMapMobile] = useState(false);
-  const [serviceabilityError, setServiceabilityError] = useState("");
+  const [matchedArea, setMatchedArea] = useState<string>("");
 
   const placeOptions = useMemo(() => filterLocationPresets(placeQuery), [placeQuery]);
   const cols = layout.cols;
 
   const verifyLocationAndLoadProviders = useCallback(
-    async (origin: GeoPoint, radius: number, type: NearbyProviderFilter) => {
-      setPhase("checking-service");
-      setServiceabilityError("");
-      try {
-        const serviceCheck = await checkServiceability({
-          lat: origin.lat,
-          lng: origin.lng,
-        });
-        if (!serviceCheck.serviceable) {
-          setServiceabilityError("We currently don't serve this location. We're expanding our services soon.");
-          setPhase("manual");
-          return;
-        }
-        setLoading(true);
-        setError("");
-        try {
-          const res = await fetchNearbyProviders({
-            lat: origin.lat,
-            lng: origin.lng,
-            radiusKm: radius,
-            providerType: type,
-          });
-          setProviders(res.providers);
-        } catch (e: any) {
-          setError(e?.message ?? "Could not load nearby providers");
-          setProviders([]);
-        }
-        setPhase("results");
-      } catch (e: any) {
-        setError(e?.message ?? "Could not verify location");
-        setProviders([]);
-        setPhase("results");
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
-
-  const loadProviders = useCallback(
-    async (origin: GeoPoint, radius: number, type: NearbyProviderFilter) => {
+    async (origin: GeoPoint, type: NearbyProviderFilter) => {
       setLoading(true);
       setError("");
+      setMatchedArea("");
       try {
-        const res = await fetchNearbyProviders({
+        const res = await fetchProvidersByArea({
+          location: origin.label,
           lat: origin.lat,
           lng: origin.lng,
-          radiusKm: radius,
           providerType: type,
         });
+
+        if (!res.area_recognized) {
+          setError("We couldn't match that to a supported Mysuru area. Choose one below or try a different search.");
+          setPhase("manual");
+          setProviders([]);
+          return;
+        }
+
         setProviders(res.providers);
+        setMatchedArea(res.matched_area_label || "");
         setPhase("results");
       } catch (e: any) {
         setError(e?.message ?? "Could not load nearby providers");
@@ -312,7 +281,6 @@ const NearbyProvidersScreen = () => {
   const startWithLocation = useCallback(async () => {
     setPhase("locating");
     setError("");
-    setServiceabilityError("");
     const result = await requestCurrentLocation();
     if (!result.ok) {
       setError(result.message);
@@ -320,8 +288,8 @@ const NearbyProvidersScreen = () => {
       return;
     }
     setPoint(result.point);
-    await verifyLocationAndLoadProviders(result.point, radiusKm, filter);
-  }, [filter, verifyLocationAndLoadProviders, radiusKm]);
+    await verifyLocationAndLoadProviders(result.point, filter);
+  }, [filter, verifyLocationAndLoadProviders]);
 
   useEffect(() => {
     startWithLocation();
@@ -330,17 +298,12 @@ const NearbyProvidersScreen = () => {
 
   const onSelectPlace = async (place: GeoPoint) => {
     setPoint(place);
-    await verifyLocationAndLoadProviders(place, radiusKm, filter);
-  };
-
-  const onChangeRadius = async (next: number) => {
-    setRadiusKm(next);
-    if (point) await loadProviders(point, next, filter);
+    await verifyLocationAndLoadProviders(place, filter);
   };
 
   const onChangeFilter = async (next: NearbyProviderFilter) => {
     setFilter(next);
-    if (point) await loadProviders(point, radiusKm, next);
+    if (point) await verifyLocationAndLoadProviders(point, next);
   };
 
   const bookProvider = (p: NearbyProvider) => {
@@ -397,43 +360,19 @@ const NearbyProvidersScreen = () => {
     </View>
   );
 
-  const radiusBar = (
-    <View style={styles.radiusRow}>
-      <Text style={styles.muted}>Within</Text>
-      {RADIUS_OPTIONS.map((r) => (
-        <Pressable
-          key={r}
-          onPress={() => onChangeRadius(r)}
-          style={[styles.radiusPill, radiusKm === r && styles.radiusPillActive]}
-          hitSlop={6}
-        >
-          <Text style={[styles.radiusText, radiusKm === r && styles.radiusTextActive]}>
-            {r} km
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
 
   const emptyState = (
     <View style={styles.empty}>
       <MaterialCommunityIcons name="map-search-outline" size={40} color={colors.gray} />
       <Text variant="titleMedium" style={{ marginTop: 12, fontWeight: "700" }}>
-        No providers nearby
+        {!point ? "Select a location" : "No providers in this area"}
       </Text>
       <Text style={[styles.muted, { textAlign: "center", marginTop: 6 }]}>
-        But you can still browse all doctors and nurses or expand your search radius.
+        {!point
+          ? "Browse all doctors and nurses or choose an area from the list below."
+          : "No providers are currently available in this area. Try another location or browse all."}
       </Text>
       <View style={styles.emptyActions}>
-        {radiusKm < 100 && (
-          <Button
-            mode="contained"
-            onPress={() => onChangeRadius(radiusKm === 30 ? 50 : 100)}
-            style={{ borderRadius: 12 }}
-          >
-            Expand to {radiusKm === 30 ? 50 : 100} km
-          </Button>
-        )}
         <Button
           mode="contained"
           onPress={() => {
@@ -476,7 +415,6 @@ const NearbyProvidersScreen = () => {
         layout.isMdUp ? null : (
           <View style={{ marginBottom: 8 }}>
             {filtersBar}
-            {radiusBar}
           </View>
         )
       }
@@ -567,7 +505,6 @@ const NearbyProvidersScreen = () => {
             {layout.isMdUp && (
               <View style={{ marginBottom: 12 }}>
                 {filtersBar}
-                {radiusBar}
               </View>
             )}
 

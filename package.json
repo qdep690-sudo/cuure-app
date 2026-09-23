@@ -6,11 +6,14 @@
     "start:mac": "node scripts/start.js mac",
     "start:win": "node scripts/start.js win",
     "start:check": "node scripts/start.js --check",
+    "start:local": "node scripts/start-local.js",
+    "start:local:check": "node scripts/start-local.js --check",
     "frontend": "npm start --prefix ./frontend",
+    "admin": "npm start --prefix ./admin-web",
     "backend": "cd backend && .venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000 --log-level info",
     "test:e2e": "cd backend && .venv/bin/python -m pytest -m e2e",
     "build-frontend": "cd frontend && npx expo export --platform web && cd .. && cp -r frontend/dist backend/",
-    "install:all": "npm install && npm install --prefix ./frontend"
+    "install:all": "npm install && npm install --prefix ./frontend && npm install --prefix ./admin-web"
   },
   "devDependencies": {
     "@types/react": "~19.2.4",

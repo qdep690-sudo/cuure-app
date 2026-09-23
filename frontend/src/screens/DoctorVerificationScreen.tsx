@@ -19,6 +19,7 @@ import {
   type DoctorVerificationProfile,
   type ProviderIdentity,
 } from "../services/providerApi";
+import ServiceAreaSelect from "../components/common/ServiceAreaSelect";
 import { colors, radii } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
 
@@ -82,6 +83,7 @@ export default function DoctorVerificationScreen() {
   const [email, setEmail] = useState(session && session.role === "doctor" ? session.email : "");
   const [licenseNumber, setLicenseNumber] = useState("");
   const [file, setFile] = useState<PickedFile | null>(null);
+  const [selectedAreas, setSelectedAreas] = useState<string[]>([]);
   const [showSuccessMessage, setShowSuccessMessage] = useState(false);
 
   const accessToken = session && session.role === "doctor" ? session.accessToken : "";
@@ -91,6 +93,7 @@ export default function DoctorVerificationScreen() {
     setName(next.name || name);
     setEmail(next.email || email);
     setLicenseNumber(next.license_number || "");
+    setSelectedAreas(next.service_areas || []);
     if (session && session.role === "doctor") {
       const identity: ProviderIdentity = {
         role: "doctor",
@@ -149,6 +152,10 @@ export default function DoctorVerificationScreen() {
       setError("Please upload a medical license / registration certificate.");
       return;
     }
+    if (selectedAreas.length === 0) {
+      setError("Please select at least one service area.");
+      return;
+    }
     setSubmitting(true);
     setError("");
     try {
@@ -158,6 +165,7 @@ export default function DoctorVerificationScreen() {
           email: email.trim(),
           licenseNumber: licenseNumber.trim(),
           file,
+          service_areas: selectedAreas,
         })
       );
       setFile(null);
@@ -266,6 +274,13 @@ export default function DoctorVerificationScreen() {
                       {file?.name || profile?.license_document_name || "Choose image or PDF"}
                     </Text>
                   </Pressable>
+
+                  <Text style={styles.fieldLabel}>Select Service Areas</Text>
+                  <Text style={styles.helperNote}>
+                    Choose the areas of Mysuru where you will provide your services.
+                  </Text>
+                  <ServiceAreaSelect selected={selectedAreas} onSelect={setSelectedAreas} />
+
                   {!!error && <Text style={styles.error}>{error}</Text>}
                   <Pressable
                     disabled={submitting}

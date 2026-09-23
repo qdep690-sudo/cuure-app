@@ -74,6 +74,14 @@ def get_approved_doctor(db: Session, doctor_id: str) -> Doctor | None:
 
 
 def verification_public_payload(doctor: Doctor) -> dict:
+    import json
+
+    service_areas = []
+    try:
+        service_areas = json.loads(doctor.service_areas) if doctor.service_areas else []
+    except (json.JSONDecodeError, TypeError):
+        service_areas = []
+
     return {
         "doctor_id": doctor.id,
         "name": doctor.name,
@@ -85,6 +93,7 @@ def verification_public_payload(doctor: Doctor) -> dict:
         "verification_submitted_at": doctor.verification_submitted_at or "",
         "verification_reviewed_at": doctor.verification_reviewed_at or "",
         "verification_rejection_reason": doctor.verification_rejection_reason or "",
+        "service_areas": service_areas,
     }
 
 

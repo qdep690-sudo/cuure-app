@@ -275,6 +275,7 @@ def _ensure_required_columns():
             ("location_label", "ALTER TABLE {table} ADD COLUMN location_label VARCHAR NOT NULL DEFAULT ''"),
             ("qualification", "ALTER TABLE {table} ADD COLUMN qualification VARCHAR NOT NULL DEFAULT ''"),
             ("review_count", "ALTER TABLE {table} ADD COLUMN review_count INTEGER NOT NULL DEFAULT 0"),
+            ("service_areas", "ALTER TABLE {table} ADD COLUMN service_areas TEXT NOT NULL DEFAULT '[]'"),
         )
         for table_name in ("doctors", "nurses"):
             if table_name not in tables:
