@@ -1,6 +1,13 @@
 import { API_BASE_URL } from "./apiConfig";
 import { logger } from "../utils/logger";
 
+export type ServiceArea = {
+  id: string;
+  label: string;
+  lat: number;
+  lng: number;
+};
+
 export type NearbyProviderType = "doctor" | "nurse";
 export type NearbyProviderFilter = "all" | NearbyProviderType;
 
@@ -29,6 +36,14 @@ export type NearbyProvidersResponse = {
   count: number;
   lat: number;
   lng: number;
+};
+
+export type ProvidersByAreaResponse = {
+  area_recognized: boolean;
+  matched_area: string | null;
+  matched_area_label: string | null;
+  providers: NearbyProvider[];
+  count: number;
 };
 
 export async function checkServiceability(params: {
@@ -73,4 +88,39 @@ export async function fetchNearbyProviders(params: {
     throw new Error(detail);
   }
   return body as NearbyProvidersResponse;
+}
+
+export async function fetchServiceAreas(): Promise<ServiceArea[]> {
+  const url = `${API_BASE_URL}/providers/service-areas`;
+  logger.info("nearby", `→ GET service areas`);
+  const res = await fetch(url);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = typeof body?.detail === "string" ? body.detail : "Failed to fetch service areas";
+    throw new Error(detail);
+  }
+  return (body.service_areas as ServiceArea[]) || [];
+}
+
+export async function fetchProvidersByArea(params: {
+  location?: string;
+  lat?: number;
+  lng?: number;
+  providerType?: NearbyProviderFilter;
+}): Promise<ProvidersByAreaResponse> {
+  const qs = new URLSearchParams();
+  if (params.location) qs.append("location", params.location);
+  if (params.lat !== undefined) qs.append("lat", String(params.lat));
+  if (params.lng !== undefined) qs.append("lng", String(params.lng));
+  if (params.providerType) qs.append("provider_type", params.providerType);
+
+  const url = `${API_BASE_URL}/providers/by-area?${qs.toString()}`;
+  logger.info("nearby", `→ GET ${url}`);
+  const res = await fetch(url);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = typeof body?.detail === "string" ? body.detail : "Failed to find providers by area";
+    throw new Error(detail);
+  }
+  return body as ProvidersByAreaResponse;
 }

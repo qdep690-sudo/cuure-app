@@ -31,6 +31,7 @@ export type DoctorVerificationProfile = {
   verification_submitted_at: string;
   verification_reviewed_at: string;
   verification_rejection_reason: string;
+  service_areas?: string[];
 };
 
 export type GoogleAuthenticatedIdentity = {
@@ -127,6 +128,7 @@ export type ProviderProfile = {
   availableTo: string;
   photo?: string;
   initials: string;
+  serviceAreas?: string[];
 };
 
 type LocalAppointment = {
@@ -341,6 +343,7 @@ export const submitDoctorVerification = async (
     email: string;
     licenseNumber: string;
     file: { uri: string; name: string; type: string };
+    service_areas?: string[];
   }
 ): Promise<DoctorVerificationProfile> => {
   const url = `${API_BASE_URL}/doctors/me/verification`;
@@ -349,6 +352,9 @@ export const submitDoctorVerification = async (
   form.append("name", data.name);
   form.append("email", data.email);
   form.append("license_number", data.licenseNumber);
+  if (data.service_areas) {
+    form.append("service_areas", JSON.stringify(data.service_areas));
+  }
   if (data.file.uri.startsWith("blob:") || data.file.uri.startsWith("data:") || Platform.OS === "web") {
     const blobRes = await fetch(data.file.uri);
     const blob = await blobRes.blob();
@@ -405,6 +411,7 @@ export type DoctorProfileUpdateData = {
   about?: string;
   available_from?: string;
   available_to?: string;
+  service_areas?: string[];
 };
 
 export const updateDoctorProfile = async (
