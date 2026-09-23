@@ -61,6 +61,9 @@ class Doctor(Base):
     qualification = Column(String, default="")
     review_count = Column(Integer, default=0)
 
+    # service areas (JSON array of area ids, e.g. '["mysuru-city-center", "vijayanagar"]')
+    service_areas = Column(String, nullable=False, default="[]")
+
     # relationships
     requests = relationship(
         "AppointmentRequest",

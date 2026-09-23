@@ -52,6 +52,7 @@ class IdentityOut(BaseModel):
     verification_status: str = "approved"
     license_number: str = ""
     verification_rejection_reason: str = ""
+    service_areas: list[str] = []
 
 
 class DoctorVerificationOut(BaseModel):
@@ -65,6 +66,7 @@ class DoctorVerificationOut(BaseModel):
     verification_submitted_at: str = ""
     verification_reviewed_at: str = ""
     verification_rejection_reason: str = ""
+    service_areas: list[str] = []
 
 
 class AuthenticatedIdentityOut(IdentityOut):
@@ -147,6 +149,7 @@ class DoctorProfileUpdateRequest(BaseModel):
     about: Optional[str] = Field(default=None, max_length=500)
     available_from: Optional[str] = Field(default=None, description="HH:MM format")
     available_to: Optional[str] = Field(default=None, description="HH:MM format")
+    service_areas: Optional[list[str]] = Field(default=None, description="Service area IDs")
 
     @field_validator("email")
     @classmethod
@@ -171,6 +174,7 @@ class NurseProfileUpdateRequest(BaseModel):
     about: Optional[str] = Field(default=None, max_length=500)
     available_from: Optional[str] = Field(default=None, description="HH:MM format")
     available_to: Optional[str] = Field(default=None, description="HH:MM format")
+    service_areas: Optional[list[str]] = Field(default=None, description="Service area IDs")
 
     @field_validator("email")
     @classmethod
@@ -268,6 +272,13 @@ class PatientLoginRequest(BaseModel):
 
 
 def _doctor_identity(d: Doctor) -> IdentityOut:
+    import json
+    service_areas = []
+    try:
+        service_areas = json.loads(d.service_areas) if d.service_areas else []
+    except (json.JSONDecodeError, TypeError):
+        service_areas = []
+
     return IdentityOut(
         role="doctor",
         id=d.id,
@@ -277,16 +288,25 @@ def _doctor_identity(d: Doctor) -> IdentityOut:
         verification_status=normalize_status(d.verification_status),
         license_number=d.license_number or "",
         verification_rejection_reason=d.verification_rejection_reason or "",
+        service_areas=service_areas,
     )
 
 
 def _nurse_identity(n: Nurse) -> IdentityOut:
+    import json
+    service_areas = []
+    try:
+        service_areas = json.loads(n.service_areas) if n.service_areas else []
+    except (json.JSONDecodeError, TypeError):
+        service_areas = []
+
     return IdentityOut(
         role="care",
         id=n.id,
         name=n.name,
         email=n.email or "",
         title=n.role or "Care staff",
+        service_areas=service_areas,
     )
 
 
@@ -721,10 +741,13 @@ async def submit_my_doctor_verification(
     license_number: str = Form(default=""),
     name: Optional[str] = Form(default=None),
     email: Optional[str] = Form(default=None),
+    service_areas: str = Form(default="[]"),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current: CurrentProvider = Depends(get_current_provider),
 ):
+    from app.services.service_areas import deserialize_service_areas, validate_service_areas, serialize_service_areas
+
     if current.role != DOCTOR_ROLE:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Doctor account required")
     doctor = db.query(Doctor).filter(Doctor.id == current.id).first()
@@ -739,6 +762,12 @@ async def submit_my_doctor_verification(
         )
     if status_now == "approved":
         raise HTTPException(status_code=400, detail="This doctor account is already verified.")
+
+    # Validate service areas
+    area_ids = deserialize_service_areas(service_areas)
+    is_valid, error_msg = validate_service_areas(area_ids)
+    if not is_valid:
+        raise HTTPException(status_code=400, detail=error_msg)
 
     kmc = (license_number or "").strip()
 
@@ -763,13 +792,14 @@ async def submit_my_doctor_verification(
     doctor.license_number = kmc
     doctor.license_document_url = document_url
     doctor.license_document_name = document_name
+    doctor.service_areas = serialize_service_areas(area_ids)
     doctor.verification_status = VERIFICATION_PENDING
     doctor.verification_submitted_at = datetime.now(timezone.utc).isoformat()
     doctor.verification_reviewed_at = None
     doctor.verification_rejection_reason = ""
     db.commit()
     db.refresh(doctor)
-    logger.info("Doctor verification submitted id=%s", doctor.id)
+    logger.info("Doctor verification submitted id=%s service_areas=%s", doctor.id, doctor.service_areas)
     return DoctorVerificationOut(**verification_public_payload(doctor))
 
 
@@ -887,6 +917,8 @@ def update_nurse_profile(
     current: CurrentProvider = Depends(get_current_provider),
 ):
     """Update the authenticated nurse/caretaker's own profile."""
+    from app.services.service_areas import validate_service_areas, serialize_service_areas
+
     require_provider_self(current, CARE_ROLE, nurse_id)
 
     nurse = db.query(Nurse).filter(Nurse.id == nurse_id).first()
@@ -903,6 +935,15 @@ def update_nurse_profile(
         if taken:
             raise HTTPException(status_code=409, detail="Email already registered as a nurse")
         nurse.email = new_email
+
+    # Handle service areas if provided
+    if "service_areas" in data:
+        area_ids = data.pop("service_areas")
+        if area_ids:
+            is_valid, error_msg = validate_service_areas(area_ids)
+            if not is_valid:
+                raise HTTPException(status_code=400, detail=error_msg)
+            nurse.service_areas = serialize_service_areas(area_ids)
 
     available_from = _parse_time(data.pop("available_from")) if "available_from" in data else nurse.available_from
     available_to = _parse_time(data.pop("available_to")) if "available_to" in data else nurse.available_to
@@ -945,6 +986,8 @@ def update_doctor_profile(
     if not doctor:
         raise HTTPException(status_code=404, detail="Doctor not found")
 
+    from app.services.service_areas import validate_service_areas, serialize_service_areas
+
     data = payload.model_dump(exclude_unset=True, exclude_none=True)
 
     new_email = data.pop("email", None)
@@ -956,6 +999,15 @@ def update_doctor_profile(
         if taken:
             raise HTTPException(status_code=409, detail="Email already registered as a doctor")
         doctor.email = new_email
+
+    # Handle service areas if provided
+    if "service_areas" in data:
+        area_ids = data.pop("service_areas")
+        if area_ids:
+            is_valid, error_msg = validate_service_areas(area_ids)
+            if not is_valid:
+                raise HTTPException(status_code=400, detail=error_msg)
+            doctor.service_areas = serialize_service_areas(area_ids)
 
     available_from = _parse_time(data.pop("available_from")) if "available_from" in data else doctor.available_from
     available_to = _parse_time(data.pop("available_to")) if "available_to" in data else doctor.available_to
