@@ -4,6 +4,7 @@ import { Button, Chip, Surface, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { Doctor } from "../services/api";
 import { colors, radii } from "../styles/colors";
+import { formatDoctorName } from "../utils/doctorName";
 
 type DoctorCardProps = {
   doctor: Doctor;
@@ -62,7 +63,7 @@ export default function DoctorCard({
               numberOfLines={1}
               onPress={() => onPress?.(doctor)}
             >
-              {doctor.name ?? "-"}
+              {formatDoctorName(doctor.name)}
             </Text>
             <View style={styles.specRow}>
               <MaterialCommunityIcons name="stethoscope" size={14} color={colors.primary} />

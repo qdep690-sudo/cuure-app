@@ -14,8 +14,8 @@ export type DoctorStackParamList = {
     slotLabel: string;
     mode: string;
     location?: {
-      lat: number;
-      lng: number;
+      lat?: number;
+      lng?: number;
       label: string;
     };
   };

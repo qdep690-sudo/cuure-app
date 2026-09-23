@@ -21,6 +21,7 @@ import { getAvailableSlots, updateBooking } from "../services/bookingApi";
 import { API_ROOT_URL } from "../services/apiConfig";
 import { colors, radii } from "../styles/colors";
 import { useSession } from "../context/SessionContext";
+import { formatDoctorName } from "../utils/doctorName";
 
 const DAYS_TO_SHOW = 14;
 
@@ -174,7 +175,7 @@ export default function RescheduleScreen() {
         <View style={styles.currentCard}>
           <Text style={styles.currentLabel}>Currently</Text>
           <Text style={styles.currentText}>
-            {booking.doctor_name} · {booking.date} · {booking.slot} · {booking.mode}
+            {formatDoctorName(booking.doctor_name)} · {booking.date} · {booking.slot} · {booking.mode}
           </Text>
         </View>
 
@@ -195,7 +196,7 @@ export default function RescheduleScreen() {
                     style={[styles.doctorName, active && styles.doctorNameActive]}
                     numberOfLines={1}
                   >
-                    {doc.name}
+                    {formatDoctorName(doc.name)}
                   </Text>
                   {!!doc.specialization && (
                     <Text

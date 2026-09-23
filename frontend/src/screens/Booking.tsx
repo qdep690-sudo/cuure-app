@@ -18,6 +18,7 @@ import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
 import IconBubble from "../components/common/IconBubble";
 import { useResponsive } from "../styles/responsive";
+import { formatDoctorName } from "../utils/doctorName";
 
 const MODE_META: Record<
   string,
@@ -37,8 +38,8 @@ type BookingRouteParams = {
     slotLabel: string;
     mode: string;
     location?: {
-      lat: number;
-      lng: number;
+      lat?: number;
+      lng?: number;
       label: string;
     };
   };
@@ -230,7 +231,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
             YOUR APPOINTMENT
           </Text>
           <Text variant="titleLarge" style={styles.heroName} numberOfLines={2}>
-            {doctor.name}
+            {formatDoctorName(doctor.name)}
           </Text>
           <Text variant="bodyMedium" style={styles.heroSpec} numberOfLines={1}>
             {specialty}
@@ -490,7 +491,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
 
           <Surface style={styles.successCard} elevation={1}>
             <Text variant="titleMedium" style={styles.doctorName}>
-              {doctor.name}
+              {formatDoctorName(doctor.name)}
             </Text>
             <Text variant="bodySmall" style={styles.muted}>
               {specialty}

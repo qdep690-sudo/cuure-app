@@ -31,6 +31,7 @@ class DoctorBase(BaseModel):
     available_to: Optional[time] = None
 
     recommendation: Optional[int] = 0
+    service_areas: Optional[List[str]] = []
 
     experience: Experience
 
