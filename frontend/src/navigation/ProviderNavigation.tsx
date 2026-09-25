@@ -2,20 +2,22 @@ import React from "react";
 import { View, StyleSheet, TouchableOpacity } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Text, Surface } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ProviderBookingsScreen from "../screens/ProviderBookingsScreen";
 import ProviderProfileScreen from "../screens/ProviderProfileScreen";
 import DoctorHomeScreen from "../screens/DoctorHomeScreen";
+import DoctorScheduleScreen from "../screens/DoctorScheduleScreen";
 import CareHomeScreen from "../screens/CareHomeScreen";
-import DoctorHomeWeb from "../screens/DoctorHomeWeb";
 import NurseHomeWeb from "../screens/NurseHomeWeb";
 import { useSession } from "../context/SessionContext";
 import { colors } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
 
 const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator();
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -86,15 +88,12 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
   );
 }
 
-export default function ProviderNavigation() {
+function ProviderTabs() {
   const { session } = useSession();
-  const layout = useResponsive();
   const isDoctor = session?.role === "doctor";
 
-  // Use web screens on desktop (≥900px), mobile screens on smaller screens
-  const HomeComponent = layout.isMdUp
-    ? (isDoctor ? DoctorHomeWeb : NurseHomeWeb)
-    : (isDoctor ? DoctorHomeScreen : CareHomeScreen);
+  // Use unified responsive screens - DoctorHomeScreen and CareHomeScreen handle both mobile and web
+  const HomeComponent = isDoctor ? DoctorHomeScreen : CareHomeScreen;
 
   return (
     <Tab.Navigator
@@ -106,6 +105,19 @@ export default function ProviderNavigation() {
       <Tab.Screen name="Bookings" component={ProviderBookingsScreen} />
       <Tab.Screen name="Account" component={ProviderProfileScreen} />
     </Tab.Navigator>
+  );
+}
+
+export default function ProviderNavigation() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="ProviderTabs" component={ProviderTabs} />
+      <Stack.Screen
+        name="DoctorSchedule"
+        component={DoctorScheduleScreen}
+        options={{ headerShown: false, animation: "slide_from_right" }}
+      />
+    </Stack.Navigator>
   );
 }
 

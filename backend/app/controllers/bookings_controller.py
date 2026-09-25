@@ -11,6 +11,7 @@ from app.core.auth import ADMIN_ROLE, PATIENT_ROLE, CurrentProvider, DOCTOR_ROLE
 from app.core.doctor_verification import is_approved, require_approved_doctor
 from app.core.logging_config import get_logger
 from app.core.timeutils import ensure_not_past_date
+from app.services import schedule_service
 from ..db.database import get_db
 from ..models.doctor import Doctor
 from ..models.patient import Patient
@@ -112,9 +113,13 @@ def _parse_slot_label(slot: str):
         )
 
 
-def _slot_within_doctor_availability(doctor: Doctor, slot: str) -> bool:
-    slot_time = _parse_slot_label(slot)
-    return doctor.available_from <= slot_time < doctor.available_to
+def _slot_within_doctor_availability(
+    db: Session, doctor_id: str, d, slot: str, exclude_booking_id: Optional[int] = None
+) -> bool:
+    """Whether this exact date+time is open per the doctor's calendar (weekly
+    template + date overrides), not already booked, and not busy/off."""
+    _parse_slot_label(slot)  # format validation, matches prior behavior
+    return schedule_service.is_slot_bookable(db, doctor_id, d, slot, exclude_booking_id=exclude_booking_id)
 
 
 def _slot_is_free(
@@ -165,7 +170,7 @@ def create_booking(
 
     ensure_not_past_date(payload.date)
 
-    if not _slot_within_doctor_availability(doctor, payload.slot):
+    if not _slot_within_doctor_availability(db, payload.doctor_id, payload.date, payload.slot):
         logger.warning(
             "Booking failed - slot outside availability doctor=%s slot=%s",
             payload.doctor_id,
@@ -467,7 +472,9 @@ def update_booking(
         if payload.date is not None:
             ensure_not_past_date(new_date)
 
-        if not _slot_within_doctor_availability(doctor, new_slot):
+        if not _slot_within_doctor_availability(
+            db, new_doctor_id, new_date, new_slot, exclude_booking_id=booking.id
+        ):
             raise HTTPException(status_code=400, detail="Doctor not available at this time")
 
         if not _slot_is_free(db, new_doctor_id, new_date, new_slot, exclude_booking_id=booking.id):

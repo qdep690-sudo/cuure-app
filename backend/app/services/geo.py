@@ -34,7 +34,12 @@ def availability_label(available_from: Optional[time], available_to: Optional[ti
 
 
 def is_serviceable(lat: float, lng: float) -> bool:
-    """Check if a location is within our service area (Mysuru and surrounding regions)."""
+    """Deprecated: a flat-radius serviceability check, kept only for backward compatibility.
+
+    The `/providers/check-serviceability` endpoints no longer use this — they use the
+    polygon-based zone check in `app.services.service_zones.check_serviceability`, which
+    follows Cuure's actual operating footprint instead of an arbitrary circle.
+    """
     dist = haversine_km(lat, lng, SERVICE_AREA_CENTER_LAT, SERVICE_AREA_CENTER_LNG)
     return dist <= SERVICE_AREA_RADIUS_KM
 

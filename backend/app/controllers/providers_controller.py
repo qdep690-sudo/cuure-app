@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.doctor_verification import is_approved
@@ -13,7 +13,8 @@ from app.core.logging_config import get_logger
 from app.db.database import get_db
 from app.models.doctor import Doctor
 from app.models.nurse import Nurse
-from app.services.geo import availability_label, haversine_km, is_serviceable
+from app.services.geo import availability_label, haversine_km
+from app.services.service_zones import check_serviceability as check_zone_serviceability
 
 router = APIRouter(prefix="/api/providers", tags=["providers"])
 logger = get_logger("providers")
@@ -136,18 +137,54 @@ def check_serviceability(
     lat: float = Query(..., ge=-90, le=90, description="User latitude"),
     lng: float = Query(..., ge=-180, le=180, description="User longitude"),
 ):
-    """Check if a location is within our service area."""
-    serviceable = is_serviceable(lat, lng)
-    logger.info(
-        "Serviceability check lat=%.4f lng=%.4f serviceable=%s",
-        lat,
-        lng,
-        serviceable,
-    )
+    """Check if a coordinate falls inside a configured Cuure service zone.
+
+    Coordinates are the only input to this decision — locality/city text, and whether
+    any provider is currently available there, are never part of it.
+    """
+    serviceable, zone_id, zone_label = check_zone_serviceability(lat, lng)
     return {
         "serviceable": serviceable,
+        "zone": zone_id,
+        "zone_label": zone_label,
         "lat": lat,
         "lng": lng,
+    }
+
+
+class ServiceabilityRequest(BaseModel):
+    lat: float = Field(..., ge=-90, le=90)
+    lng: float = Field(..., ge=-180, le=180)
+    address: Optional[str] = None
+    place_id: Optional[str] = None
+    locality: Optional[str] = None
+    city: Optional[str] = None
+    pincode: Optional[str] = None
+    source: Optional[str] = None  # "google_places" | "current_location" — logging only
+
+
+@router.post("/check-serviceability")
+def check_serviceability_post(body: ServiceabilityRequest):
+    """Same decision as GET, accepting the selected location as JSON.
+
+    Location serviceability only — independent of whether a provider is currently available,
+    and identical regardless of whether the coordinate came from Google Places or GPS.
+    """
+    logger.info(
+        "[LOCATION] source=%s address=%s lat=%.6f lng=%.6f",
+        body.source or "-",
+        body.address or "-",
+        body.lat,
+        body.lng,
+    )
+    serviceable, zone_id, zone_label = check_zone_serviceability(body.lat, body.lng)
+    return {
+        "serviceable": serviceable,
+        "zone": zone_id,
+        "zone_label": zone_label,
+        "lat": body.lat,
+        "lng": body.lng,
+        "formatted_address": body.address,
     }
 
 

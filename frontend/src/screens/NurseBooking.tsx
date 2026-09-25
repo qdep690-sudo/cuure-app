@@ -141,8 +141,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
       : "";
   const isFormValid =
     !!patientName.trim() &&
-    isValidPhone(patientPhone) &&
-    isValidEmail(patientEmail);
+    isValidPhone(patientPhone);
 
   const notify = (title: string, message: string) => {
     if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);

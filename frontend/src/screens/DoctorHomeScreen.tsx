@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -30,6 +31,9 @@ type ProviderTabs = {
   Bookings: { highlightBookingId?: number } | undefined;
   Account: undefined;
 };
+
+const CONTAINER_MAX = 1120;
+const BP = { sm: 600, md: 900, lg: 1200 } as const;
 
 const toDateKey = (raw: string) => String(raw).slice(0, 10);
 
@@ -126,6 +130,10 @@ export default function DoctorHomeScreen() {
   const { session, switchAccount } = useSession();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<BottomTabNavigationProp<ProviderTabs>>();
+  const { width } = useWindowDimensions();
+  const isSmUp = width >= BP.sm;
+  const isMdUp = width >= BP.md;
+  const responsivePad = isMdUp ? 28 : isSmUp ? 20 : 16;
 
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [bookings, setBookings] = useState<DoctorBooking[]>([]);
@@ -216,6 +224,10 @@ export default function DoctorHomeScreen() {
 
   const navigateFromMenu = (route: keyof ProviderTabs) => navigation.navigate(route);
 
+  const goToSchedule = () => {
+    (navigation.getParent?.() as any)?.navigate?.("DoctorSchedule");
+  };
+
   const logoutFromMenu = () => {
     closeMenu();
     switchAccount();
@@ -229,6 +241,10 @@ export default function DoctorHomeScreen() {
     }
     if (id === "appointments") {
       navigateFromMenu("Bookings");
+      return;
+    }
+    if (id === "schedule") {
+      goToSchedule();
       return;
     }
     if (id === "profile") {
@@ -256,7 +272,12 @@ export default function DoctorHomeScreen() {
           { paddingTop: Math.max(insets.top, 8) },
         ]}
       >
-        <Appbar.Header style={styles.header} statusBarHeight={0} mode="center-aligned">
+        <Appbar.Header
+          style={[styles.header, { backgroundColor: "transparent" }]}
+          statusBarHeight={0}
+          mode="center-aligned"
+          elevated={false}
+        >
           <Appbar.Action
             icon="menu"
             iconColor={colors.onDark}
@@ -279,21 +300,22 @@ export default function DoctorHomeScreen() {
           <ActivityIndicator color={colors.primary} size="large" />
         </View>
       ) : (
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                load();
-              }}
-              tintColor={colors.primary}
-            />
-          }
-        >
-          <View style={[styles.hero, { paddingTop: insets.top + 72 }]}> 
+        <View style={{ flex: 1, maxWidth: CONTAINER_MAX, alignSelf: "center", width: "100%" }}>
+          <ScrollView
+            contentContainerStyle={[styles.scrollContent, { paddingHorizontal: responsivePad }]}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  setRefreshing(true);
+                  load();
+                }}
+                tintColor={colors.primary}
+              />
+            }
+          >
+            <View style={[styles.hero, { paddingTop: insets.top + 72, paddingHorizontal: responsivePad }]}> 
             <View style={styles.heroGlow} />
             <View style={styles.heroGlowSoft} />
             <View style={styles.heroVectorRing} />
@@ -318,24 +340,25 @@ export default function DoctorHomeScreen() {
             </View>
           </View>
 
-          <View style={styles.bodyContent}>
-            <Surface style={styles.highlightStrip} elevation={1}>
-              <View style={styles.highlightCard}>
+          <View style={[styles.bodyContent, { paddingHorizontal: responsivePad }]}>
+            <View style={[styles.highlightGrid, isMdUp && styles.highlightGridDesktop]}>
+              <Surface style={[styles.highlightCard, styles.highlightSurface]} elevation={1}>
                 <View style={styles.highlightIconWrap}>
                   <MaterialCommunityIcons name="calendar-heart" size={18} color={colors.primary} />
                 </View>
                 <Text style={styles.highlightValue}>{todaysSchedule.length}</Text>
                 <Text style={styles.highlightLabel}>Today's visits</Text>
-              </View>
-              <View style={styles.highlightDivider} />
-              <View style={styles.highlightCard}>
-                <View style={styles.highlightIconWrap}>
-                  <MaterialCommunityIcons name="clock-time-four-outline" size={18} color={colors.primary} />
-                </View>
-                <Text style={styles.highlightValueSmall}>{shiftLabel}</Text>
-                <Text style={styles.highlightLabel}>Working hours</Text>
-              </View>
-            </Surface>
+              </Surface>
+              <Pressable onPress={goToSchedule} style={{ flex: 1 }}>
+                <Surface style={[styles.highlightCard, styles.highlightSurface]} elevation={1}>
+                  <View style={styles.highlightIconWrap}>
+                    <MaterialCommunityIcons name="clock-time-four-outline" size={18} color={colors.primary} />
+                  </View>
+                  <Text style={styles.highlightValueSmall}>{shiftLabel}</Text>
+                  <Text style={styles.highlightLabel}>Manage schedule →</Text>
+                </Surface>
+              </Pressable>
+            </View>
 
             {!!error && (
               <Surface style={styles.errorCard} elevation={1}>
@@ -346,8 +369,10 @@ export default function DoctorHomeScreen() {
               </Surface>
             )}
 
-            <Text style={styles.sectionLabel}>TODAY'S SCHEDULE</Text>
-            <Surface style={styles.scheduleCard} elevation={1}>
+            <View style={[styles.twoColumnLayout, isMdUp && styles.twoColumnLayoutDesktop]}>
+              <View style={isMdUp ? styles.columnLeft : undefined}>
+                <Text style={styles.sectionLabel}>TODAY'S SCHEDULE</Text>
+                <Surface style={styles.scheduleCard} elevation={1}>
               {todaysSchedule.length === 0 ? (
                 <View style={styles.emptyState}>
                   <View style={styles.emptyIconWrap}>
@@ -396,10 +421,12 @@ export default function DoctorHomeScreen() {
                   );
                 })
               )}
-            </Surface>
+                </Surface>
+              </View>
 
-            <Text style={styles.sectionLabel}>TODAY'S OVERVIEW</Text>
-            <Surface style={styles.overviewCard} elevation={1}>
+              <View style={isMdUp ? styles.columnRight : undefined}>
+                <Text style={styles.sectionLabel}>TODAY'S OVERVIEW</Text>
+                <Surface style={styles.overviewCard} elevation={1}>
               <View style={styles.overviewCol}>
                 <Text style={styles.overviewLabel}>Appointments</Text>
                 <Text style={styles.overviewValue}>{todaysSchedule.length}</Text>
@@ -414,10 +441,10 @@ export default function DoctorHomeScreen() {
                 <Text style={styles.overviewLabel}>Completed</Text>
                 <Text style={styles.overviewValue}>{todayCompleted}</Text>
               </View>
-            </Surface>
+                </Surface>
 
-            <Text style={styles.sectionLabel}>YOUR UPCOMING APPOINTMENTS</Text>
-            <Surface style={styles.card} elevation={1}>
+                <Text style={styles.sectionLabel}>YOUR UPCOMING APPOINTMENTS</Text>
+                <Surface style={styles.card} elevation={1}>
               {upcomingAppointments.length === 0 ? (
                 <View style={styles.emptyStateCompact}>
                   <View style={styles.emptyIconWrapSmall}>
@@ -462,7 +489,9 @@ export default function DoctorHomeScreen() {
                   </Pressable>
                 </>
               )}
-            </Surface>
+                </Surface>
+              </View>
+            </View>
 
             <Text style={styles.sectionLabel}>PRACTICE SNAPSHOT</Text>
             <Surface style={styles.snapshotCard} elevation={1}>
@@ -507,14 +536,16 @@ export default function DoctorHomeScreen() {
                 </View>
               </View>
             </Surface>
-          </View>
-        </ScrollView>
+            </View>
+          </ScrollView>
+        </View>
       )}
 
       <ProviderHamburgerMenu
         visible={menuVisible}
         onClose={closeMenu}
         onItemPress={handleMenuItem}
+        showSchedule
       />
 
       <FloatingCallFab mode="support" stackIndex={0} />
@@ -538,6 +569,8 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: "transparent",
     elevation: 0,
+    shadowOpacity: 0,
+    borderBottomWidth: 0,
   },
   brandTitle: {
     color: colors.onDark,
@@ -563,9 +596,9 @@ const styles = StyleSheet.create({
   hero: {
     minHeight: 300,
     backgroundColor: colors.secondary,
-    paddingHorizontal: 24,
     paddingBottom: 34,
     overflow: "hidden",
+    borderRadius: radii.xl,
   },
   heroGlow: {
     position: "absolute",
@@ -606,29 +639,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: colors.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 12,
   },
   heroBadgeText: {
     color: colors.primary,
     fontWeight: "700",
     marginLeft: 6,
-    fontSize: 12,
+    fontSize: 13,
   },
   heroBadgeMuted: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "rgba(255,255,255,0.09)",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 12,
   },
   heroBadgeMutedText: {
     color: colors.onDark,
     fontWeight: "700",
     marginLeft: 6,
-    fontSize: 12,
+    fontSize: 13,
   },
   heroGreeting: {
     color: colors.onDarkMuted,
@@ -638,44 +671,66 @@ const styles = StyleSheet.create({
   heroDoctorName: {
     color: colors.onDark,
     fontWeight: "800",
-    fontSize: 32,
-    lineHeight: 38,
-    letterSpacing: -0.6,
-    marginTop: 4,
+    fontSize: 42,
+    lineHeight: 50,
+    letterSpacing: -0.8,
+    marginTop: 6,
   },
   heroQuote: {
     color: colors.onDarkMuted,
-    fontSize: 13,
-    lineHeight: 20,
-    marginTop: 12,
-    maxWidth: "88%",
+    fontSize: 15,
+    lineHeight: 22,
+    marginTop: 16,
+    maxWidth: "90%",
   },
   welcomeInline: {
-    marginTop: 20,
+    marginTop: 24,
     alignSelf: "flex-start",
-    backgroundColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(255,255,255,0.1)",
     borderRadius: radii.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.15)",
   },
   welcomeText: {
     color: colors.onDark,
     fontWeight: "600",
+    fontSize: 14,
   },
   bodyContent: {
-    paddingHorizontal: 18,
     marginTop: -34,
     gap: 16,
   },
-  highlightStrip: {
+  twoColumnLayout: {
+    gap: 16,
+  },
+  twoColumnLayoutDesktop: {
+    flexDirection: "row",
+    gap: 20,
+    minHeight: 0,
+  },
+  columnLeft: {
+    flex: 1,
+    gap: 16,
+  },
+  columnRight: {
+    flex: 1,
+    gap: 16,
+  },
+  highlightGrid: {
+    gap: 12,
+  },
+  highlightGridDesktop: {
+    flexDirection: "row",
+  },
+  highlightSurface: {
     backgroundColor: colors.white,
     borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: "#E4EBF7",
     paddingVertical: 16,
     paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "stretch",
     shadowColor: "#233C70",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.08,
@@ -688,37 +743,34 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minHeight: 86,
   },
-  highlightDivider: {
-    width: 1,
-    backgroundColor: "#E8EDF7",
-    marginHorizontal: 6,
-  },
   highlightIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
+    marginBottom: 12,
   },
   highlightValue: {
     color: "#0F1D39",
-    fontSize: 24,
+    fontSize: 32,
     fontWeight: "800",
+    marginBottom: 4,
   },
   highlightValueSmall: {
     color: "#0F1D39",
-    fontSize: 14,
-    lineHeight: 18,
+    fontSize: 16,
+    lineHeight: 20,
     fontWeight: "800",
     textAlign: "center",
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
+    marginBottom: 4,
   },
   highlightLabel: {
-    marginTop: 6,
+    marginTop: 2,
     color: "#6B7A92",
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
     textAlign: "center",
   },
@@ -750,14 +802,15 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.8,
     fontSize: 12,
-    marginBottom: -2,
-    marginLeft: 2,
+    marginBottom: 12,
+    marginLeft: 0,
+    textTransform: "uppercase",
   },
   card: {
     backgroundColor: colors.white,
     borderRadius: radii.xl,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
     borderWidth: 1,
     borderColor: "#E4EBF7",
     shadowColor: "#233C70",
@@ -765,6 +818,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 12,
     elevation: 2,
+    gap: 12,
   },
   appointmentRow: {
     flexDirection: "row",
@@ -834,8 +888,8 @@ const styles = StyleSheet.create({
   overviewCard: {
     backgroundColor: colors.white,
     borderRadius: radii.xl,
-    paddingVertical: 18,
-    paddingHorizontal: 12,
+    paddingVertical: 20,
+    paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: "#E4EBF7",
     flexDirection: "row",
@@ -852,13 +906,13 @@ const styles = StyleSheet.create({
   },
   overviewLabel: {
     color: "#6C7A91",
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
   },
   overviewValue: {
-    marginTop: 8,
+    marginTop: 10,
     color: "#0F1D39",
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: "800",
   },
   overviewDivider: {
@@ -873,8 +927,8 @@ const styles = StyleSheet.create({
   scheduleCard: {
     backgroundColor: colors.white,
     borderRadius: radii.xl,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
     borderWidth: 1,
     borderColor: "#E4EBF7",
     shadowColor: "#233C70",
@@ -971,10 +1025,10 @@ const styles = StyleSheet.create({
   snapshotCard: {
     backgroundColor: colors.white,
     borderRadius: radii.xl,
-    padding: 16,
+    padding: 18,
     borderWidth: 1,
     borderColor: "#E4EBF7",
-    gap: 12,
+    gap: 14,
     shadowColor: "#233C70",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.06,
@@ -984,28 +1038,29 @@ const styles = StyleSheet.create({
   snapshotRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 2,
+    paddingVertical: 6,
   },
   snapshotIconWrap: {
-    width: 38,
-    height: 38,
+    width: 42,
+    height: 42,
     borderRadius: 12,
     backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 12,
+    marginRight: 14,
   },
   snapshotTextWrap: {
     flex: 1,
   },
   snapshotLabel: {
     color: "#6C7A91",
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
   },
   snapshotValue: {
     color: "#24324E",
     fontWeight: "700",
-    marginTop: 2,
+    marginTop: 3,
+    fontSize: 14,
   },
 });

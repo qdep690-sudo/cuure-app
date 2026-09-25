@@ -46,23 +46,55 @@ export type ProvidersByAreaResponse = {
   count: number;
 };
 
+/**
+ * Location serviceability only (does Cuure operate here?). Independent of provider availability.
+ */
+export type ServiceabilityCheckResult = {
+  serviceable: boolean;
+  zone: string | null;
+  zoneLabel: string | null;
+};
+
 export async function checkServiceability(params: {
   lat: number;
   lng: number;
-}): Promise<{ serviceable: boolean }> {
-  const qs = new URLSearchParams({
-    lat: String(params.lat),
-    lng: String(params.lng),
+  address?: string;
+  placeId?: string;
+  locality?: string;
+  city?: string;
+  pincode?: string;
+  /** "google_places" | "current_location" — logging only, never affects the decision. */
+  source?: string;
+}): Promise<ServiceabilityCheckResult> {
+  const url = `${API_BASE_URL}/providers/check-serviceability`;
+  logger.info("SERVICEABILITY", `→ POST source=${params.source ?? "-"} ${params.address ?? ""}`, {
+    lat: params.lat,
+    lng: params.lng,
   });
-  const url = `${API_BASE_URL}/providers/check-serviceability?${qs.toString()}`;
-  logger.info("nearby", `→ GET serviceability check lat=${params.lat} lng=${params.lng}`);
-  const res = await fetch(url);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      lat: params.lat,
+      lng: params.lng,
+      address: params.address,
+      place_id: params.placeId,
+      locality: params.locality,
+      city: params.city,
+      pincode: params.pincode,
+      source: params.source,
+    }),
+  });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = typeof body?.detail === "string" ? body.detail : "Failed to check serviceability";
     throw new Error(detail);
   }
-  return body as { serviceable: boolean };
+  return {
+    serviceable: !!body?.serviceable,
+    zone: body?.zone ?? null,
+    zoneLabel: body?.zone_label ?? null,
+  };
 }
 
 export async function fetchNearbyProviders(params: {

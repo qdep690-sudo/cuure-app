@@ -68,9 +68,15 @@ export const createBooking = async (payload: CreateBookingPayload, accessToken?:
     symptoms: (payload.symptoms || "").trim(),
   };
   if (payload.location) {
-    bookingBody.location_lat = payload.location.lat;
-    bookingBody.location_lng = payload.location.lng;
-    bookingBody.location_label = payload.location.label;
+    if (payload.location.lat !== undefined) {
+      bookingBody.location_lat = String(payload.location.lat);
+    }
+    if (payload.location.lng !== undefined) {
+      bookingBody.location_lng = String(payload.location.lng);
+    }
+    if (payload.location.label) {
+      bookingBody.location_label = payload.location.label;
+    }
   }
   const res = await fetch(url, {
     method: "POST",
@@ -83,8 +89,16 @@ export const createBooking = async (payload: CreateBookingPayload, accessToken?:
 
   const body = await res.json();
   if (!res.ok) {
-    logger.error("booking", `Booking failed: ${body?.detail ?? res.status}`);
-    throw new Error(body?.detail ?? "Booking failed");
+    let errorMessage = "Booking failed";
+    if (body?.detail) {
+      errorMessage = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+    } else if (body?.message) {
+      errorMessage = body.message;
+    } else if (body?.error) {
+      errorMessage = typeof body.error === "string" ? body.error : JSON.stringify(body.error);
+    }
+    logger.error("booking", `Booking failed: ${errorMessage}`);
+    throw new Error(errorMessage);
   }
 
   logger.info("booking", `Booking confirmed id=${body?.id ?? "?"}`);

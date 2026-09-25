@@ -1,59 +1,41 @@
 import React, { useState } from "react";
-import { ActivityIndicator, FlatList, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
-import { Button, IconButton, Searchbar, Text } from "react-native-paper";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { fetchProvidersByArea, type NearbyProviderFilter } from "../../services/nearbyProvidersApi";
-import { filterLocationPresets, requestCurrentLocation, type GeoPoint } from "../../utils/location";
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Button, IconButton, Text } from "react-native-paper";
+import type { NearbyProviderFilter } from "../../services/nearbyProvidersApi";
+import {
+  checkLocationServiceability,
+  requestCurrentLocation,
+  type GeoPoint,
+} from "../../utils/location";
+import GoogleLocationSearch from "./GoogleLocationSearch";
 import { colors, radii } from "../../styles/colors";
 import { useResponsive } from "../../styles/responsive";
-import { logger } from "../../utils/logger";
-
-const NOT_SERVING_MESSAGE =
-  "We are not serving in this area. Please select a nearby serviceable location.";
 
 type Props = {
   visible: boolean;
   onClose: () => void;
   onConfirm: (point: GeoPoint) => void;
-  /** Used only to validate serviceability against the right provider pool. */
+  /** Kept for API compatibility; serviceability is location-only and ignores provider type. */
   providerType?: NearbyProviderFilter;
 };
 
-export default function LocationPickerModal({ visible, onClose, onConfirm, providerType = "doctor" }: Props) {
+export default function LocationPickerModal({ visible, onClose, onConfirm }: Props) {
   const layout = useResponsive();
-  const [query, setQuery] = useState("");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
-
-  const placeOptions = filterLocationPresets(query);
+  const [searchKey, setSearchKey] = useState(0);
 
   const validateAndConfirm = async (point: GeoPoint) => {
     setChecking(true);
     setError("");
-    logger.info("booking", `Doctor-profile location check: ${point.label}`, {
-      lat: point.lat,
-      lng: point.lng,
-    });
-    try {
-      const res = await fetchProvidersByArea({
-        location: point.label,
-        lat: point.lat,
-        lng: point.lng,
-        providerType,
-      });
-      if (!res.area_recognized) {
-        logger.warn("booking", `Location not serviceable: ${point.label}`);
-        setError(NOT_SERVING_MESSAGE);
-        return;
-      }
-      onConfirm(point);
-      setQuery("");
-    } catch (e: any) {
-      logger.error("booking", `Serviceability check failed: ${e?.message ?? e}`);
-      setError("Unable to verify this location right now. Please try again.");
-    } finally {
-      setChecking(false);
+    const outcome = await checkLocationServiceability(point);
+    setChecking(false);
+    if (outcome.status !== "serviceable") {
+      setError(outcome.message);
+      return;
     }
+    setSearchKey((k) => k + 1); // reset the search field for next time
+    onConfirm(point);
   };
 
   const onUseCurrentLocation = async () => {
@@ -68,15 +50,12 @@ export default function LocationPickerModal({ visible, onClose, onConfirm, provi
     await validateAndConfirm(result.point);
   };
 
-  const onSubmitQuery = async () => {
-    const text = query.trim();
-    if (!text) return;
-    await validateAndConfirm({ label: text });
-  };
-
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.overlay, layout.isMdUp && styles.overlayCentered]}>
+      <KeyboardAvoidingView
+        style={[styles.overlay, layout.isMdUp && styles.overlayCentered]}
+        behavior={Platform.OS === "ios" ? "padding" : Platform.OS === "android" ? "height" : undefined}
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.card, layout.isMdUp && styles.cardDesktop]}>
           <View style={styles.header}>
@@ -86,47 +65,39 @@ export default function LocationPickerModal({ visible, onClose, onConfirm, provi
             <IconButton icon="close" size={20} onPress={onClose} accessibilityLabel="Close" />
           </View>
           <Text style={styles.subtitle}>
-            We use this to check if this doctor serves your area.
+            We use this to check if Cuure serves your area.
           </Text>
 
-          {!!error && <Text style={styles.errorText}>{error}</Text>}
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.body}>
+            {!!error && <Text style={styles.errorText}>{error}</Text>}
 
-          <Searchbar
-            placeholder="City, area, or pin code"
-            value={query}
-            onChangeText={setQuery}
-            onSubmitEditing={onSubmitQuery}
-            style={styles.search}
-          />
-          {query.trim().length > 0 && (
-            <Button mode="contained" onPress={onSubmitQuery} loading={checking} disabled={checking} style={{ marginBottom: 10 }}>
-              Use this location
+            <GoogleLocationSearch
+              key={searchKey}
+              onPick={validateAndConfirm}
+              onQueryChange={() => error && setError("")}
+              disabled={checking}
+              style={styles.search}
+              searchStyle={styles.searchBar}
+            />
+            <Button
+              mode="outlined"
+              icon="crosshairs-gps"
+              onPress={onUseCurrentLocation}
+              disabled={checking}
+              style={{ marginBottom: 10 }}
+            >
+              Use my current location
             </Button>
-          )}
-          <Button mode="outlined" onPress={onUseCurrentLocation} disabled={checking} style={{ marginBottom: 10 }}>
-            Use my current location
-          </Button>
 
-          {checking && (
-            <View style={styles.checkingRow}>
-              <ActivityIndicator size="small" color={colors.primary} />
-              <Text style={styles.checkingText}>Checking availability…</Text>
-            </View>
-          )}
-
-          <FlatList
-            data={placeOptions}
-            keyExtractor={(item) => item.label}
-            style={styles.list}
-            renderItem={({ item }) => (
-              <Pressable style={styles.placeRow} onPress={() => validateAndConfirm(item)}>
-                <MaterialCommunityIcons name="map-marker" size={18} color={colors.primary} />
-                <Text style={styles.placeLabel}>{item.label}</Text>
-              </Pressable>
+            {checking && (
+              <View style={styles.checkingRow}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.checkingText}>Checking if we serve this area…</Text>
+              </View>
             )}
-          />
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -166,18 +137,9 @@ const styles = StyleSheet.create({
   title: { fontWeight: "700", color: colors.text },
   subtitle: { color: colors.textMuted, marginBottom: 10, fontSize: 13 },
   errorText: { color: colors.danger, fontWeight: "500", marginBottom: 8, fontSize: 13 },
-  search: { marginBottom: 10, borderRadius: radii.md, backgroundColor: colors.card },
+  body: { flexGrow: 0 },
+  search: { marginBottom: 10 },
+  searchBar: { backgroundColor: colors.card },
   checkingRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
   checkingText: { color: colors.textMuted, fontSize: 13 },
-  list: { flexGrow: 0 },
-  placeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 44,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  placeLabel: { color: colors.text, fontSize: 14, flex: 1 },
 });

@@ -30,6 +30,7 @@ from app.controllers.bookings_controller import router as bookings_router
 from app.controllers.nurse_controller import router as nurses_router
 from app.controllers.identity_controller import router as identity_router
 from app.controllers.admin_controller import router as admin_router
+from app.controllers.doctor_schedule_controller import router as doctor_schedule_router
 from app.controllers import (
     patient_controller,
     prescription_controller,
@@ -42,6 +43,8 @@ from app.models import doctor as _doctor_model  # noqa: F401
 from app.models import nurse as _nurse_model  # noqa: F401
 from app.models import nurse_booking as _nurse_booking_model  # noqa: F401
 from app.models import doctor_slot as _doctor_slot_model  # noqa: F401
+from app.models import doctor_weekly_slot as _doctor_weekly_slot_model  # noqa: F401
+from app.models import doctor_day_override as _doctor_day_override_model  # noqa: F401
 from app.models import patient as _patient_model  # noqa: F401
 from app.models import prescription as _prescription_model  # noqa: F401
 from app.models import document as _document_model  # noqa: F401
@@ -329,6 +332,23 @@ Base.metadata.create_all(bind=engine)
 _ensure_required_columns()
 
 
+def _seed_weekly_schedules_on_startup():
+    """Backward compat: give doctors who've never opened the new calendar screen a
+    weekly template equivalent to their existing available_from/available_to window,
+    so their booking behavior doesn't change until they customize it."""
+    from app.db.database import SessionLocal
+    from app.services.schedule_service import seed_all_missing_weekly_schedules
+
+    db = SessionLocal()
+    try:
+        seed_all_missing_weekly_schedules(db)
+    finally:
+        db.close()
+
+
+_seed_weekly_schedules_on_startup()
+
+
 def _cors_allowed_origins() -> list[str]:
     origins = {
         origin.strip()
@@ -374,6 +394,7 @@ app.include_router(bookings_router)
 app.include_router(nurses_router)
 app.include_router(identity_router)
 app.include_router(admin_router)
+app.include_router(doctor_schedule_router)
 app.include_router(patient_controller.router, prefix="/api")
 app.include_router(prescription_controller.router, prefix="/api")
 app.include_router(document_controller.router, prefix="/api")

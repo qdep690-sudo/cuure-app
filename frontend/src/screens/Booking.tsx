@@ -156,9 +156,9 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const phoneError =
     touched.phone && !isValidPhone(patientPhone) ? "Enter a valid 10-digit phone number" : "";
   const emailError =
-    touched.email && !isValidEmail(patientEmail) ? "Enter a valid email address" : "";
+    touched.email && patientEmail.trim() && !isValidEmail(patientEmail) ? "Enter a valid email address" : "";
   const isFormValid =
-    !!patientName.trim() && isValidPhone(patientPhone) && isValidEmail(patientEmail);
+    !!patientName.trim() && isValidPhone(patientPhone);
 
   const notify = (title: string, message: string) => {
     if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);
@@ -168,7 +168,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   const onConfirmBooking = async () => {
     if (!isFormValid) {
       setTouched({ name: true, phone: true, email: true });
-      notify("Missing details", "Please enter name, 10-digit phone, and a valid email.");
+      notify("Missing details", "Please enter your name and a valid 10-digit phone number.");
       return;
     }
     try {
@@ -279,7 +279,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
               Patient details
             </Text>
             <Text variant="bodySmall" style={styles.muted}>
-              We’ll send confirmation to this email
+              Email is optional — we’ll send confirmation if provided
             </Text>
           </View>
         </View>

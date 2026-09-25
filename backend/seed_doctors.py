@@ -46,6 +46,10 @@ def seed(db: Session) -> None:
             "about": "General Physician focused on preventive care.",
             "resume_image": "https://via.placeholder.com/300x400",
             "certificate_image": "https://via.placeholder.com/300x200",
+            "service_areas": '["mysuru-city-center", "mandi-mohalla", "vijayanagar", "vidyaranyapuram"]',
+            "latitude": 12.2958,
+            "longitude": 76.6394,
+            "location_label": "Mysuru City Center",
         },
         {
             "id": "doc-2",
@@ -64,6 +68,10 @@ def seed(db: Session) -> None:
             "about": "Dermatologist specializing in acne.",
             "resume_image": "https://via.placeholder.com/300x400",
             "certificate_image": "https://via.placeholder.com/300x200",
+            "service_areas": '["vijayanagar", "jp-nagar", "dattagalli", "kuvempu-nagar"]',
+            "latitude": 12.3016,
+            "longitude": 76.6421,
+            "location_label": "Vijayanagar",
         },
         {
             "id": "doc-3",
@@ -82,6 +90,10 @@ def seed(db: Session) -> None:
             "about": "Senior dermatologist.",
             "resume_image": "https://via.placeholder.com/300x400",
             "certificate_image": "https://via.placeholder.com/300x200",
+            "service_areas": '["mandi-mohalla", "kuvempu-nagar", "siddhartha-layout", "jayalakshmipuram"]',
+            "latitude": 12.2954,
+            "longitude": 76.6340,
+            "location_label": "Mandi Mohalla",
         },
         {
             "id": "doc-4",
@@ -100,6 +112,10 @@ def seed(db: Session) -> None:
             "about": "Cardiologist experienced in heart care.",
             "resume_image": "https://via.placeholder.com/300x400",
             "certificate_image": "https://via.placeholder.com/300x200",
+            "service_areas": '["mysuru-city-center", "saraswathipuram", "hebbal", "bannur-road"]',
+            "latitude": 12.2750,
+            "longitude": 76.6150,
+            "location_label": "Saraswathipuram",
         },
         {
             "id": "doc-5",
@@ -118,6 +134,10 @@ def seed(db: Session) -> None:
             "about": "General Physician with focus on wellness.",
             "resume_image": "https://via.placeholder.com/300x400",
             "certificate_image": "https://via.placeholder.com/300x200",
+            "service_areas": '["jayalakshmipuram", "saraswathipuram", "bogadi", "hootagalli"]',
+            "latitude": 12.2800,
+            "longitude": 76.6200,
+            "location_label": "Jayalakshmipuram",
         },
         {
             "id": "doc-6",
@@ -136,6 +156,10 @@ def seed(db: Session) -> None:
             "about": "Experienced General Physician with expertise in preventive medicine.",
             "resume_image": "https://via.placeholder.com/300x400",
             "certificate_image": "https://via.placeholder.com/300x200",
+            "service_areas": '["vidyaranyapuram", "bogadi", "hebbal-industrial-area", "dattagalli"]',
+            "latitude": 12.3050,
+            "longitude": 76.6450,
+            "location_label": "Vidyaranyapuram",
         },
         {
             "id": "doc-7",
@@ -154,6 +178,10 @@ def seed(db: Session) -> None:
             "about": "General Physician specializing in family medicine.",
             "resume_image": "https://via.placeholder.com/300x400",
             "certificate_image": "https://via.placeholder.com/300x200",
+            "service_areas": '["jp-nagar", "hebbal", "hootagalli", "mysuru-city-center"]',
+            "latitude": 12.3100,
+            "longitude": 76.6500,
+            "location_label": "JP Nagar",
         },
         {
             "id": "doc-8",
@@ -172,6 +200,10 @@ def seed(db: Session) -> None:
             "about": "General Physician with focus on patient education.",
             "resume_image": "https://via.placeholder.com/300x400",
             "certificate_image": "https://via.placeholder.com/300x200",
+            "service_areas": '["bannur-road", "hebbal-industrial-area", "vijayanagar", "siddhartha-layout"]',
+            "latitude": 12.2650,
+            "longitude": 76.6000,
+            "location_label": "Bannur Road",
         },
     ]
 
