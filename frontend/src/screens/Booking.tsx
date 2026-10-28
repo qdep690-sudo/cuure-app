@@ -3,7 +3,6 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from "react-
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RouteProp, StackActions } from "@react-navigation/native";
 import {
-  Avatar,
   Button,
   IconButton,
   Surface,
@@ -16,6 +15,7 @@ import { SYMPTOM_OPTIONS } from "../data/symptomOptions";
 import { createBooking, getBookingApiBaseUrl } from "../services/bookingApi";
 import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
+import ProviderAvatar from "../components/common/ProviderAvatar";
 import IconBubble from "../components/common/IconBubble";
 import { useResponsive } from "../styles/responsive";
 import { formatDoctorName } from "../utils/doctorName";
@@ -104,13 +104,6 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     (doctor as any).specialty ??
     (doctor as any).speciality ??
     "Doctor";
-
-  const initials = (doctor.name || "DR")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
-    .join("");
 
   const symptomsSummary = useMemo(() => {
     const chips = SYMPTOM_OPTIONS.filter((s) => selectedSymptoms.includes(s.id)).map((s) => s.label);
@@ -220,11 +213,11 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
     <Surface style={styles.summaryCard} elevation={0}>
       <View style={styles.summaryGlow} />
       <View style={styles.doctorRow}>
-        <Avatar.Text
+        <ProviderAvatar
+          name={doctor.name}
+          photo={(doctor as any).photo}
           size={layout.isMdUp ? 64 : 56}
-          label={initials}
-          style={{ backgroundColor: colors.primarySoft }}
-          labelStyle={{ color: colors.primary, fontWeight: "700", fontSize: 18 }}
+          radius={18}
         />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text variant="labelMedium" style={styles.heroKicker}>
@@ -430,8 +423,15 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
   );
 
   const confirmFooter = (
-    <Surface style={[styles.stickyFooter, layout.isMdUp && styles.stickyFooterDesktop]} elevation={4}>
-      <View style={styles.stickySummary}>
+    <Surface
+      style={[
+        styles.stickyFooter,
+        layout.isMdUp && styles.stickyFooterDesktop,
+        layout.isShort && !layout.isMdUp && styles.stickyFooterShort,
+      ]}
+      elevation={4}
+    >
+      <View style={[styles.stickySummary, layout.isShort && styles.stickySummaryShort]}>
         <View style={styles.stickySummaryText}>
           <Text variant="labelMedium" style={styles.muted} numberOfLines={1}>
             {modeMeta.label} · {dateParts.short} · {slotLabel}
@@ -440,7 +440,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
             {feeLabel}
           </Text>
         </View>
-        <View style={styles.stickyBadge}>
+        <View style={[styles.stickyBadge, layout.isShort && { display: "none" }]}>
           <MaterialCommunityIcons name="calendar-check" size={16} color={colors.primary} />
           <Text variant="labelSmall" style={{ color: colors.primary, fontWeight: "700" }}>
             Ready
@@ -453,8 +453,8 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
         onPress={onConfirmBooking}
         loading={submitting}
         disabled={submitting}
-        style={styles.confirmBtn}
-        contentStyle={{ height: 52 }}
+        style={[styles.confirmBtn, layout.isShort && styles.confirmBtnShort]}
+        contentStyle={{ height: layout.isShort ? 44 : 52 }}
         labelStyle={{ fontWeight: "700", letterSpacing: 0.2 }}
         buttonColor={colors.secondary}
         textColor={colors.onDark}
@@ -602,7 +602,7 @@ const BookingScreen = ({ route, navigation }: BookingScreenProps) => {
           <>
             <ScrollView
               ref={scrollRef}
-              contentContainerStyle={styles.scrollContent}
+              contentContainerStyle={[styles.scrollContent, layout.isShort && { paddingBottom: 100 }]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
@@ -630,12 +630,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingTop: 4,
-    gap: 4,
+    gap: 10,
   },
   backIcon: {
     margin: 0,
     backgroundColor: colors.card,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   pageTitle: {
     fontWeight: "700",
@@ -867,6 +869,15 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  stickyFooterShort: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: 8,
+    paddingBottom: 8,
+    gap: 12,
+  },
+  stickySummaryShort: { flex: 1 },
+  confirmBtnShort: { minWidth: 200 },
   stickyFooterDesktop: {
     position: "relative",
     left: undefined,

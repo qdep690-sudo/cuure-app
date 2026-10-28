@@ -9,7 +9,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RouteProp, StackActions } from "@react-navigation/native";
 import {
-  Avatar,
   Button,
   IconButton,
   Surface,
@@ -19,8 +18,10 @@ import {
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { Nurse } from "../services/nurseApi";
 import { createNurseBooking, getNurseApiBaseUrl } from "../services/nurseApi";
+import { useResponsive } from "../styles/responsive";
 import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
+import ProviderAvatar from "../components/common/ProviderAvatar";
 import IconBubble from "../components/common/IconBubble";
 import {
   CarePackagePicker,
@@ -72,6 +73,7 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
     carePackage: initialPackage,
   } = route.params;
   const { session } = useSession();
+  const layout = useResponsive();
   const patientSession = session?.role === "patient" ? session : null;
 
   // Care type and place of care are chosen in step 1 and shown here as a summary.
@@ -123,12 +125,6 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
   const feeLabel = packageTotal
     ? `₹${packageTotal}${carePackage !== "Single visit" ? " est." : ""}`
     : "On request";
-  const initials = (nurse.name || "NC")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
-    .join("");
 
   const nameError = touched.name && !patientName.trim() ? "Name is required" : "";
   const phoneError =
@@ -278,19 +274,14 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, layout.isShort && styles.scrollContentShort]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <Surface style={styles.hero} elevation={0}>
           <View style={styles.heroGlow} />
           <View style={styles.doctorRow}>
-            <Avatar.Text
-              size={56}
-              label={initials}
-              style={{ backgroundColor: colors.primarySoft }}
-              labelStyle={{ color: colors.primary, fontWeight: "700", fontSize: 18 }}
-            />
+            <ProviderAvatar name={nurse.name} photo={nurse.photo} size={56} radius={18} />
             <View style={{ flex: 1 }}>
               <Text variant="labelMedium" style={styles.heroKicker}>
                 YOUR CAREGIVER
@@ -514,8 +505,11 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
         />
       </ScrollView>
 
-      <Surface style={styles.stickyFooter} elevation={4}>
-        <View style={styles.stickySummary}>
+      <Surface
+        style={[styles.stickyFooter, layout.isShort && styles.stickyFooterShort]}
+        elevation={4}
+      >
+        <View style={[styles.stickySummary, layout.isShort && styles.stickySummaryShort]}>
           <View style={{ flex: 1, paddingRight: 8 }}>
             <Text variant="labelMedium" style={styles.muted} numberOfLines={2}>
               {careNeedLabels.length
@@ -537,8 +531,8 @@ const NurseBookingScreen = ({ route, navigation }: Props) => {
           onPress={onConfirm}
           loading={submitting}
           disabled={submitting || !isFormValid}
-          style={styles.confirmBtn}
-          contentStyle={{ height: 52 }}
+          style={[styles.confirmBtn, layout.isShort && styles.confirmBtnShort]}
+          contentStyle={{ height: layout.isShort ? 44 : 52 }}
           labelStyle={{ fontWeight: "700" }}
           buttonColor={colors.secondary}
           textColor={colors.onDark}
@@ -557,13 +551,22 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 8,
+    paddingHorizontal: 16,
     paddingTop: 4,
+    paddingBottom: 6,
+    gap: 10,
   },
-  backIcon: { margin: 0, backgroundColor: colors.card, borderRadius: 12 },
+  backIcon: {
+    margin: 0,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   pageTitle: { fontWeight: "700", letterSpacing: -0.4, color: colors.text },
   muted: { color: colors.textMuted },
   scrollContent: { paddingBottom: 160 },
+  scrollContentShort: { paddingBottom: 90 },
   hero: {
     marginHorizontal: 16,
     marginTop: 4,
@@ -660,6 +663,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   stickyFee: { fontWeight: "700", color: colors.primary, marginTop: 2 },
+  stickyFooterShort: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: 8,
+    paddingBottom: 8,
+    gap: 12,
+  },
+  stickySummaryShort: { flex: 1, marginBottom: 0 },
+  confirmBtnShort: { minWidth: 220 },
   confirmBtn: { borderRadius: radii.md },
   successWrap: {
     flex: 1,
@@ -704,6 +716,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   successMeta: { marginTop: 14 },
-  successMetaRow: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
+  successMetaRow: { flexDirection: "row", alignItems: "center", marginBottom: 8, gap: 10 },
   doneBtn: { borderRadius: radii.md, marginTop: 4 },
 });

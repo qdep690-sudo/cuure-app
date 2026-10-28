@@ -52,6 +52,14 @@ class AddDaySlotIn(BaseModel):
     time: str = Field(min_length=1, max_length=20)
 
 
+class AddDayRangeIn(BaseModel):
+    date: DateType
+    from_time: str = Field(min_length=1, max_length=20)
+    to_time: str = Field(min_length=1, max_length=20)
+    step_minutes: int = Field(default=30, ge=5, le=240)
+    replace: bool = False
+
+
 class UpdateDaySlotIn(BaseModel):
     status: Optional[SlotStatus] = None
     time: Optional[str] = Field(default=None, min_length=1, max_length=20)

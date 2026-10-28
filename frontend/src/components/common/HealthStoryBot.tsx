@@ -47,9 +47,9 @@ const EXAMPLES = [
 ];
  
 const URGENCY_CONFIG = {
-  high:   { color: "#C0392B", bg: "#FEF2F2", border: "#FECACA", icon: "🚨", label: "See a doctor urgently" },
-  medium: { color: "#D97706", bg: "#FFFBEB", border: "#FDE68A", icon: "⚡", label: "See a doctor soon" },
-  low:    { color: "#059669", bg: "#F0FDF4", border: "#A7F3D0", icon: "📅", label: "Routine visit" },
+  high:   { color: colors.danger, bg: colors.dangerSoft, border: colors.dangerBorder, icon: "🚨", label: "See a doctor urgently" },
+  medium: { color: colors.warningDark, bg: colors.warningSoft, border: colors.warning, icon: "⚡", label: "See a doctor soon" },
+  low:    { color: colors.successDark, bg: colors.successSoft, border: colors.successSoft, icon: "📅", label: "Routine visit" },
 };
  
 // ─── Gemini call ──────────────────────────────────────────────────────────────
@@ -237,7 +237,7 @@ const HealthStoryBot: React.FC = () => {
       >
         <SafeAreaView style={styles.modalContainer}>
           <KeyboardAvoidingView
-            style={{ flex: 1 }}
+            style={{ flex: 1, width: "100%", maxWidth: 720, alignSelf: "center" }}
             behavior={Platform.OS === "ios" ? "padding" : undefined}
           >
             {/* Header */}
@@ -306,7 +306,7 @@ const HealthStoryBot: React.FC = () => {
               {/* Error */}
               {error && (
                 <View style={styles.errorBox}>
-                  <Ionicons name="warning-outline" size={16} color="#C0392B" />
+                  <Ionicons name="warning-outline" size={16} color={colors.danger} />
                   <Text style={styles.errorText}>{error}</Text>
                 </View>
               )}
@@ -542,14 +542,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#5a0572",
+    backgroundColor: colors.secondary,
     borderRadius: 10,
     padding: 12,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "#FECACA",
+    borderColor: colors.dangerBorder,
   },
-  errorText: { fontSize: 13, color: "#C0392B", flex: 1 },
+  errorText: { fontSize: 13, color: colors.danger, flex: 1 },
  
   // Loading
   loadingBox: { alignItems: "center", paddingVertical: 40, gap: 14 },
@@ -602,7 +602,7 @@ const styles = StyleSheet.create({
   },
   urgencyIcon:   { fontSize: 20, marginTop: 1 },
   urgencyLabel:  { fontSize: 13.5, fontWeight: "700", marginBottom: 3 },
-  urgencyReason: { fontSize: 12.5, color: "#4B5563", lineHeight: 18 },
+  urgencyReason: { fontSize: 12.5, color: colors.textMuted, lineHeight: 18 },
  
   specCard: {
     backgroundColor: colors.white,

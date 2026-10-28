@@ -424,6 +424,7 @@ const ContinueAsScreen = () => {
     code: string;
     codeVerifier: string;
     platform: "web" | "android" | "ios";
+    redirectUri: string;
   }) => {
     const identity = await googleCallback({
       ...payload,

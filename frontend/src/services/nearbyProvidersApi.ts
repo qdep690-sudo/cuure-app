@@ -39,6 +39,9 @@ export type NearbyProvidersResponse = {
 };
 
 export type ProvidersByAreaResponse = {
+  /** False when the coordinates are outside every service zone (backend decides). */
+  serviceable?: boolean;
+  message?: string | null;
   area_recognized: boolean;
   matched_area: string | null;
   matched_area_label: string | null;
@@ -49,8 +52,13 @@ export type ProvidersByAreaResponse = {
 /**
  * Location serviceability only (does Cuure operate here?). Independent of provider availability.
  */
+export type ServiceabilityStatus = "serviceable" | "not_serviceable" | "invalid_coordinates";
+
 export type ServiceabilityCheckResult = {
   serviceable: boolean;
+  /** What the backend decided; `message` is what to show the user. */
+  status: ServiceabilityStatus;
+  message: string;
   zone: string | null;
   zoneLabel: string | null;
 };
@@ -86,12 +94,31 @@ export async function checkServiceability(params: {
     }),
   });
   const body = await res.json().catch(() => ({}));
+  // 400 = the backend judged the coordinates unusable. That is an answer, not a failure.
+  if (res.status === 400 && body?.status === "invalid_coordinates") {
+    return {
+      serviceable: false,
+      status: "invalid_coordinates",
+      message: typeof body?.message === "string" ? body.message : "Please pick a valid location.",
+      zone: null,
+      zoneLabel: null,
+    };
+  }
   if (!res.ok) {
-    const detail = typeof body?.detail === "string" ? body.detail : "Failed to check serviceability";
+    const detail =
+      typeof body?.message === "string"
+        ? body.message
+        : typeof body?.detail === "string"
+          ? body.detail
+          : "Failed to check serviceability";
     throw new Error(detail);
   }
+  // Only an explicit `serviceable: true` with status "serviceable" counts; anything else is a no.
+  const serviceable = body?.serviceable === true && body?.status === "serviceable";
   return {
-    serviceable: !!body?.serviceable,
+    serviceable,
+    status: serviceable ? "serviceable" : "not_serviceable",
+    message: typeof body?.message === "string" ? body.message : "",
     zone: body?.zone ?? null,
     zoneLabel: body?.zone_label ?? null,
   };
@@ -134,16 +161,13 @@ export async function fetchServiceAreas(): Promise<ServiceArea[]> {
   return (body.service_areas as ServiceArea[]) || [];
 }
 
+/** Providers for a location, matched from its coordinates only (address text is never sent). */
 export async function fetchProvidersByArea(params: {
-  location?: string;
-  lat?: number;
-  lng?: number;
+  lat: number;
+  lng: number;
   providerType?: NearbyProviderFilter;
 }): Promise<ProvidersByAreaResponse> {
-  const qs = new URLSearchParams();
-  if (params.location) qs.append("location", params.location);
-  if (params.lat !== undefined) qs.append("lat", String(params.lat));
-  if (params.lng !== undefined) qs.append("lng", String(params.lng));
+  const qs = new URLSearchParams({ lat: String(params.lat), lng: String(params.lng) });
   if (params.providerType) qs.append("provider_type", params.providerType);
 
   const url = `${API_BASE_URL}/providers/by-area?${qs.toString()}`;

@@ -1,21 +1,20 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
-import {
-  ActivityIndicator,
-  Button,
-  Searchbar,
-  Surface,
-  Text,
-} from "react-native-paper";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Searchbar } from "react-native-paper";
 import DoctorCard from "../components/DoctorCard";
 import DoctorDetails from "../components/DoctorDetails";
+import FilterChips from "../components/common/FilterChips";
+import PageHero from "../components/common/PageHero";
+import StateMessage from "../components/common/StateMessage";
+import { Text } from "react-native-paper";
 import { doctorApi, type Doctor } from "../services/api";
 import { logger } from "../utils/logger";
 import { colors, radii } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
+
+const ALL = "__all";
 
 const DoctorScreen = () => {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -23,7 +22,7 @@ const DoctorScreen = () => {
   const [error, setError] = useState<string | null>(null);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [query, setQuery] = useState("");
-  const [activeSpec, setActiveSpec] = useState<string | null>(null);
+  const [activeSpec, setActiveSpec] = useState<string>(ALL);
 
   const navigation = useNavigation<any>();
   const layout = useResponsive();
@@ -60,7 +59,7 @@ const DoctorScreen = () => {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return doctors.filter((d) => {
-      const matchesSpec = !activeSpec || d.specialization === activeSpec;
+      const matchesSpec = activeSpec === ALL || d.specialization === activeSpec;
       if (!matchesSpec) return false;
       if (!q) return true;
       return (
@@ -70,143 +69,95 @@ const DoctorScreen = () => {
     });
   }, [doctors, query, activeSpec]);
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.centered}>
-          <ActivityIndicator color={colors.primary} />
-          <Text variant="bodyMedium" style={styles.muted}>
-            Loading doctors…
-          </Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const openAvailability = (doc: Doctor) => {
+    logger.info("DoctorScreen", `Check availability → ${doc.id}`);
+    navigation.navigate("AvailabilityDetails", { doctorId: doc.id });
+  };
 
-  if (error) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.centered}>
-          <MaterialCommunityIcons name="wifi-off" size={36} color={colors.danger} />
-          <Text variant="bodyMedium" style={[styles.muted, { color: colors.danger, textAlign: "center" }]}>
-            {error}
-          </Text>
-          <Button mode="contained" onPress={fetchDoctors} style={{ marginTop: 16, borderRadius: 12 }}>
-            Retry
-          </Button>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const resetFilters = () => {
+    setQuery("");
+    setActiveSpec(ALL);
+  };
+
+  const subtitle = loading
+    ? "Finding specialists for you…"
+    : error
+      ? "Browse and book trusted specialists"
+      : `${doctors.length} trusted specialist${doctors.length === 1 ? "" : "s"} ready to book`;
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={[styles.container, { paddingBottom: layout.tabBarSpace }]} edges={["top"]}>
       <View style={[styles.pageInner, { maxWidth: layout.maxWidth, paddingHorizontal: pad }]}>
-        <Surface style={styles.hero} elevation={0}>
-          <View style={styles.heroGlow} />
-          <View style={styles.heroRing} />
-          <View style={styles.heroIcon}>
-            <MaterialCommunityIcons name="stethoscope" size={24} color={colors.primary} />
-          </View>
-          <Text variant="headlineSmall" style={[styles.heroTitle, { fontSize: layout.titleSize }]}>
-            Doctors
-          </Text>
-          <Text variant="bodyMedium" style={styles.heroSubtitle}>
-            {doctors.length} trusted specialists ready to book
-          </Text>
-        </Surface>
+        <PageHero icon="stethoscope" title="Doctors" subtitle={subtitle} titleSize={layout.titleSize} />
 
         <Searchbar
           placeholder="Search name or specialty"
           value={query}
           onChangeText={setQuery}
           style={styles.search}
-          inputStyle={{ minHeight: 0 }}
+          inputStyle={styles.searchInput}
           iconColor={colors.primary}
           placeholderTextColor={colors.gray}
+          editable={!loading && !error}
         />
 
         {specializations.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.chipScroll}
-            contentContainerStyle={styles.chipRow}
-          >
-            {[{ id: "__all", label: "All" }, ...specializations.map((s) => ({ id: s, label: s }))].map((item) => {
-              const selected = item.id === "__all" ? !activeSpec : activeSpec === item.id;
-              return (
-                <Pressable
-                  key={item.id}
-                  onPress={() => setActiveSpec(item.id === "__all" ? null : item.id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  style={[
-                    styles.chip,
-                    { maxWidth: Math.max(120, width - pad * 2 - 48) },
-                    selected ? styles.chipSelected : styles.chipIdle,
-                  ]}
-                >
-                  <Text
-                    variant="labelLarge"
-                    style={[styles.chipText, selected && styles.chipTextSelected]}
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <FilterChips
+            bleed={pad}
+            maxChipWidth={Math.max(120, width - pad * 2 - 48)}
+            selectedId={activeSpec}
+            onSelect={setActiveSpec}
+            options={[{ id: ALL, label: "All" }, ...specializations.map((s) => ({ id: s, label: s }))]}
+          />
         )}
 
-        <Text variant="labelLarge" style={styles.countLabel}>
-          {filtered.length} result{filtered.length === 1 ? "" : "s"}
-        </Text>
-
-        {filtered.length > 0 ? (
-          <FlatList
-            data={filtered}
-            key={`docs-${cols}`}
-            keyExtractor={(item) => item.id}
-            numColumns={cols}
-            columnWrapperStyle={cols > 1 ? styles.columnWrap : undefined}
-            renderItem={({ item }) => (
-              <View style={styles.gridCell}>
-                <DoctorCard
-                  doctor={item}
-                  isDesktopLike={isDesktopLike}
-                  onPress={(doc) => {
-                    logger.info("DoctorScreen", `Opened details for ${doc.name}`);
-                    setSelectedDoctor(doc);
-                  }}
-                  onPressAvailability={(doc) => {
-                    logger.info("DoctorScreen", `Check availability → ${doc.id}`);
-                    navigation.navigate("AvailabilityDetails", { doctorId: doc.id });
-                  }}
-                />
-              </View>
-            )}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-          />
-        ) : (
-          <View style={styles.centered}>
-            <MaterialCommunityIcons name="account-search-outline" size={40} color={colors.gray} />
-            <Text variant="bodyMedium" style={styles.muted}>
-              No doctors match your filters
+        {loading ? (
+          <StateMessage kind="loading" message="Loading doctors…" />
+        ) : error ? (
+          <StateMessage kind="error" message={error} onRetry={fetchDoctors} retryLabel="Retry" />
+        ) : filtered.length > 0 ? (
+          <>
+            <Text variant="labelLarge" style={styles.countLabel}>
+              {filtered.length} result{filtered.length === 1 ? "" : "s"}
             </Text>
-          </View>
+            <FlatList
+              data={filtered}
+              key={`docs-${cols}`}
+              keyExtractor={(item) => item.id}
+              numColumns={cols}
+              columnWrapperStyle={cols > 1 ? styles.columnWrap : undefined}
+              renderItem={({ item }) => (
+                <View style={[styles.gridCell, cols > 1 && styles.gridCellMulti, cols > 1 && { maxWidth: `${100 / cols}%` }]}>
+                  <DoctorCard
+                    doctor={item}
+                    isDesktopLike={isDesktopLike}
+                    onPress={(doc) => {
+                      logger.info("DoctorScreen", `Opened details for ${doc.name}`);
+                      setSelectedDoctor(doc);
+                    }}
+                    onPressAvailability={openAvailability}
+                  />
+                </View>
+              )}
+              contentContainerStyle={[styles.listContent, cols > 1 && styles.listBleed]}
+              showsVerticalScrollIndicator={false}
+            />
+          </>
+        ) : (
+          <StateMessage
+            kind="empty"
+            icon="account-search-outline"
+            message={doctors.length === 0 ? "No doctors are available right now" : "No doctors match your filters"}
+            onRetry={doctors.length === 0 ? fetchDoctors : resetFilters}
+            retryLabel={doctors.length === 0 ? "Refresh" : "Clear filters"}
+          />
         )}
 
         <DoctorDetails
           doctor={selectedDoctor}
           visible={!!selectedDoctor}
           onClose={() => setSelectedDoctor(null)}
-          onPressAvailability={(doc) =>
-            navigation.navigate("AvailabilityDetails", { doctorId: doc.id })
-          }
+          onPressAvailability={openAvailability}
         />
       </View>
     </SafeAreaView>
@@ -227,52 +178,8 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   columnWrap: { gap: 0 },
-  gridCell: { flex: 1, paddingHorizontal: 6, marginBottom: 4 },
-  hero: {
-    backgroundColor: colors.secondary,
-    borderRadius: radii.xl,
-    padding: 18,
-    marginTop: 8,
-    marginBottom: 14,
-    overflow: "hidden",
-  },
-  heroGlow: {
-    position: "absolute",
-    right: -36,
-    top: -36,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: colors.glow,
-  },
-  heroRing: {
-    position: "absolute",
-    right: 18,
-    bottom: 14,
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    borderWidth: 2,
-    borderColor: "rgba(47,107,255,0.4)",
-  },
-  heroIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  heroTitle: {
-    color: colors.onDark,
-    fontWeight: "700",
-    letterSpacing: -0.5,
-  },
-  heroSubtitle: {
-    color: colors.onDarkMuted,
-    marginTop: 4,
-  },
+  gridCell: { flex: 1 },
+  gridCellMulti: { paddingHorizontal: 6 },
   search: {
     borderRadius: radii.md,
     backgroundColor: colors.card,
@@ -281,61 +188,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipScroll: {
-    flexGrow: 0,
-    flexShrink: 0,
-    marginHorizontal: -20,
-    marginBottom: 4,
-  },
-  chip: {
-    borderRadius: radii.pill,
-    minHeight: 34,
-    minWidth: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chipRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-  },
-  chipSelected: {
-    backgroundColor: colors.primary,
-  },
-  chipIdle: {
-    backgroundColor: colors.primarySoft,
-  },
-  chipText: {
-    color: colors.primary,
-    fontWeight: "700",
-    fontSize: 13,
-    lineHeight: 16,
-  },
-  chipTextSelected: {
-    color: colors.onDark,
-  },
+  searchInput: { minHeight: 0 },
   countLabel: {
     color: colors.textMuted,
     fontWeight: "700",
     marginBottom: 10,
     letterSpacing: 0.2,
   },
+  listBleed: { marginHorizontal: -6 },
   listContent: {
     paddingBottom: 28,
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-    gap: 10,
-  },
-  muted: {
-    color: colors.textMuted,
-    marginTop: 4,
   },
 });

@@ -8,6 +8,7 @@ from app.core.logging_config import get_logger
 from app.db.database import get_db
 from app.models.doctor import Doctor
 from app.schemas.schedule import (
+    AddDayRangeIn,
     AddDaySlotIn,
     DayModeIn,
     DayScheduleOut,
@@ -110,6 +111,38 @@ def add_day_slot(
     return DaySlotOut(
         id=row.id, time=row.time, group=row.group, status=row.status, source="custom", booking_id=None
     )
+
+
+@router.post("/{doctor_id}/schedule/day/range", response_model=list[DaySlotOut])
+def add_day_range(
+    doctor_id: str,
+    payload: AddDayRangeIn,
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_approved_doctor),
+):
+    require_provider_self(current, DOCTOR_ROLE, doctor_id)
+    _require_doctor(db, doctor_id)
+    try:
+        entries = schedule_service.add_day_range(
+            db,
+            doctor_id,
+            payload.date,
+            payload.from_time,
+            payload.to_time,
+            payload.step_minutes,
+            replace=payload.replace,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    logger.info(
+        "Doctor %s added range %s-%s on %s (%s slots)",
+        doctor_id,
+        payload.from_time,
+        payload.to_time,
+        payload.date,
+        len(entries),
+    )
+    return [DaySlotOut(**e) for e in entries]
 
 
 @router.patch("/{doctor_id}/schedule/day/status", status_code=status.HTTP_204_NO_CONTENT)

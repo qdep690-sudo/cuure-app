@@ -1,5 +1,4 @@
 import * as Location from "expo-location";
-import { checkServiceability } from "../services/nearbyProvidersApi";
 import { reverseGeocodeGoogle, type ResolvedPlace } from "../services/googlePlacesApi";
 import { logger } from "./logger";
 
@@ -161,48 +160,4 @@ export async function requestCurrentLocation(timeoutMs = 15000): Promise<Locatio
   }
 }
 
-export const NOT_SERVING_MESSAGE =
-  "We are not serving in this area yet. Please select a nearby serviceable location.";
-
-export type ServiceabilityOutcome =
-  | { status: "serviceable" }
-  | { status: "not_serviceable"; message: string }
-  | { status: "error"; message: string };
-
-/**
- * Ask the Cuure backend whether this location is serviceable.
- * This is location-only — it never depends on whether a provider is currently available.
- */
-const SOURCE_LOG_LABEL: Record<NonNullable<GeoPoint["source"]>, string> = {
-  google: "google_places",
-  gps: "current_location",
-};
-
-export async function checkLocationServiceability(point: GeoPoint): Promise<ServiceabilityOutcome> {
-  if (typeof point.lat !== "number" || typeof point.lng !== "number") {
-    return { status: "error", message: "Please pick a location from the suggestions." };
-  }
-  const sourceLabel = point.source ? SOURCE_LOG_LABEL[point.source] : "unknown";
-  logger.info("LOCATION", `source=${sourceLabel} lat=${point.lat} lng=${point.lng}`);
-  try {
-    const res = await checkServiceability({
-      lat: point.lat,
-      lng: point.lng,
-      address: point.formattedAddress ?? point.label,
-      placeId: point.placeId,
-      locality: point.locality,
-      city: point.city,
-      pincode: point.pincode,
-      source: sourceLabel,
-    });
-    logger.info(
-      "SERVICEABILITY",
-      `source=${sourceLabel} zone=${res.zone ?? "-"} result=${res.serviceable ? "serviceable" : "not_serviceable"}`,
-      { lat: point.lat, lng: point.lng }
-    );
-    return res.serviceable ? { status: "serviceable" } : { status: "not_serviceable", message: NOT_SERVING_MESSAGE };
-  } catch (e: any) {
-    logger.error("SERVICEABILITY", `Check failed: ${e?.message ?? e}`);
-    return { status: "error", message: "Unable to verify this location right now. Please try again." };
-  }
-}
+export * from "./serviceability";

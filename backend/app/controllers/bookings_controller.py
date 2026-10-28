@@ -5,13 +5,15 @@ from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.auth import ADMIN_ROLE, PATIENT_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_approved_doctor, get_current_provider, get_optional_current_provider, get_optional_current_admin, require_provider_self
+from app.core.config import settings
 from app.core.doctor_verification import is_approved, require_approved_doctor
 from app.core.logging_config import get_logger
 from app.core.timeutils import ensure_not_past_date
-from app.services import schedule_service
+from app.services import availability_matching, schedule_service, service_zones
 from ..db.database import get_db
 from ..models.doctor import Doctor
 from ..models.patient import Patient
@@ -21,6 +23,8 @@ from ..schemas.Appointment import (
     AppointmentRequestCreate,
     AppointmentRequestOut,
     AppointmentUpdate,
+    FindAvailabilityRequest,
+    FindAvailabilityResponse,
 )
 from ..services.mailer import send_booking_confirmation_emails
 
@@ -141,6 +145,57 @@ def _slot_is_free(
     return existing is None
 
 
+def _enforce_booking_location(payload: AppointmentRequestCreate) -> None:
+    """Backend is authoritative for serviceability: a booking carrying a location must be inside a zone.
+
+    Coordinates that are present but unusable are rejected, not ignored. A booking with no
+    coordinates at all is only refused when REQUIRE_BOOKING_LOCATION is on (off by default so
+    existing clients without a location picker keep working until that is decided).
+    """
+    raw_lat = (payload.location_lat or "").strip()
+    raw_lng = (payload.location_lng or "").strip()
+    if not raw_lat and not raw_lng:
+        if settings.REQUIRE_BOOKING_LOCATION:
+            raise HTTPException(status_code=400, detail="Please select your location to book.")
+        return
+    try:
+        result = service_zones.evaluate_serviceability(raw_lat, raw_lng)
+    except service_zones.CoordinateError as exc:
+        raise HTTPException(status_code=400, detail=f"Please select a valid location. ({exc})")
+    except service_zones.ServiceZoneConfigError:
+        logger.exception("Serviceability configuration unusable during booking")
+        raise HTTPException(status_code=503, detail="We couldn't verify this location right now. Please try again.")
+    if not result.serviceable:
+        raise HTTPException(status_code=400, detail="We are not serving in this area yet.")
+
+
+@router.post("/bookings/find-availability", response_model=FindAvailabilityResponse)
+def find_availability(
+    payload: FindAvailabilityRequest,
+    db: Session = Depends(get_db),
+):
+    """Cross-doctor availability search for a patient-requested date/time/location.
+
+    Public and unauthenticated, same as /doctors/{id}/available-slots and
+    /providers/by-area — a patient may search before logging in.
+    """
+    try:
+        result = availability_matching.find_availability(
+            db,
+            target_date=payload.date,
+            requested_time=payload.requested_time,
+            lat=payload.latitude,
+            lng=payload.longitude,
+            doctor_id=payload.doctor_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except service_zones.ServiceZoneConfigError:
+        logger.exception("Serviceability configuration unusable during find-availability")
+        raise HTTPException(status_code=503, detail="We couldn't verify this location right now. Please try again.")
+    return result
+
+
 @router.post(
     "/bookings",
     response_model=AppointmentRequestOut,
@@ -169,6 +224,7 @@ def create_booking(
         raise HTTPException(status_code=400, detail="This doctor is not available for booking")
 
     ensure_not_past_date(payload.date)
+    _enforce_booking_location(payload)
 
     if not _slot_within_doctor_availability(db, payload.doctor_id, payload.date, payload.slot):
         logger.warning(
@@ -221,7 +277,17 @@ def create_booking(
         location_label=(payload.location_label or "").strip(),
     )
     db.add(booking)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        logger.warning(
+            "Booking failed - concurrent slot conflict doctor=%s date=%s slot=%s",
+            payload.doctor_id,
+            payload.date,
+            payload.slot,
+        )
+        raise HTTPException(status_code=409, detail="This slot is already booked")
     booking = _load_booking(db, booking.id)
 
     symptoms = (payload.symptoms or "").strip()
@@ -511,7 +577,12 @@ def update_booking(
     if payload.reschedule_notice is not None:
         booking.reschedule_notice = payload.reschedule_notice.strip()
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        logger.warning("Update booking failed - concurrent slot conflict id=%s", booking_id)
+        raise HTTPException(status_code=409, detail="That slot is already booked")
     booking = _load_booking(db, booking_id)
     return _to_booking_out(booking)
 

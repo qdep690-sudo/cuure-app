@@ -23,6 +23,7 @@ import {
   type NearbyProviderFilter,
 } from "../services/nearbyProvidersApi";
 import {
+  NOT_SERVING_MESSAGE,
   checkLocationServiceability,
   requestCurrentLocation,
   type GeoPoint,
@@ -81,7 +82,7 @@ function StarRating({ value, count }: { value: number; count: number }) {
           key={i}
           name={i < full ? "star" : "star-outline"}
           size={14}
-          color="#F59E0B"
+          color={colors.warning}
         />
       ))}
       <Text style={styles.ratingLabel}>
@@ -253,16 +254,16 @@ const NearbyProvidersScreen = () => {
         lat: origin.lat,
         lng: origin.lng,
       });
-      const areaText = [origin.locality, origin.city].filter(Boolean).join(" ") || origin.label;
-      let res = await fetchProvidersByArea({
-        location: areaText,
-        lat: origin.lat,
-        lng: origin.lng,
-        providerType: type,
-      });
-      // Text didn't match a service area (e.g. a street address) — match by coordinates instead.
-      if (!res.area_recognized && origin.lat !== undefined && origin.lng !== undefined) {
-        res = await fetchProvidersByArea({ lat: origin.lat, lng: origin.lng, providerType: type });
+      if (origin.lat === undefined || origin.lng === undefined) {
+        setError("Please pick a location from the suggestions.");
+        setProviders([]);
+        return;
+      }
+      const res = await fetchProvidersByArea({ lat: origin.lat, lng: origin.lng, providerType: type });
+      if (res.serviceable === false) {
+        setError(res.message || NOT_SERVING_MESSAGE);
+        setProviders([]);
+        return;
       }
       logger.info("PROVIDERS", `available provider count=${res.area_recognized ? res.count : 0}`, {
         matchedArea: res.matched_area,

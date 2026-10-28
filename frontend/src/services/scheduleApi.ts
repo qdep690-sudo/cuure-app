@@ -120,6 +120,22 @@ export const addDaySlot = async (
   });
 };
 
+export const addDayRange = async (
+  doctorId: string,
+  date: string,
+  fromTime: string,
+  toTime: string,
+  accessToken: string,
+  stepMinutes = 30,
+  replace = false
+): Promise<DaySlot[]> => {
+  const body = await request(`/doctors/${encodeURIComponent(doctorId)}/schedule/day/range`, accessToken, {
+    method: "POST",
+    body: JSON.stringify({ date, from_time: fromTime, to_time: toTime, step_minutes: stepMinutes, replace }),
+  });
+  return Array.isArray(body) ? body : [];
+};
+
 export const setDaySlotStatus = async (
   doctorId: string,
   date: string,

@@ -23,7 +23,7 @@ import DoctorCard from "../components/DoctorCard";
 import LocationPickerModal from "../components/common/LocationPickerModal";
 import TimeSlotsGrid, { TimeSlot } from "../components/TimeSlot";
 import type { Doctor } from "../data/doctors";
-import { getAvailableSlots } from "../services/bookingApi";
+import { findAvailability, getAvailableSlots, FindAvailabilityResponse } from "../services/bookingApi";
 import { API_ROOT_URL } from "../services/apiConfig";
 import type { GeoPoint } from "../utils/location";
 import { colors, radii } from "../styles/colors";
@@ -44,6 +44,12 @@ const getDateLabel = (date: Date) => {
   const day = date.toLocaleDateString("en-US", { weekday: "short" });
   const dayNum = date.getDate();
   return { day, dayNum, key: toDateKey(date) };
+};
+
+const formatAltDate = (dateKey: string) => {
+  const d = new Date(`${dateKey}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return dateKey;
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 };
 
 const buildUpcomingDates = () => {
@@ -82,6 +88,7 @@ type TabParamList = {
 
 const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScreenProps) => {
   const layout = useResponsive();
+  const split = layout.isMdUp || (layout.isShort && layout.isSmUp);
   const tabNavigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
 
   const goHome = () => {
@@ -111,11 +118,12 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
   const [availableSlots, setAvailableSlots] = useState<TimeSlot[]>([]);
   const [activeDoctor, setActiveDoctor] = useState<Doctor | null>(route?.params?.doctor ?? null);
   const [suggestionModalOpen, setSuggestionModalOpen] = useState(false);
-  const [suggestedDoctors, setSuggestedDoctors] = useState<Doctor[]>([]);
-  const [customSlotLabel, setCustomSlotLabel] = useState("");
+  const [matchResult, setMatchResult] = useState<FindAvailabilityResponse | null>(null);
+  const [matching, setMatching] = useState(false);
   const [pickedLocation, setPickedLocation] = useState<GeoPoint | null>(null);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
-  const pendingBookingRef = useRef<{ slot: TimeSlot; doctor: Doctor } | null>(null);
+  const pendingBookingRef = useRef<{ slot: TimeSlot; doctor: Doctor; dateKey: string } | null>(null);
+  const pendingCustomTimeRef = useRef<string | null>(null);
   const location = route?.params?.location ?? pickedLocation ?? undefined;
 
   const scrollRef = useRef<ScrollView>(null);
@@ -160,91 +168,87 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
     return `${String(hh).padStart(2, "0")}:${mm} ${match[3]}`;
   };
 
-  const toMinutesFrom12h = (label: string): number | null => {
-    const match = label.match(/^(\d{1,2}):(\d{2})\s?(AM|PM)$/i);
-    if (!match) return null;
-    let hour = Number(match[1]) % 12;
-    const minute = Number(match[2]);
-    const isPM = match[3].toUpperCase() === "PM";
-    if (isPM) hour += 12;
-    return hour * 60 + minute;
-  };
+  const findDoctorInList = (doctorId: string): Doctor | undefined =>
+    (doctors as any[]).find((d) => d?.id === doctorId) as Doctor | undefined;
 
-  const toMinutesFrom24h = (label: string): number | null => {
-    const match = label.match(/^(\d{2}):(\d{2})(?::\d{2})?$/);
-    if (!match) return null;
-    const hour = Number(match[1]);
-    const minute = Number(match[2]);
-    return hour * 60 + minute;
+  const runAvailabilitySearch = async (normalized: string, point: GeoPoint) => {
+    if (point.lat == null || point.lng == null) {
+      notify("Location required", "Please pick a location before searching for a time.");
+      return;
+    }
+    setMatching(true);
+    try {
+      const result = await findAvailability({
+        date: selectedDateKey,
+        requestedTime: normalized,
+        latitude: point.lat,
+        longitude: point.lng,
+        doctorId: selectedDoctor?.id,
+      });
+
+      if (!result.serviceable) {
+        notify("Not serviceable", result.message || "We are not serving in this area yet.");
+        return;
+      }
+
+      if (result.preferred_doctor_status === "available" && selectedDoctor) {
+        goToBooking(
+          { id: result.requested_time, label: result.requested_time, available: true },
+          selectedDoctor
+        );
+        return;
+      }
+
+      if (
+        result.preferred_doctor_status !== "unavailable" &&
+        result.available_doctors.length === 0 &&
+        result.alternatives.length === 0
+      ) {
+        notify("No availability", result.message || `${normalized} is unavailable in your area.`);
+        return;
+      }
+
+      setMatchResult(result);
+      setSuggestionModalOpen(true);
+    } catch (error: any) {
+      notify("Search failed", error?.message ?? "Could not search availability.");
+    } finally {
+      setMatching(false);
+    }
   };
 
   const applyCustomSlot = async (value: string) => {
-    if (!selectedDoctor) return;
     const normalized = normalizeSlotLabel(value);
     if (!normalized) {
       notify("Invalid time format", "Use time like 10:00 AM.");
       return;
     }
 
-    const matched = availableSlots.find((slot) => slot.label === normalized);
-    if (!matched) {
-      setCustomSlotLabel(normalized);
-      const customMinutes = toMinutesFrom12h(normalized);
-      const candidates = customMinutes === null
-        ? []
-        : (doctors as any[])
-            .filter((doc) => doc?.id !== selectedDoctor.id)
-            .filter((doc) => {
-              const from = toMinutesFrom24h(String(doc?.available_from ?? ""));
-              const to = toMinutesFrom24h(String(doc?.available_to ?? ""));
-              if (from === null || to === null) return false;
-              return customMinutes >= from && customMinutes < to;
-            });
-
-      const customSlotMinutes = toMinutesFrom12h(normalized);
-
-      // Keep only doctors whose live available-slots still include this time.
-      const withBookingStatus = await Promise.all(
-        candidates.map(async (doc) => {
-          try {
-            const url = `${API_ROOT_URL}/api/doctors/${encodeURIComponent(doc.id)}/available-slots?date=${encodeURIComponent(selectedDateKey)}`;
-            const res = await fetch(url);
-            if (!res.ok) {
-              return { doc, blocked: true };
-            }
-            const payload = await res.json();
-            const available = Array.isArray(payload?.slots) ? payload.slots : [];
-            const slotStillOpen = available.some(
-              (slot: string) => toMinutesFrom12h(String(slot ?? "")) === customSlotMinutes
-            );
-            return { doc, blocked: !slotStillOpen };
-          } catch {
-            // If availability check fails, do not suggest to avoid false positives.
-            return { doc, blocked: true };
-          }
-        })
-      );
-
-      const suggested = withBookingStatus
-        .filter((item) => !item.blocked)
-        .map((item) => item.doc)
-        .slice(0, 6);
-      setSuggestedDoctors(suggested);
-      const suggestedNames = suggested.map((doc) => doc?.name).slice(0, 5);
-
-      notify(
-        "Doctor unavailable",
-        suggestedNames.length
-          ? `This doctor is not available at ${normalized}.`
-          : `This doctor is not available at ${normalized}.`
-      );
-      if (suggested.length) {
-        setTimeout(() => setSuggestionModalOpen(true), 50);
+    if (selectedDoctor) {
+      const matched = availableSlots.find((slot) => slot.label === normalized);
+      if (matched) {
+        setSelectedSlot(matched);
+        return;
       }
+    }
+
+    if (!location) {
+      pendingCustomTimeRef.current = normalized;
+      setLocationModalOpen(true);
       return;
     }
 
-    setSelectedSlot(matched);
+    await runAvailabilitySearch(normalized, location);
+  };
+
+  const bookMatchedSlot = (doctorId: string, slotLabel: string, dateKey: string = selectedDateKey) => {
+    const doc = findDoctorInList(doctorId);
+    if (!doc) {
+      notify("Doctor unavailable", "Could not load this doctor's details. Please try again.");
+      return;
+    }
+    setSuggestionModalOpen(false);
+    goToBooking({ id: slotLabel, label: slotLabel, available: true }, doc, dateKey);
   };
 
   useEffect(() => {
@@ -338,21 +342,21 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
 
   const canBook = !!selectedDoctor && !!selectedSlot;
 
-  const goToBooking = (slot: TimeSlot, doctor: Doctor = selectedDoctor!) => {
+  const goToBooking = (slot: TimeSlot, doctor: Doctor = selectedDoctor!, dateKey: string = selectedDateKey) => {
     if (!doctor || !slot) return;
     setSelectedSlot(slot);
 
     if (!location) {
       logger.info("booking", `Location required before booking doctor=${doctor.id}`);
-      pendingBookingRef.current = { slot, doctor };
+      pendingBookingRef.current = { slot, doctor, dateKey };
       setLocationModalOpen(true);
       return;
     }
 
-    logger.info("booking", `Continue to booking doctor=${doctor.id} date=${selectedDateKey} slot=${slot.label}`);
+    logger.info("booking", `Continue to booking doctor=${doctor.id} date=${dateKey} slot=${slot.label}`);
     navigation.navigate("Booking", {
       doctor,
-      dateKey: selectedDateKey,
+      dateKey,
       slotLabel: slot.label,
       mode,
       location,
@@ -362,12 +366,20 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
   const onLocationConfirmed = (point: GeoPoint) => {
     setPickedLocation(point);
     setLocationModalOpen(false);
+
+    const pendingCustomTime = pendingCustomTimeRef.current;
+    pendingCustomTimeRef.current = null;
+    if (pendingCustomTime) {
+      runAvailabilitySearch(pendingCustomTime, point);
+      return;
+    }
+
     const pending = pendingBookingRef.current;
     pendingBookingRef.current = null;
     if (pending) {
       navigation.navigate("Booking", {
         doctor: pending.doctor,
-        dateKey: selectedDateKey,
+        dateKey: pending.dateKey,
         slotLabel: pending.slot.label,
         mode,
         location: point,
@@ -375,7 +387,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
     }
   };
 
-  const hero = (
+  const hero = layout.isShort ? null : (
     <View style={styles.hero}>
       <View style={styles.heroGlow} />
       <View style={styles.heroIcon}>
@@ -412,55 +424,67 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
           slotSectionY.current = e.nativeEvent.layout.y;
         }}
       >
+        {selectedDoctor && !split && (
+          <View style={styles.selectedDoctorBlock}>
+            <DoctorCard doctor={selectedDoctor} showAvailabilityButton={false} />
+          </View>
+        )}
+        <CustomTimeSlotPicker onApply={applyCustomSlot} disabled={loadingSlots || matching} />
         {!selectedDoctor ? (
           <View style={styles.feedbackBox}>
             <MaterialCommunityIcons name="stethoscope" size={28} color={colors.primary} />
-            <Text style={styles.feedbackText}>Open a doctor card and tap Check availability first.</Text>
+            <Text style={styles.feedbackText}>
+              {matching
+                ? "Searching for available doctors…"
+                : "Pick a custom time above to find any nearby doctor, or open a doctor card to see their exact schedule."}
+            </Text>
+          </View>
+        ) : loadingSlots ? (
+          <View style={styles.feedbackBox}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={styles.feedbackText}>Loading available slots...</Text>
+          </View>
+        ) : slotError ? (
+          <View style={styles.feedbackBox}>
+            <Text style={styles.feedbackText}>{slotError}</Text>
+          </View>
+        ) : availableSlots.length === 0 ? (
+          <View style={styles.feedbackBox}>
+            <MaterialCommunityIcons name="calendar-remove" size={28} color={colors.textMuted} />
+            <Text style={styles.feedbackText}>No slots available for this date.</Text>
           </View>
         ) : (
-          <>
-            {!layout.isMdUp && (
-              <View style={styles.selectedDoctorBlock}>
-                <DoctorCard doctor={selectedDoctor} showAvailabilityButton={false} />
-              </View>
-            )}
-            <CustomTimeSlotPicker onApply={applyCustomSlot} disabled={loadingSlots} />
-            {loadingSlots ? (
-              <View style={styles.feedbackBox}>
-                <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.feedbackText}>Loading available slots...</Text>
-              </View>
-            ) : slotError ? (
-              <View style={styles.feedbackBox}>
-                <Text style={styles.feedbackText}>{slotError}</Text>
-              </View>
-            ) : availableSlots.length === 0 ? (
-              <View style={styles.feedbackBox}>
-                <MaterialCommunityIcons name="calendar-remove" size={28} color={colors.textMuted} />
-                <Text style={styles.feedbackText}>No slots available for this date.</Text>
-              </View>
-            ) : (
-              <TimeSlotsGrid
-                slots={availableSlots}
-                selectedSlotId={selectedSlot?.id ?? null}
-                onSelectSlot={(slot) => {
-                  if (!slot || !selectedDoctor) {
-                    setSelectedSlot(null);
-                    return;
-                  }
-                  goToBooking(slot, selectedDoctor);
-                }}
-              />
-            )}
-          </>
+          <TimeSlotsGrid
+            slots={availableSlots}
+            selectedSlotId={selectedSlot?.id ?? null}
+            onSelectSlot={(slot) => {
+              if (!slot || !selectedDoctor) {
+                setSelectedSlot(null);
+                return;
+              }
+              goToBooking(slot, selectedDoctor);
+            }}
+          />
         )}
       </View>
     </>
   );
 
   const bottomBar = (
-    <View style={[styles.bottomBar, layout.isMdUp && styles.bottomBarDesktop]}>
-      <View style={[styles.selectionRow, canBook && styles.selectionRowReady]}>
+    <View
+      style={[
+        styles.bottomBar,
+        split && styles.bottomBarDesktop,
+        layout.isShort && !split && styles.bottomBarShort,
+      ]}
+    >
+      <View
+        style={[
+          styles.selectionRow,
+          canBook && styles.selectionRowReady,
+          layout.isShort && !split && { flex: 1, marginBottom: 0 },
+        ]}
+      >
         <MaterialCommunityIcons
           name={canBook ? "check-circle" : "information-outline"}
           size={16}
@@ -471,7 +495,11 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
         </Text>
       </View>
       <TouchableOpacity
-        style={[styles.bookBtn, !canBook && styles.bookBtnDisabled]}
+        style={[
+          styles.bookBtn,
+          !canBook && styles.bookBtnDisabled,
+          layout.isShort && !split && { paddingHorizontal: 18, paddingVertical: 8, minHeight: 44 },
+        ]}
         disabled={!canBook}
         onPress={() => {
           if (!selectedDoctor || !selectedSlot) return;
@@ -524,7 +552,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
           </TouchableOpacity>
         </View>
 
-        {layout.isMdUp ? (
+        {split ? (
           <View style={styles.split}>
             <View style={styles.splitAside}>
               {hero}
@@ -588,33 +616,99 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
             layout.isMdUp && styles.modalCardDesktop,
           ]}
         >
-          <Text style={styles.modalTitle}>Available doctors at {customSlotLabel}</Text>
+          <Text style={styles.modalTitle}>
+            {matchResult?.preferred_doctor_status === "unavailable"
+              ? `${matchResult.preferred_doctor_name ?? "This doctor"} isn't available at ${matchResult.requested_time}`
+              : matchResult && matchResult.available_doctors.length > 0
+              ? `Available doctors at ${matchResult.requested_time}`
+              : `${matchResult?.requested_time ?? ""} is unavailable in your area`}
+          </Text>
           <ScrollView showsVerticalScrollIndicator={false}>
-            {suggestedDoctors.map((doc) => (
-              <View key={doc.id} style={styles.modalOption}>
-                <View style={styles.modalDocInfo}>
-                  <Text style={styles.modalOptionText}>{formatDoctorName(doc.name)}</Text>
-                  <Text style={styles.modalOptionSub}>
-                    {(doc as any).specialization ?? (doc as any).specialty ?? "Doctor"}
-                  </Text>
+            {matchResult?.preferred_doctor_status === "unavailable" ? (
+              <>
+                <Text style={styles.modalSectionLabel}>
+                  Other doctors available at {matchResult.requested_time}
+                </Text>
+                {matchResult.available_doctors.length === 0 ? (
+                  <Text style={styles.modalOptionSub}>No other doctors available at this time.</Text>
+                ) : (
+                  matchResult.available_doctors.map((d) => (
+                    <View key={d.doctor_id} style={styles.modalOption}>
+                      <View style={styles.modalDocInfo}>
+                        <Text style={styles.modalOptionText}>{formatDoctorName(d.name)}</Text>
+                        <Text style={styles.modalOptionSub}>
+                          {d.specialization || "Doctor"} · {d.distance_km.toFixed(1)} km
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.bookNowBtn}
+                        onPress={() => bookMatchedSlot(d.doctor_id, d.available_at)}
+                      >
+                        <Text style={styles.bookNowText}>Book now</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))
+                )}
+
+                <Text style={styles.modalSectionLabel}>
+                  Next available with {matchResult.preferred_doctor_name}
+                </Text>
+                {matchResult.next_available_for_preferred_doctor.length === 0 ? (
+                  <Text style={styles.modalOptionSub}>No later slots found in the next few days.</Text>
+                ) : (
+                  matchResult.next_available_for_preferred_doctor.map((a, idx) => (
+                    <View key={`${a.doctor_id}-${a.date}-${a.time}-${idx}`} style={styles.modalOption}>
+                      <View style={styles.modalDocInfo}>
+                        <Text style={styles.modalOptionText}>{a.time}</Text>
+                        <Text style={styles.modalOptionSub}>{formatAltDate(a.date)}</Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.bookNowBtn}
+                        onPress={() => bookMatchedSlot(a.doctor_id, a.time, a.date)}
+                      >
+                        <Text style={styles.bookNowText}>Book now</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))
+                )}
+              </>
+            ) : matchResult && matchResult.available_doctors.length > 0 ? (
+              matchResult.available_doctors.map((d) => (
+                <View key={d.doctor_id} style={styles.modalOption}>
+                  <View style={styles.modalDocInfo}>
+                    <Text style={styles.modalOptionText}>{formatDoctorName(d.name)}</Text>
+                    <Text style={styles.modalOptionSub}>
+                      {d.specialization || "Doctor"} · {d.distance_km.toFixed(1)} km
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.bookNowBtn}
+                    onPress={() => bookMatchedSlot(d.doctor_id, d.available_at)}
+                  >
+                    <Text style={styles.bookNowText}>Book now</Text>
+                  </TouchableOpacity>
                 </View>
-                <TouchableOpacity
-                  style={styles.bookNowBtn}
-                  onPress={() => {
-                    setSuggestionModalOpen(false);
-                    navigation.navigate("Booking", {
-                      doctor: doc,
-                      dateKey: selectedDateKey,
-                      slotLabel: customSlotLabel,
-                      mode,
-                      location,
-                    });
-                  }}
-                >
-                  <Text style={styles.bookNowText}>Book now</Text>
-                </TouchableOpacity>
-              </View>
-            ))}
+              ))
+            ) : (
+              (matchResult?.alternatives ?? []).map((a, idx) => (
+                <View key={`${a.doctor_id}-${a.date}-${a.time}-${idx}`} style={styles.modalOption}>
+                  <View style={styles.modalDocInfo}>
+                    <Text style={styles.modalOptionText}>
+                      {formatDoctorName(a.name)} · {a.time}
+                    </Text>
+                    <Text style={styles.modalOptionSub}>
+                      {formatAltDate(a.date)} · {a.distance_km.toFixed(1)} km
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.bookNowBtn}
+                    onPress={() => bookMatchedSlot(a.doctor_id, a.time, a.date)}
+                  >
+                    <Text style={styles.bookNowText}>Book now</Text>
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
           </ScrollView>
         </View>
       </Modal>
@@ -624,6 +718,7 @@ const DoctorAvailabilityScreen = ({ route, navigation }: DoctorAvailabilityScree
         onClose={() => {
           setLocationModalOpen(false);
           pendingBookingRef.current = null;
+          pendingCustomTimeRef.current = null;
         }}
         onConfirm={onLocationConfirmed}
         providerType="doctor"
@@ -644,12 +739,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: 4,
     marginBottom: 8,
-    gap: 4,
+    gap: 10,
   },
   backIcon: {
     margin: 0,
     backgroundColor: colors.card,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   pageTitle: {
     fontWeight: "700",
@@ -688,7 +785,7 @@ const styles = StyleSheet.create({
     minWidth: 280,
     maxWidth: 400,
     gap: 14,
-    justifyContent: "space-between",
+    justifyContent: "flex-start",
   },
   splitMain: {
     flex: 7,
@@ -774,6 +871,13 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  bottomBarShort: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
   bottomBarDesktop: {
     borderRadius: radii.xl,
     borderWidth: 1,
@@ -838,6 +942,14 @@ const styles = StyleSheet.create({
       : {}),
   },
   modalTitle: { fontSize: 16, fontWeight: "700", color: colors.text, marginBottom: 10 },
+  modalSectionLabel: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    marginTop: 14,
+    marginBottom: 4,
+  },
   modalOption: {
     flexDirection: "row",
     alignItems: "center",

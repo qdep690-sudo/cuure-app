@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, radii } from "../styles/colors";
+import { GROUP_META, GROUP_ORDER, getGroupTitle as getGroupTitleForLabel } from "../utils/scheduleGroups";
 
 export type TimeSlot = {
   id: string;
@@ -25,44 +26,18 @@ type Props = {
 
 const INITIAL_VISIBLE = 6;
 
-const GROUP_META: Record<
-  string,
-  { icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"]; accent: string; accentSoft: string }
-> = {
-  Morning: { icon: "weather-sunny", accent: "#D97706", accentSoft: "#FFF7ED" },
-  Afternoon: { icon: "weather-partly-cloudy", accent: colors.sky, accentSoft: colors.skySoft },
-  Evening: { icon: "weather-night", accent: colors.primary, accentSoft: colors.primarySoft },
-};
-
-const parseHour = (label: string): number => {
-  const match = label.match(/^(\d{1,2}):\d{2}\s?(AM|PM)$/i);
-  if (!match) return 0;
-  const hour = Number(match[1]) % 12;
-  const isPM = match[2].toUpperCase() === "PM";
-  return hour + (isPM ? 12 : 0);
-};
-
-const getGroupTitle = (slot: TimeSlot): string => {
-  const hour24 = parseHour(slot.label);
-  if (hour24 < 12) return "Morning";
-  if (hour24 < 17) return "Afternoon";
-  return "Evening";
-};
-
 const TimeSlotsGrid = ({ slots, selectedSlotId, onSelectSlot }: Props) => {
   const groups = useMemo(() => {
     const grouped: Record<string, SlotGroup> = {};
     slots.forEach((slot) => {
-      const title = getGroupTitle(slot);
+      const title = getGroupTitleForLabel(slot.label);
       const meta = GROUP_META[title];
       if (!grouped[title]) {
         grouped[title] = { title, ...meta, slots: [] };
       }
       grouped[title].slots.push(slot);
     });
-    return ["Morning", "Afternoon", "Evening"]
-      .map((title) => grouped[title])
-      .filter(Boolean) as SlotGroup[];
+    return GROUP_ORDER.map((title) => grouped[title]).filter(Boolean) as SlotGroup[];
   }, [slots]);
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});

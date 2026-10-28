@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +19,8 @@ import { getAvailableSlots, updateBooking } from "../services/bookingApi";
 import { API_ROOT_URL } from "../services/apiConfig";
 import { colors, radii } from "../styles/colors";
 import { useSession } from "../context/SessionContext";
+import { useResponsive, contentMaxWidth } from "../styles/responsive";
+import { notify } from "../utils/notify";
 import { formatDoctorName } from "../utils/doctorName";
 
 const DAYS_TO_SHOW = 14;
@@ -32,10 +32,16 @@ type DoctorRow = {
   fee?: number;
 };
 
+// Local calendar date (toISOString() would shift the day for IST mornings).
+const toLocalKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate()
+  ).padStart(2, "0")}`;
+
 const getDateLabel = (date: Date) => {
   const day = date.toLocaleDateString("en-US", { weekday: "short" });
   const dayNum = date.getDate();
-  return { day, dayNum, key: date.toISOString().split("T")[0] };
+  return { day, dayNum, key: toLocalKey(date) };
 };
 
 const buildUpcomingDates = () => {
@@ -47,17 +53,13 @@ const buildUpcomingDates = () => {
   });
 };
 
-const notify = (title: string, message: string) => {
-  if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);
-  else Alert.alert(title, message);
-};
-
 export default function RescheduleScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<HomeStackParamList, "Reschedule">>();
   const route = useRoute<RouteProp<HomeStackParamList, "Reschedule">>();
   const booking = route.params.booking as PatientBooking;
   const { session } = useSession();
+  const layout = useResponsive();
 
   const dates = useMemo(() => buildUpcomingDates(), []);
   const initialDate =
@@ -165,7 +167,13 @@ export default function RescheduleScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { maxWidth: contentMaxWidth.md, width: "100%", alignSelf: "center", paddingHorizontal: layout.pad },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={styles.kicker}>Edit appointment</Text>
         <Text style={styles.title}>Reschedule</Text>
         <Text style={styles.subtitle}>
@@ -190,7 +198,13 @@ export default function RescheduleScreen() {
                 <Pressable
                   key={doc.id}
                   onPress={() => setDoctorId(doc.id)}
-                  style={[styles.doctorChip, active && styles.doctorChipActive]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={[
+                    styles.doctorChip,
+                    layout.isSmUp && styles.doctorChipWide,
+                    active && styles.doctorChipActive,
+                  ]}
                 >
                   <Text
                     style={[styles.doctorName, active && styles.doctorNameActive]}
@@ -213,14 +227,16 @@ export default function RescheduleScreen() {
         )}
 
         <Text style={styles.section}>Mode</Text>
-        <ConsultationModeToggle value={mode} onChange={setMode} />
+        <ConsultationModeToggle value={mode} onChange={setMode} style={styles.flushToggle} />
 
         <Text style={styles.section}>Date</Text>
-        <DateSelector
-          dates={dates}
-          selectedDateKey={dateKey}
-          onSelectDate={(key: string) => setDateKey(key)}
-        />
+        <View style={styles.flushDates}>
+          <DateSelector
+            dates={dates}
+            selectedDateKey={dateKey}
+            onSelectDate={(key: string) => setDateKey(key)}
+          />
+        </View>
 
         <Text style={styles.section}>Time slot</Text>
         {loadingSlots ? (
@@ -253,20 +269,22 @@ export default function RescheduleScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Pressable style={styles.cancelBtn} onPress={() => navigation.goBack()} disabled={saving}>
-          <Text style={styles.cancelText}>Back</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.saveBtn, (!slot || saving) && styles.saveBtnDisabled]}
-          onPress={onSave}
-          disabled={!slot || saving}
-        >
-          {saving ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.saveText}>Confirm reschedule</Text>
-          )}
-        </Pressable>
+        <View style={[styles.footerInner, { maxWidth: contentMaxWidth.md, paddingHorizontal: layout.pad }]}>
+          <Pressable style={styles.cancelBtn} onPress={() => navigation.goBack()} disabled={saving}>
+            <Text style={styles.cancelText}>Back</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.saveBtn, (!slot || saving) && styles.saveBtnDisabled]}
+            onPress={onSave}
+            disabled={!slot || saving}
+          >
+            {saving ? (
+              <ActivityIndicator color={colors.white} />
+            ) : (
+              <Text style={styles.saveText}>Confirm reschedule</Text>
+            )}
+          </Pressable>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -274,7 +292,9 @@ export default function RescheduleScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  scroll: { padding: 20, paddingBottom: 32 },
+  scroll: { paddingTop: 20, paddingBottom: 32 },
+  flushToggle: { marginHorizontal: 0, marginTop: 0 },
+  flushDates: { marginLeft: -8, marginRight: -16 },
   kicker: {
     color: colors.textMuted,
     fontWeight: "700",
@@ -311,7 +331,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.textMuted,
   },
-  doctorList: { gap: 8 },
+  doctorList: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   doctorChip: {
     backgroundColor: colors.card,
     borderWidth: 1,
@@ -320,6 +340,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
+  doctorChipWide: { flexBasis: "48.8%", flexGrow: 1 },
   doctorChipActive: {
     borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
@@ -357,14 +378,17 @@ const styles = StyleSheet.create({
   },
   summaryText: { flex: 1, fontSize: 13, color: colors.text, fontWeight: "600", lineHeight: 18 },
   footer: {
-    flexDirection: "row",
-    gap: 10,
-    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 16,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     backgroundColor: colors.card,
+  },
+  footerInner: {
+    flexDirection: "row",
+    gap: 10,
+    width: "100%",
+    alignSelf: "center",
   },
   cancelBtn: {
     flex: 1,
@@ -384,5 +408,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   saveBtnDisabled: { opacity: 0.5 },
-  saveText: { fontWeight: "700", color: "#fff" },
+  saveText: { fontWeight: "700", color: colors.onDark },
 });

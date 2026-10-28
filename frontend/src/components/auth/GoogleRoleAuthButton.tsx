@@ -10,15 +10,21 @@ WebBrowser.maybeCompleteAuthSession();
 
 type Props = {
   roleLabel: string;
+  /** Kept for callers that pick the logo style; the button always renders the multicolor logo. */
+  useMulticolorLogo?: boolean;
   disabled?: boolean;
   requireDoctorLicense?: boolean;
   hasDoctorLicense?: boolean;
-  onSuccess: (payload: {
-    code: string;
-    codeVerifier: string;
-    platform: "web" | "android" | "ios";
-  }) => Promise<void> | void;
+  onSuccess: (payload: GoogleAuthPayload) => Promise<void> | void;
   onError: (message: string) => void;
+};
+
+export type GoogleAuthPayload = {
+  code: string;
+  codeVerifier: string;
+  platform: "web" | "android" | "ios";
+  /** Exactly the redirect URI used for the authorization request (the token exchange must repeat it). */
+  redirectUri: string;
 };
 
 export default function GoogleRoleAuthButton({
@@ -84,11 +90,7 @@ function ConfiguredGoogleButton({
   disabled: boolean;
   requireDoctorLicense: boolean;
   hasDoctorLicense: boolean;
-  onSuccess: (payload: {
-    code: string;
-    codeVerifier: string;
-    platform: "web" | "android" | "ios";
-  }) => Promise<void> | void;
+  onSuccess: (payload: GoogleAuthPayload) => Promise<void> | void;
   onError: (message: string) => void;
   loading: boolean;
   setLoading: (v: boolean) => void;
@@ -109,15 +111,26 @@ function ConfiguredGoogleButton({
     shouldAutoExchangeCode: false,
   });
 
-  useEffect(() => {
-    let cancelled = false;
-    const run = async () => {
-      if (!response) return;
-      if (response.type !== "success") {
-        if (!cancelled) setLoading(false);
-        return;
-      }
+  // Parent callbacks are usually inline lambdas (new identity every render). Keep the latest in
+  // refs so the response effect runs once per response and is never "cancelled" by a re-render —
+  // otherwise errors were swallowed and the button spun forever.
+  const onSuccessRef = useRef(onSuccess);
+  const onErrorRef = useRef(onError);
+  onSuccessRef.current = onSuccess;
+  onErrorRef.current = onError;
 
+  useEffect(() => {
+    if (!response) return;
+    if (response.type !== "success") {
+      setLoading(false);
+      if (response.type === "error") {
+        const reason = response.error?.message || response.params?.error_description || response.params?.error;
+        onErrorRef.current(reason ? `Google sign-in failed: ${reason}` : "Google sign-in failed");
+      }
+      return;
+    }
+
+    const run = async () => {
       try {
         const code = response.params.code;
         const codeVerifier = request?.codeVerifier;
@@ -127,23 +140,21 @@ function ConfiguredGoogleButton({
         if (platform !== "web" && platform !== "android" && platform !== "ios") {
           throw new Error("Google sign-in is not supported on this platform");
         }
+        // Authorization codes are single-use; never exchange the same one twice.
         if (exchangedCodeRef.current === code) return;
-
         exchangedCodeRef.current = code;
 
-        await onSuccess({ code, codeVerifier, platform });
+        await onSuccessRef.current({ code, codeVerifier, platform, redirectUri });
       } catch (e: any) {
-        if (!cancelled) onError(e?.message || "Google authentication failed");
+        onErrorRef.current(e?.message || "Google authentication failed");
       } finally {
-        if (!cancelled) setLoading(false);
+        setLoading(false);
       }
     };
 
     run();
-    return () => {
-      cancelled = true;
-    };
-  }, [response, onSuccess, onError, setLoading]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [response]);
 
   const isDisabled = disabled || loading || !request;
 

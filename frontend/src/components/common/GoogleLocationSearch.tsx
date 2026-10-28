@@ -122,7 +122,12 @@ export default function GoogleLocationSearch({
   };
 
   const onSubmit = () => {
-    if (suggestions.length > 0) void selectSuggestion(suggestions[0]);
+    if (suggestions.length > 0) {
+      void selectSuggestion(suggestions[0]);
+    } else if (query.trim().length >= 2 && !searching) {
+      // Typed text alone has no coordinates; never guess — ask for a real result.
+      setSearchError("We couldn't find that address. Pick a result from the list or use your current location.");
+    }
   };
 
   const trimmed = query.trim();

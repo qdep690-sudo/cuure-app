@@ -3,13 +3,15 @@ import { View, FlatList, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp, NativeStackScreenProps } from "@react-navigation/native-stack";
-import { ActivityIndicator, IconButton, Text } from "react-native-paper";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { IconButton, Text } from "react-native-paper";
 import type { HomeStackParamList } from "../navigation/HomeStackNavigator";
 import { doctorApi, type Doctor } from "../services/api";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 import DoctorCard from "../components/DoctorCard";
 import DoctorDetails from "../components/DoctorDetails";
+import PageHero from "../components/common/PageHero";
+import StateMessage from "../components/common/StateMessage";
 
 type RouteProp = NativeStackScreenProps<HomeStackParamList, "DoctorsBySpecialization">["route"];
 type NavProp = NativeStackNavigationProp<HomeStackParamList>;
@@ -17,7 +19,9 @@ type NavProp = NativeStackNavigationProp<HomeStackParamList>;
 export default function DoctorsBySpecializationScreen() {
   const route = useRoute<RouteProp>();
   const navigation = useNavigation<NavProp>();
+  const layout = useResponsive();
   const { specialization } = route.params;
+  const cols = layout.cardColumns;
 
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,78 +53,75 @@ export default function DoctorsBySpecializationScreen() {
     });
   };
 
+  const goBack = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate("HomeMain");
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.header}>
-        <IconButton
-          icon="arrow-left"
-          size={22}
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          iconColor={colors.text}
-        />
-        <View style={styles.headerText}>
-          <Text variant="titleLarge" style={styles.headerTitle}>
-            {specialization}
-          </Text>
-          {!loading && !error && (
-            <Text variant="bodySmall" style={styles.headerSub}>
-              {doctors.length} doctor{doctors.length !== 1 ? "s" : ""} available
+      <View style={[styles.pageInner, { maxWidth: layout.maxWidth, paddingHorizontal: layout.pad }]}>
+        <View style={styles.header}>
+          <IconButton
+            icon="arrow-left"
+            size={22}
+            onPress={goBack}
+            style={styles.backBtn}
+            iconColor={colors.text}
+            accessibilityLabel="Go back"
+          />
+          <View style={styles.headerText}>
+            <Text variant="titleLarge" style={styles.headerTitle} numberOfLines={1}>
+              {specialization}
             </Text>
-          )}
+            {!loading && !error && (
+              <Text variant="bodySmall" style={styles.headerSub}>
+                {doctors.length} doctor{doctors.length !== 1 ? "s" : ""} available
+              </Text>
+            )}
+          </View>
         </View>
-      </View>
 
-      <View style={styles.hero}>
-        <View style={styles.heroGlow} />
-        <MaterialCommunityIcons name="medical-bag" size={22} color={colors.primary} />
-        <Text variant="bodyMedium" style={styles.heroCopy}>
-          Specialists in {specialization.toLowerCase()} care
-        </Text>
-      </View>
-
-      {loading && (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text variant="bodyMedium" style={styles.hint}>
-            Finding doctors…
-          </Text>
-        </View>
-      )}
-
-      {!loading && error && (
-        <View style={styles.centered}>
-          <Text variant="bodyMedium" style={styles.errorText}>
-            {error}
-          </Text>
-          <IconButton icon="refresh" onPress={fetchDoctors} iconColor={colors.primary} />
-        </View>
-      )}
-
-      {!loading && !error && doctors.length === 0 && (
-        <View style={styles.centered}>
-          <MaterialCommunityIcons name="account-off-outline" size={44} color={colors.gray} />
-          <Text variant="bodyMedium" style={styles.hint}>
-            No doctors found for {specialization}
-          </Text>
-        </View>
-      )}
-
-      {!loading && !error && doctors.length > 0 && (
-        <FlatList
-          data={doctors}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => (
-            <DoctorCard
-              doctor={item}
-              onPress={(doc) => setSelectedDoctor(doc)}
-              onPressAvailability={goAvailability}
-            />
-          )}
+        <PageHero
+          compact
+          icon="medical-bag"
+          title={`${specialization} care`}
+          subtitle={`Specialists in ${specialization.toLowerCase()} care`}
+          style={styles.hero}
         />
-      )}
+
+        {loading ? (
+          <StateMessage kind="loading" message="Finding doctors…" />
+        ) : error ? (
+          <StateMessage kind="error" message={error} onRetry={fetchDoctors} retryLabel="Retry" />
+        ) : doctors.length === 0 ? (
+          <StateMessage
+            kind="empty"
+            icon="account-off-outline"
+            message={`No doctors found for ${specialization}`}
+          />
+        ) : (
+          <FlatList
+            data={doctors}
+            key={`spec-${cols}`}
+            numColumns={cols}
+            columnWrapperStyle={cols > 1 ? styles.columnWrap : undefined}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={[styles.list, cols > 1 && styles.listBleed]}
+            showsVerticalScrollIndicator={false}
+            renderItem={({ item }) => (
+              <View style={[styles.gridCell, cols > 1 && styles.gridCellMulti, cols > 1 && { maxWidth: `${100 / cols}%` }]}>
+                <DoctorCard
+                  doctor={item}
+                  isDesktopLike={layout.isMdUp}
+                  onPress={(doc) => setSelectedDoctor(doc)}
+                  onPressAvailability={goAvailability}
+                />
+              </View>
+            )}
+          />
+        )}
+      </View>
 
       <DoctorDetails
         doctor={selectedDoctor}
@@ -134,55 +135,27 @@ export default function DoctorsBySpecializationScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  pageInner: { flex: 1, width: "100%", alignSelf: "center" },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 8,
-    paddingBottom: 4,
-    gap: 4,
+    paddingTop: 6,
+    gap: 10,
   },
   backBtn: {
     margin: 0,
     backgroundColor: colors.card,
-    borderRadius: 12,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  headerText: { flex: 1, paddingRight: 12 },
+  headerText: { flex: 1 },
   headerTitle: { fontWeight: "700", letterSpacing: -0.3, color: colors.text },
   headerSub: { color: colors.textMuted, marginTop: 2 },
-  hero: {
-    marginHorizontal: 20,
-    marginTop: 8,
-    marginBottom: 12,
-    backgroundColor: colors.secondary,
-    borderRadius: radii.lg,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    overflow: "hidden",
-  },
-  heroGlow: {
-    position: "absolute",
-    right: -20,
-    top: -20,
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.glow,
-  },
-  heroCopy: {
-    color: colors.onDarkMuted,
-    flex: 1,
-  },
-  list: { paddingHorizontal: 20, paddingBottom: 28 },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-    gap: 10,
-  },
-  hint: { color: colors.textMuted, textAlign: "center" },
-  errorText: { color: colors.danger, textAlign: "center" },
+  hero: { marginTop: 12 },
+  columnWrap: { gap: 0 },
+  gridCell: { flex: 1 },
+  gridCellMulti: { paddingHorizontal: 6 },
+  listBleed: { marginHorizontal: -6 },
+  list: { paddingBottom: 130 },
 });

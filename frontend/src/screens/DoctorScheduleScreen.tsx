@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -13,36 +13,38 @@ import { useNavigation } from "@react-navigation/native";
 import { IconButton, Surface, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSession } from "../context/SessionContext";
-import CustomTimeSlotPicker from "../components/CustomTimeSlotPicker";
+import AvailabilityTypeCards, { type AvailabilityCardOption } from "../components/schedule/AvailabilityTypeCards";
+import RangeConfigCard from "../components/schedule/RangeConfigCard";
 import {
-  addDaySlot,
+  addDayRange,
   deleteDaySlot,
   getDaySchedule,
   getMonthSummary,
-  getWeeklySchedule,
-  putWeeklySchedule,
   setDayMode,
   setDaySlotStatus,
   type DayMode,
   type DaySchedule,
   type DaySlot,
   type MonthDateSummary,
-  type WeeklySlot,
 } from "../services/scheduleApi";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
+import { GROUP_META, GROUP_ORDER, type GroupTitle } from "../utils/scheduleGroups";
+import { PRESET_RANGES } from "../utils/timeRange";
 
 const WEEK_DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
-const GROUP_ORDER = ["Morning", "Afternoon", "Evening"];
-const GROUP_META: Record<string, { icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"]; accent: string; accentSoft: string }> = {
-  Morning: { icon: "weather-sunny", accent: "#D97706", accentSoft: "#FFF7ED" },
-  Afternoon: { icon: "weather-partly-cloudy", accent: colors.sky, accentSoft: colors.skySoft },
-  Evening: { icon: "weather-night", accent: colors.primary, accentSoft: colors.primarySoft },
-};
+
+const DAY_CARD_OPTIONS: AvailabilityCardOption[] = [
+  ...PRESET_RANGES.map((p) => ({ id: p.id, label: p.label, icon: p.icon, description: `${p.from} – ${p.to}` })),
+  { id: "custom", label: "Custom Time", icon: "pencil-outline", description: "Choose From → To" },
+];
+
+const EXCLUSIVE_IDS = ["full_day", "custom"];
+const BLOCK_IDS = ["morning", "afternoon", "evening", "night"];
 
 const toDateKey = (date: Date): string => {
   const y = date.getFullYear();
@@ -64,7 +66,6 @@ const startOfToday = (): Date => {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 };
 
-
 const buildMonthGrid = (viewYear: number, viewMonth: number) => {
   const first = new Date(viewYear, viewMonth, 1);
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -77,13 +78,17 @@ const buildMonthGrid = (viewYear: number, viewMonth: number) => {
 };
 
 const groupSlots = (slots: DaySlot[]) => {
-  const grouped: Record<string, DaySlot[]> = { Morning: [], Afternoon: [], Evening: [] };
+  const grouped: Record<string, DaySlot[]> = { Morning: [], Afternoon: [], Evening: [], Night: [] };
   slots.forEach((s) => {
     (grouped[s.group] ??= []).push(s);
   });
-  return GROUP_ORDER.map((title) => ({ title, slots: grouped[title] ?? [] })).filter(
-    (g) => g.slots.length > 0 || true
-  );
+  return GROUP_ORDER.map((title) => ({ title, slots: grouped[title] ?? [] }));
+};
+
+/** Slots within a group are already chronologically ordered by the backend. */
+const rangeLabelForSlots = (slots: DaySlot[]): string | null => {
+  if (slots.length === 0) return null;
+  return slots.length > 1 ? `${slots[0].time} – ${slots[slots.length - 1].time}` : slots[0].time;
 };
 
 const notify = (title: string, message: string) => {
@@ -104,7 +109,6 @@ const confirmAction = (title: string, message: string, onConfirm: () => void) =>
 
 const DAY_MODE_OPTIONS: { id: DayMode; label: string; icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"] }[] = [
   { id: "scheduled", label: "As scheduled", icon: "calendar-check-outline" },
-  { id: "full_busy", label: "Fully busy", icon: "calendar-remove-outline" },
   { id: "leave", label: "Leave", icon: "airplane" },
 ];
 
@@ -112,16 +116,20 @@ export default function DoctorScheduleScreen() {
   const { session } = useSession();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+  const layout = useResponsive();
   const doctorId = session && session.role === "doctor" ? session.id : "";
   const accessToken = session?.accessToken ?? "";
   const scrollViewRef = React.useRef<ScrollView>(null);
 
-  const [view, setView] = useState<"calendar" | "weekly">("calendar");
+  const dateSectionY = useRef(0);
+  const summaryY = useRef(0);
+  const configY = useRef(0);
 
   const today = useMemo(() => startOfToday(), []);
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDateKey, setSelectedDateKey] = useState(() => toDateKey(today));
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
 
   const [monthSummary, setMonthSummary] = useState<Record<string, MonthDateSummary>>({});
   const [monthLoading, setMonthLoading] = useState(false);
@@ -130,10 +138,16 @@ export default function DoctorScheduleScreen() {
   const [dayLoading, setDayLoading] = useState(false);
   const [dayBusy, setDayBusy] = useState(false);
 
-  const [weeklySlots, setWeeklySlots] = useState<WeeklySlot[]>([]);
-  const [weeklyLoading, setWeeklyLoading] = useState(false);
-  const [weeklySaving, setWeeklySaving] = useState(false);
-  const [weeklyDirty, setWeeklyDirty] = useState(false);
+  const scrollToRef = useCallback(
+    (ref: React.MutableRefObject<number>, delay = 120) => {
+      // Side-by-side desktop layout keeps everything in view; only stacked layouts need to scroll.
+      if (layout.isMdUp) return;
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: Math.max(ref.current - 12, 0), animated: true });
+      }, delay);
+    },
+    [layout.isMdUp]
+  );
 
   const loadMonth = useCallback(
     async (year: number, month: number) => {
@@ -159,7 +173,7 @@ export default function DoctorScheduleScreen() {
         const res = await getDaySchedule(doctorId, dateKey, accessToken);
         setDaySchedule(res);
       } catch (e: any) {
-        notify("Couldn't load this date", e?.message ?? "Please try again.");
+        notify("Unable to load schedule", e?.message ?? "Please try again.");
       } finally {
         setDayLoading(false);
       }
@@ -167,36 +181,16 @@ export default function DoctorScheduleScreen() {
     [doctorId, accessToken]
   );
 
-  const loadWeekly = useCallback(async () => {
-    if (!doctorId || !accessToken) return;
-    setWeeklyLoading(true);
-    try {
-      const res = await getWeeklySchedule(doctorId, accessToken);
-      setWeeklySlots(res);
-      setWeeklyDirty(false);
-    } catch (e: any) {
-      notify("Couldn't load weekly schedule", e?.message ?? "Please try again.");
-    } finally {
-      setWeeklyLoading(false);
-    }
-  }, [doctorId, accessToken]);
-
   useEffect(() => {
     loadMonth(viewYear, viewMonth);
   }, [viewYear, viewMonth, loadMonth]);
 
   useEffect(() => {
     loadDay(selectedDateKey);
-    if (Platform.OS === "web" && view === "calendar") {
-      setTimeout(() => {
-        scrollViewRef.current?.scrollTo({ y: 200, animated: true });
-      }, 100);
-    }
-  }, [selectedDateKey, loadDay, view]);
-
-  useEffect(() => {
-    if (view === "weekly") loadWeekly();
-  }, [view, loadWeekly]);
+    setSelectedTypes([]);
+    scrollToRef(dateSectionY, 100);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDateKey, loadDay]);
 
   const refreshAfterDayChange = useCallback(() => {
     loadDay(selectedDateKey);
@@ -226,14 +220,47 @@ export default function DoctorScheduleScreen() {
   const cells = useMemo(() => buildMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
   const selectedAsDate = useMemo(() => parseDateKey(selectedDateKey), [selectedDateKey]);
 
-  const handleAddSlot = async (rawTime: string) => {
-    if (!doctorId) return;
-    try {
-      await addDaySlot(doctorId, selectedDateKey, rawTime, accessToken);
-      refreshAfterDayChange();
-    } catch (e: any) {
-      notify("Couldn't add slot", e?.message ?? "Please try again.");
+  // Morning/Afternoon/Evening/Night can be combined; Full Day and Custom are exclusive.
+  const handleSelectType = (id: string) => {
+    if (EXCLUSIVE_IDS.includes(id)) {
+      setSelectedTypes((prev) => (prev.includes(id) ? [] : [id]));
+      if (id === "custom") scrollToRef(configY, 120);
+      return;
     }
+    setSelectedTypes((prev) => {
+      if (prev.some((p) => EXCLUSIVE_IDS.includes(p))) return prev;
+      return prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id];
+    });
+  };
+
+  /** Saves ranges as the day's whole availability: the first replaces, the rest are added to it. */
+  const saveDayRanges = async (ranges: { from: string; to: string }[]) => {
+    if (!doctorId || ranges.length === 0) return;
+    setDayBusy(true);
+    try {
+      for (let i = 0; i < ranges.length; i++) {
+        await addDayRange(doctorId, selectedDateKey, ranges[i].from, ranges[i].to, accessToken, 30, i === 0);
+      }
+      setSelectedTypes([]);
+      refreshAfterDayChange();
+      notify("Saved", "Schedule saved successfully.");
+      scrollToRef(summaryY, 150);
+    } catch (e: any) {
+      refreshAfterDayChange();
+      notify("Couldn't update availability", e?.message ?? "Please try again.");
+    } finally {
+      setDayBusy(false);
+    }
+  };
+
+  const handleAddDayRange = (from: string, to: string) => saveDayRanges([{ from, to }]);
+
+  const handleApplySelected = () => {
+    const ranges = PRESET_RANGES.filter((p) => selectedTypes.includes(p.id)).map((p) => ({
+      from: p.from,
+      to: p.to,
+    }));
+    saveDayRanges(ranges);
   };
 
   const handleToggleStatus = async (slot: DaySlot) => {
@@ -274,6 +301,7 @@ export default function DoctorScheduleScreen() {
     setDayBusy(true);
     try {
       await setDayMode(doctorId, selectedDateKey, mode, accessToken);
+      setSelectedTypes([]);
       refreshAfterDayChange();
     } catch (e: any) {
       notify(
@@ -285,559 +313,517 @@ export default function DoctorScheduleScreen() {
     }
   };
 
-  const weeklyByWeekday = useMemo(() => {
-    const map: Record<number, WeeklySlot[]> = {};
-    for (let i = 0; i < 7; i++) map[i] = [];
-    weeklySlots.forEach((s) => {
-      (map[s.weekday] ??= []).push(s);
-    });
-    Object.values(map).forEach((list) =>
-      list.sort((a, b) => a.time.localeCompare(b.time, undefined, { numeric: true }))
-    );
-    return map;
-  }, [weeklySlots]);
-
-  const addWeeklySlot = (weekday: number, rawTime: string) => {
-    const trimmed = rawTime.trim();
-    if (!trimmed) return;
-    const exists = weeklyByWeekday[weekday]?.some((s) => s.time === trimmed);
-    if (exists) {
-      notify("Already added", `${trimmed} is already on ${WEEKDAY_NAMES[weekday]}.`);
-      return;
-    }
-    setWeeklySlots((prev) => [
-      ...prev,
-      { id: `tmp-${weekday}-${trimmed}-${Date.now()}`, weekday, time: trimmed, group: "", enabled: true },
-    ]);
-    setWeeklyDirty(true);
-  };
-
-  const removeWeeklySlot = (weekday: number, time: string) => {
-    setWeeklySlots((prev) => prev.filter((s) => !(s.weekday === weekday && s.time === time)));
-    setWeeklyDirty(true);
-  };
-
-  const saveWeekly = async () => {
-    if (!doctorId) return;
-    setWeeklySaving(true);
-    try {
-      const payload = weeklySlots.map((s) => ({ weekday: s.weekday, time: s.time, enabled: s.enabled }));
-      const res = await putWeeklySchedule(doctorId, payload, accessToken);
-      setWeeklySlots(res);
-      setWeeklyDirty(false);
-      notify("Saved", "Your weekly default schedule has been updated.");
-      loadMonth(viewYear, viewMonth);
-      loadDay(selectedDateKey);
-    } catch (e: any) {
-      notify("Couldn't save weekly schedule", e?.message ?? "Please try again.");
-    } finally {
-      setWeeklySaving(false);
-    }
-  };
-
   const groups = useMemo(() => (daySchedule ? groupSlots(daySchedule.slots) : []), [daySchedule]);
   const selectedIsPast = selectedAsDate < today;
   const dayMode = daySchedule?.day_mode ?? "scheduled";
 
-  return (
-    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 4) }]}>
-        <IconButton
-          icon="arrow-left"
-          size={22}
-          iconColor={colors.text}
-          onPress={() => navigation.goBack()}
-          style={styles.backIcon}
-          accessibilityLabel="Go back"
-        />
-        <View style={{ flex: 1 }}>
-          <Text variant="titleMedium" style={styles.pageTitle}>
-            Schedule & Availability
-          </Text>
-          <Text variant="bodySmall" style={styles.pageSubtitle}>
-            {view === "calendar" ? "Manage your calendar" : "Your default weekly hours"}
-          </Text>
+  const slotStats = useMemo(() => {
+    const all = daySchedule?.slots ?? [];
+    return {
+      total: all.length,
+      available: all.filter((s) => s.status === "available").length,
+      booked: all.filter((s) => s.status === "booked").length,
+    };
+  }, [daySchedule]);
+
+  const isMd = layout.isMdUp;
+  const exclusiveChosen = selectedTypes.some((t) => EXCLUSIVE_IDS.includes(t));
+
+  const calendarEl = (
+    <Surface style={[styles.calendarCard, isMd && styles.calendarCardSide]} elevation={0}>
+      <View style={styles.calendarHeader}>
+        <Text style={styles.monthLabel}>
+          {MONTHS[viewMonth]} {viewYear}
+        </Text>
+        <View style={styles.navGroup}>
+          <Pressable
+            onPress={goPrevMonth}
+            disabled={atCurrentMonth}
+            style={[styles.navBtn, atCurrentMonth && styles.navBtnDisabled]}
+            accessibilityLabel="Previous month"
+          >
+            <MaterialCommunityIcons
+              name="chevron-left"
+              size={18}
+              color={atCurrentMonth ? colors.gray : colors.text}
+            />
+          </Pressable>
+          <Pressable onPress={goNextMonth} style={styles.navBtn} accessibilityLabel="Next month">
+            <MaterialCommunityIcons name="chevron-right" size={18} color={colors.text} />
+          </Pressable>
         </View>
       </View>
 
-      <View style={styles.segmentRow}>
-        <Pressable
-          style={[styles.segmentBtn, view === "calendar" && styles.segmentBtnActive]}
-          onPress={() => setView("calendar")}
-        >
-          <Text style={[styles.segmentText, view === "calendar" && styles.segmentTextActive]}>Calendar</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.segmentBtn, view === "weekly" && styles.segmentBtnActive]}
-          onPress={() => setView("weekly")}
-        >
-          <Text style={[styles.segmentText, view === "weekly" && styles.segmentTextActive]}>Weekly default</Text>
-        </Pressable>
+      <View style={styles.weekRow}>
+        {WEEK_DAYS_SHORT.map((w) => (
+          <Text key={w} style={styles.weekTxt}>
+            {w.slice(0, 2)}
+          </Text>
+        ))}
       </View>
 
-      <ScrollView ref={scrollViewRef} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {view === "calendar" ? (
-          <>
-            <Surface style={styles.calendarCard} elevation={1}>
-              <View style={styles.calendarHeader}>
-                <Pressable
-                  onPress={goPrevMonth}
-                  disabled={atCurrentMonth}
-                  style={[styles.navBtn, atCurrentMonth && styles.navBtnDisabled]}
+      <View style={styles.grid}>
+        {cells.map((c, idx) => {
+          if (!c) return <View key={`empty-${idx}`} style={styles.cell} />;
+          const key = toDateKey(c);
+          const isSelected = sameDate(c, selectedAsDate);
+          const isToday = sameDate(c, today);
+          const isPast = c < today;
+          const summary = monthSummary[key];
+          let dotColor: string | null = null;
+          if (summary) {
+            if (summary.day_mode === "leave" || summary.day_mode === "full_busy") {
+              dotColor = colors.danger;
+            } else if (summary.has_bookings) {
+              dotColor = colors.primary;
+            } else if (summary.has_availability) {
+              dotColor = colors.success;
+            }
+          }
+          return (
+            <Pressable key={key} style={styles.cell} disabled={isPast} onPress={() => setSelectedDateKey(key)}>
+              <View
+                style={[
+                  styles.dayPill,
+                  isSelected && styles.dayPillSelected,
+                  !isSelected && isToday && styles.dayPillToday,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.cellTxt,
+                    isPast && styles.cellTxtPast,
+                    isSelected && styles.cellTxtSelected,
+                  ]}
                 >
-                  <MaterialCommunityIcons
-                    name="chevron-left"
-                    size={20}
-                    color={atCurrentMonth ? colors.gray : colors.text}
-                  />
-                </Pressable>
-                <Text style={styles.monthLabel}>
-                  {MONTHS[viewMonth]} {viewYear}
+                  {c.getDate()}
                 </Text>
-                <Pressable onPress={goNextMonth} style={styles.navBtn}>
-                  <MaterialCommunityIcons name="chevron-right" size={20} color={colors.text} />
-                </Pressable>
+                {dotColor && !isSelected && <View style={[styles.dot, { backgroundColor: dotColor }]} />}
               </View>
+            </Pressable>
+          );
+        })}
+      </View>
 
-              <View style={styles.weekRow}>
-                {WEEK_DAYS_SHORT.map((w) => (
-                  <Text key={w} style={styles.weekTxt}>
-                    {w}
-                  </Text>
-                ))}
+      <View style={styles.legendRow}>
+        {[
+          { label: "Available", color: colors.success },
+          { label: "Booked", color: colors.primary },
+          { label: "Unavailable", color: colors.danger },
+        ].map((l) => (
+          <View key={l.label} style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: l.color }]} />
+            <Text style={styles.legendText}>{l.label}</Text>
+          </View>
+        ))}
+        {monthLoading && <ActivityIndicator size="small" color={colors.primary} style={{ marginLeft: "auto" }} />}
+      </View>
+    </Surface>
+  );
+
+  const dayHeaderEl = (
+    <Surface
+      style={styles.panel}
+      elevation={0}
+      onLayout={(e) => {
+        dateSectionY.current = e.nativeEvent.layout.y;
+      }}
+    >
+      <View style={styles.dayHeadRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.dayTitle}>
+            {selectedAsDate.toLocaleDateString("en-US", { weekday: "long" })}
+          </Text>
+          <Text style={styles.daySubtitle}>
+            {selectedAsDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+            {sameDate(selectedAsDate, today) ? "  •  Today" : ""}
+          </Text>
+        </View>
+        {!selectedIsPast && dayMode === "scheduled" && slotStats.total > 0 && (
+          <View style={styles.statChips}>
+            <View style={[styles.statChip, { backgroundColor: colors.successSoft }]}>
+              <Text style={[styles.statChipText, { color: colors.successDark }]}>
+                {`${slotStats.available} open`}
+              </Text>
+            </View>
+            {slotStats.booked > 0 && (
+              <View style={[styles.statChip, { backgroundColor: colors.primarySoft }]}>
+                <Text style={[styles.statChipText, { color: colors.primary }]}>{`${slotStats.booked} booked`}</Text>
               </View>
+            )}
+          </View>
+        )}
+      </View>
 
-              <View style={styles.grid}>
-                {cells.map((c, idx) => {
-                  if (!c) return <View key={`empty-${idx}`} style={styles.cell} />;
-                  const key = toDateKey(c);
-                  const isSelected = sameDate(c, selectedAsDate);
-                  const isToday = sameDate(c, today);
-                  const isPast = c < today;
-                  const summary = monthSummary[key];
-                  let dotColor: string | null = null;
-                  if (summary) {
-                    if (summary.day_mode === "leave" || summary.day_mode === "full_busy") {
-                      dotColor = colors.danger;
-                    } else if (summary.has_bookings) {
-                      dotColor = colors.primary;
-                    } else if (summary.has_availability) {
-                      dotColor = colors.success;
-                    }
-                  }
+      <View style={styles.modeTrack}>
+        {DAY_MODE_OPTIONS.map((opt) => {
+          const active = dayMode === opt.id;
+          const disabled = selectedIsPast || dayBusy;
+          return (
+            <Pressable
+              key={opt.id}
+              disabled={disabled}
+              onPress={() => handleSetDayMode(opt.id)}
+              style={[styles.modeBtn, active && styles.modeBtnActive, disabled && styles.modeBtnDisabled]}
+            >
+              <MaterialCommunityIcons
+                name={opt.icon}
+                size={15}
+                color={active ? colors.onDark : colors.textMuted}
+              />
+              <Text style={[styles.modeBtnText, active && styles.modeBtnTextActive]}>{opt.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </Surface>
+  );
+
+  const availabilityEl = selectedIsPast ? (
+    <View style={styles.feedbackBox}>
+      <MaterialCommunityIcons name="calendar-remove-outline" size={22} color={colors.textMuted} />
+      <Text style={styles.feedbackText}>This date is in the past.</Text>
+    </View>
+  ) : dayLoading ? (
+    <View style={styles.feedbackBox}>
+      <ActivityIndicator size="small" color={colors.primary} />
+      <Text style={styles.feedbackText}>Loading schedule...</Text>
+    </View>
+  ) : dayMode !== "scheduled" ? (
+    <View style={styles.feedbackBox}>
+      <MaterialCommunityIcons
+        name={dayMode === "leave" ? "airplane" : "calendar-remove-outline"}
+        size={22}
+        color={colors.textMuted}
+      />
+      <Text style={styles.feedbackText}>
+        {dayMode === "leave" ? "Marked as leave for this date." : "Marked fully busy for this date."}
+      </Text>
+    </View>
+  ) : (
+    <Surface
+      style={styles.panel}
+      elevation={0}
+      onLayout={(e) => {
+        summaryY.current = e.nativeEvent.layout.y;
+      }}
+    >
+      <View style={styles.panelHead}>
+        <Text style={styles.panelTitle}>Availability</Text>
+        <Text style={styles.panelHint}>Tap a slot to mark it busy</Text>
+      </View>
+
+      {groups.map((g, gi) => {
+        const meta = GROUP_META[g.title as GroupTitle];
+        const rangeLabel = rangeLabelForSlots(g.slots);
+        return (
+          <View key={g.title} style={[styles.groupRow, gi !== groups.length - 1 && styles.groupRowDivider]}>
+            <View style={styles.groupHead}>
+              <View style={[styles.groupIconWrap, { backgroundColor: meta.accentSoft }]}>
+                <MaterialCommunityIcons name={meta.icon} size={16} color={meta.accent} />
+              </View>
+              <Text style={styles.groupTitle}>{g.title}</Text>
+              {rangeLabel ? (
+                <Text style={styles.groupRangeText}>{rangeLabel}</Text>
+              ) : (
+                <Text style={styles.emptyGroupText}>Not configured</Text>
+              )}
+            </View>
+
+            {g.slots.length > 0 && (
+              <View style={styles.slotsWrap}>
+                {g.slots.map((slot) => {
+                  const isBooked = slot.status === "booked";
+                  const isBusy = slot.status === "busy";
+                  const dot = isBooked ? colors.primary : isBusy ? colors.gray : colors.success;
                   return (
-                    <Pressable
-                      key={key}
-                      style={styles.cell}
-                      disabled={isPast}
-                      onPress={() => setSelectedDateKey(key)}
+                    <View
+                      key={slot.time}
+                      style={[styles.slotChip, isBusy && styles.slotChipBusy, isBooked && styles.slotChipBooked]}
                     >
-                      <View
-                        style={[
-                          styles.dayPill,
-                          isSelected && styles.dayPillSelected,
-                          !isSelected && isToday && styles.dayPillToday,
-                        ]}
+                      <Pressable
+                        onPress={() => handleToggleStatus(slot)}
+                        disabled={isBooked || dayBusy}
+                        style={styles.slotChipMain}
+                        accessibilityLabel={`${slot.time}, ${isBooked ? "booked" : isBusy ? "busy" : "available"}`}
                       >
+                        <View style={[styles.slotDot, { backgroundColor: dot }]} />
                         <Text
                           style={[
-                            styles.cellTxt,
-                            isPast && styles.cellTxtPast,
-                            isSelected && styles.cellTxtSelected,
+                            styles.slotTxt,
+                            isBusy && styles.slotTxtBusy,
+                            isBooked && styles.slotTxtBooked,
                           ]}
                         >
-                          {c.getDate()}
+                          {slot.time}
                         </Text>
-                        {dotColor && !isSelected && <View style={[styles.dot, { backgroundColor: dotColor }]} />}
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              {monthLoading && <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 8 }} />}
-            </Surface>
-
-            <Surface style={styles.dayModeCard} elevation={1}>
-              <Text style={styles.sectionLabel}>
-                {selectedAsDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
-              </Text>
-              <View style={styles.dayModeRow}>
-                {DAY_MODE_OPTIONS.map((opt) => {
-                  const active = dayMode === opt.id;
-                  return (
-                    <Pressable
-                      key={opt.id}
-                      disabled={selectedIsPast || dayBusy}
-                      onPress={() => handleSetDayMode(opt.id)}
-                      style={[
-                        styles.dayModeChip,
-                        active && styles.dayModeChipActive,
-                        (selectedIsPast || dayBusy) && styles.dayModeChipDisabled,
-                      ]}
-                    >
-                      <MaterialCommunityIcons
-                        name={opt.icon}
-                        size={14}
-                        color={active ? colors.onDark : colors.textMuted}
-                      />
-                      <Text style={[styles.dayModeChipText, active && styles.dayModeChipTextActive]}>
-                        {opt.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </Surface>
-
-            {selectedIsPast ? (
-              <View style={styles.feedbackBox}>
-                <MaterialCommunityIcons name="calendar-remove-outline" size={24} color={colors.textMuted} />
-                <Text style={styles.feedbackText}>This date is in the past.</Text>
-              </View>
-            ) : dayLoading ? (
-              <View style={styles.feedbackBox}>
-                <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.feedbackText}>Loading schedule...</Text>
-              </View>
-            ) : dayMode !== "scheduled" ? (
-              <View style={styles.feedbackBox}>
-                <MaterialCommunityIcons
-                  name={dayMode === "leave" ? "airplane" : "calendar-remove-outline"}
-                  size={24}
-                  color={colors.textMuted}
-                />
-                <Text style={styles.feedbackText}>
-                  {dayMode === "leave" ? "Marked as leave for this date." : "Marked fully busy for this date."}
-                </Text>
-              </View>
-            ) : (
-              groups.map((g) => {
-                const meta = GROUP_META[g.title];
-                return (
-                  <View key={g.title} style={[styles.groupCard, { backgroundColor: meta.accentSoft }]}>
-                    <View style={styles.groupHead}>
-                      <View style={styles.groupIconWrap}>
-                        <MaterialCommunityIcons name={meta.icon} size={16} color={meta.accent} />
-                      </View>
-                      <Text style={[styles.groupTitle, { color: meta.accent }]}>{g.title}</Text>
+                      </Pressable>
+                      {!isBooked && (
+                        <Pressable
+                          onPress={() => handleDeleteSlot(slot)}
+                          disabled={dayBusy}
+                          style={styles.slotDeleteBtn}
+                          hitSlop={8}
+                          accessibilityLabel={`Remove ${slot.time}`}
+                        >
+                          <MaterialCommunityIcons name="close" size={13} color={colors.gray} />
+                        </Pressable>
+                      )}
                     </View>
-
-                    {g.slots.length === 0 ? (
-                      <Text style={styles.emptyGroupText}>No slots yet</Text>
-                    ) : (
-                      <View style={styles.slotsWrap}>
-                        {g.slots.map((slot) => {
-                          const isBooked = slot.status === "booked";
-                          const isBusy = slot.status === "busy";
-                          return (
-                            <View
-                              key={slot.time}
-                              style={[
-                                styles.slotChip,
-                                isBusy && styles.slotChipBusy,
-                                isBooked && styles.slotChipBooked,
-                              ]}
-                            >
-                              <Pressable
-                                onPress={() => handleToggleStatus(slot)}
-                                disabled={isBooked || dayBusy}
-                                style={styles.slotChipMain}
-                              >
-                                <Text
-                                  style={[
-                                    styles.slotTxt,
-                                    isBusy && styles.slotTxtBusy,
-                                    isBooked && styles.slotTxtBooked,
-                                  ]}
-                                >
-                                  {slot.time}
-                                </Text>
-                                <Text
-                                  style={[
-                                    styles.slotStatusTxt,
-                                    isBusy && styles.slotStatusTxtBusy,
-                                    isBooked && styles.slotStatusTxtBooked,
-                                  ]}
-                                >
-                                  {isBooked ? "Booked" : isBusy ? "Busy" : "Available"}
-                                </Text>
-                              </Pressable>
-                              {!isBooked && (
-                                <Pressable
-                                  onPress={() => handleDeleteSlot(slot)}
-                                  disabled={dayBusy}
-                                  style={styles.slotDeleteBtn}
-                                  hitSlop={8}
-                                >
-                                  <MaterialCommunityIcons name="trash-can-outline" size={14} color={colors.textMuted} />
-                                </Pressable>
-                              )}
-                            </View>
-                          );
-                        })}
-                      </View>
-                    )}
-                  </View>
-                );
-              })
-            )}
-
-            {!selectedIsPast && dayMode === "scheduled" && (
-              <CustomTimeSlotPicker onApply={handleAddSlot} disabled={dayBusy} />
-            )}
-          </>
-        ) : (
-          <>
-            {weeklyLoading ? (
-              <View style={styles.feedbackBox}>
-                <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.feedbackText}>Loading weekly schedule...</Text>
+                  );
+                })}
               </View>
+            )}
+          </View>
+        );
+      })}
+    </Surface>
+  );
+
+  const addEl =
+    !selectedIsPast && dayMode === "scheduled" ? (
+      <Surface style={styles.panel} elevation={0}>
+        <View style={styles.panelHead}>
+          <Text style={styles.panelTitle}>Add availability</Text>
+          <Text style={styles.panelHint}>Pick one or more time blocks</Text>
+        </View>
+        <AvailabilityTypeCards
+          options={DAY_CARD_OPTIONS}
+          selectedIds={selectedTypes}
+          lockedIds={exclusiveChosen ? BLOCK_IDS : []}
+          checkIds={BLOCK_IDS}
+          disabled={dayBusy}
+          onSelect={handleSelectType}
+        />
+        {exclusiveChosen && (
+          <Text style={styles.panelHint}>
+            {selectedTypes[0] === "custom" ? "Custom Time" : "Full Day"} can't be combined with other blocks. Tap it
+            again to pick blocks instead.
+          </Text>
+        )}
+        {selectedTypes.includes("custom") && (
+          <View
+            onLayout={(e) => {
+              configY.current = e.nativeEvent.layout.y;
+            }}
+          >
+            <RangeConfigCard custom busy={dayBusy} onAdd={handleAddDayRange} />
+          </View>
+        )}
+        {selectedTypes.length > 0 && !selectedTypes.includes("custom") && (
+          <Pressable
+            style={[styles.applyBtn, dayBusy && styles.applyBtnDisabled]}
+            onPress={handleApplySelected}
+            disabled={dayBusy}
+          >
+            {dayBusy ? (
+              <ActivityIndicator size="small" color={colors.onDark} />
             ) : (
               <>
-                <View style={styles.feedbackBox}>
-                  <MaterialCommunityIcons name="information-outline" size={20} color={colors.primary} />
-                  <Text style={styles.feedbackText}>
-                    This is the default schedule used for every future date. Open a specific day on the calendar
-                    to override it.
-                  </Text>
-                </View>
-
-                {WEEKDAY_NAMES.map((name, weekday) => {
-                  const times = weeklyByWeekday[weekday] ?? [];
-                  return (
-                    <View key={name} style={styles.weekdayCard}>
-                      <Text style={styles.weekdayTitle}>{name}</Text>
-                      <View style={styles.slotsWrap}>
-                        {times.map((s) => (
-                          <View key={s.id} style={styles.weeklyChip}>
-                            <Text style={styles.weeklyChipText}>{s.time}</Text>
-                            <Pressable onPress={() => removeWeeklySlot(weekday, s.time)} hitSlop={8}>
-                              <MaterialCommunityIcons name="close" size={14} color={colors.textMuted} />
-                            </Pressable>
-                          </View>
-                        ))}
-                        {times.length === 0 && <Text style={styles.emptyGroupText}>No default slots</Text>}
-                      </View>
-                      <CustomTimeSlotPicker
-                        onApply={(time) => addWeeklySlot(weekday, time)}
-                        disabled={weeklySaving}
-                      />
-                    </View>
-                  );
-                })}
-
-                <Pressable
-                  style={[styles.saveBtn, (!weeklyDirty || weeklySaving) && styles.saveBtnDisabled]}
-                  onPress={saveWeekly}
-                  disabled={!weeklyDirty || weeklySaving}
-                >
-                  {weeklySaving ? (
-                    <ActivityIndicator size="small" color={colors.onDark} />
-                  ) : (
-                    <>
-                      <MaterialCommunityIcons name="content-save-outline" size={18} color={colors.onDark} />
-                      <Text style={styles.saveBtnText}>Save weekly schedule</Text>
-                    </>
-                  )}
-                </Pressable>
+                <MaterialCommunityIcons name="check" size={18} color={colors.onDark} />
+                <Text style={styles.applyBtnText}>
+                  {selectedTypes.includes("full_day")
+                    ? "Set hours: Full Day"
+                    : `Set hours: ${PRESET_RANGES.filter((p) => selectedTypes.includes(p.id))
+                        .map((p) => p.label)
+                        .join(" + ")}`}
+                </Text>
               </>
             )}
-          </>
+          </Pressable>
         )}
+      </Surface>
+    ) : null;
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <View style={styles.topBarWrap}>
+        <View
+          style={[
+            styles.topBar,
+            { maxWidth: layout.maxWidth, paddingTop: Math.max(insets.top, 4), paddingHorizontal: layout.pad },
+          ]}
+        >
+          <IconButton
+            icon="arrow-left"
+            size={20}
+            iconColor={colors.text}
+            onPress={() => navigation.goBack()}
+            style={styles.backIcon}
+            accessibilityLabel="Go back"
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.pageTitle}>Schedule & Availability</Text>
+            <Text style={styles.pageSubtitle}>
+              Manage your calendar
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <ScrollView
+        ref={scrollViewRef}
+        contentContainerStyle={[styles.scrollContent, { paddingHorizontal: layout.pad }]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[styles.contentInner, { maxWidth: layout.maxWidth }]}>
+            <View style={[styles.split, isMd && styles.splitDesktop]}>
+              <View style={isMd ? styles.splitSide : undefined}>{calendarEl}</View>
+              <View style={[styles.splitMain, isMd && { flex: 1 }]}>
+                {dayHeaderEl}
+                {availabilityEl}
+                {addEl}
+              </View>
+            </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+const CARD = {
+  backgroundColor: colors.white,
+  borderRadius: radii.lg,
+  borderWidth: 1,
+  borderColor: colors.border,
+} as const;
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+
+  topBarWrap: { backgroundColor: colors.background },
   topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingBottom: 4,
-    gap: 4,
-  },
-  backIcon: { margin: 0, backgroundColor: colors.card, borderRadius: 12 },
-  pageTitle: { fontWeight: "700", letterSpacing: -0.3, color: colors.text },
-  pageSubtitle: { color: colors.textMuted, marginTop: 1 },
-  segmentRow: {
-    flexDirection: "row",
-    marginHorizontal: 16,
-    marginTop: 8,
-    backgroundColor: colors.lightGray,
-    borderRadius: radii.pill,
-    padding: 4,
-    gap: 4,
-    alignSelf: "center",
-    maxWidth: 600,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: radii.pill,
-    alignItems: "center",
-  },
-  segmentBtnActive: { backgroundColor: colors.secondary },
-  segmentText: { color: colors.textMuted, fontWeight: "700", fontSize: 13 },
-  segmentTextActive: { color: colors.onDark },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 40, gap: 14, maxWidth: 600, alignSelf: "center", width: "100%" },
-  calendarCard: {
-    backgroundColor: colors.white,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    alignSelf: "center",
     width: "100%",
-    maxWidth: 600,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingBottom: 6,
+    gap: 10,
   },
+  backIcon: { margin: 0, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
+  pageTitle: { fontSize: 18, fontWeight: "800", letterSpacing: -0.3, color: colors.text },
+  pageSubtitle: { fontSize: 12, color: colors.textMuted, marginTop: 1 },
+
+  scrollContent: { paddingTop: 10, paddingBottom: 48 },
+  contentInner: { width: "100%", alignSelf: "center", gap: 14 },
+
+  split: { gap: 14 },
+  splitDesktop: { flexDirection: "row", alignItems: "flex-start", gap: 20 },
+  splitSide: { width: 340 },
+  splitMain: { gap: 14 },
+
+  calendarCard: { ...CARD, padding: 14 },
+  calendarCardSide: {},
   calendarHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 8,
+    marginBottom: 6,
   },
+  monthLabel: { fontSize: 15, fontWeight: "800", color: colors.text },
+  navGroup: { flexDirection: "row", gap: 6 },
   navBtn: {
-    width: 32,
-    height: 32,
+    width: 28,
+    height: 28,
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.lightGray,
   },
-  navBtnDisabled: { backgroundColor: colors.lightGray, opacity: 0.6 },
-  monthLabel: { fontSize: 15, fontWeight: "700", color: colors.text },
-  weekRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 },
-  weekTxt: { flex: 1, textAlign: "center", fontSize: 11, color: colors.textMuted, fontWeight: "600" },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
-  cell: { width: "14.28%", aspectRatio: 1, alignItems: "center", justifyContent: "center", marginVertical: 2 },
-  dayPill: {
-    width: "88%",
-    maxWidth: 36,
-    aspectRatio: 1,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  navBtnDisabled: { opacity: 0.5 },
+  weekRow: { flexDirection: "row", paddingVertical: 6 },
+  weekTxt: { flex: 1, textAlign: "center", fontSize: 11, color: colors.textMuted, fontWeight: "700" },
+  grid: { flexDirection: "row", flexWrap: "wrap" },
+  cell: { width: "14.2857%", height: 38, alignItems: "center", justifyContent: "center" },
+  dayPill: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   dayPillSelected: { backgroundColor: colors.secondary },
   dayPillToday: { borderWidth: 1.5, borderColor: colors.primary },
-  cellTxt: { fontSize: 14, color: colors.text },
-  cellTxtPast: { color: colors.gray },
-  cellTxtSelected: { color: colors.onDark, fontWeight: "700" },
-  dot: { position: "absolute", bottom: 2, width: 5, height: 5, borderRadius: 3 },
-  dayModeCard: {
-    backgroundColor: colors.white,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 10,
-    alignSelf: "center",
-    width: "100%",
-    maxWidth: 600,
-  },
-  sectionLabel: { fontSize: 14, fontWeight: "700", color: colors.text },
-  dayModeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  dayModeChip: {
+  cellTxt: { fontSize: 13, color: colors.text, fontWeight: "600" },
+  cellTxtPast: { color: "#C3CAD5", fontWeight: "500" },
+  cellTxtSelected: { color: colors.onDark, fontWeight: "800" },
+  dot: { position: "absolute", bottom: 1, width: 4, height: 4, borderRadius: 2 },
+  legendRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.lightGray,
   },
-  dayModeChipActive: { backgroundColor: colors.secondary, borderColor: colors.secondary },
-  dayModeChipDisabled: { opacity: 0.5 },
-  dayModeChipText: { fontSize: 12, fontWeight: "700", color: colors.textMuted },
-  dayModeChipTextActive: { color: colors.onDark },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
+  legendDot: { width: 6, height: 6, borderRadius: 3 },
+  legendText: { fontSize: 11, color: colors.textMuted, fontWeight: "600" },
+
+  panel: { ...CARD, padding: 16, gap: 12 },
+  panelHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
+  panelTitle: { fontSize: 15, fontWeight: "800", color: colors.text },
+  panelHint: { fontSize: 12, color: colors.textMuted, fontWeight: "600" },
+
+  dayHeadRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  dayTitle: { fontSize: 20, fontWeight: "800", color: colors.text, letterSpacing: -0.3 },
+  daySubtitle: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  statChips: { flexDirection: "row", gap: 6 },
+  statChip: { borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  statChipText: { fontSize: 11, fontWeight: "700" },
+
+  modeTrack: {
+    flexDirection: "row",
+    backgroundColor: colors.lightGray,
+    borderRadius: radii.md,
+    padding: 3,
+    gap: 3,
+  },
+  modeBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: radii.md - 3,
+  },
+  modeBtnActive: { backgroundColor: colors.secondary },
+  modeBtnDisabled: { opacity: 0.5 },
+  modeBtnText: { fontSize: 12, fontWeight: "700", color: colors.textMuted },
+  modeBtnTextActive: { color: colors.onDark },
+
   feedbackBox: {
-    backgroundColor: colors.card,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
+    ...CARD,
+    padding: 18,
     alignItems: "center",
     gap: 8,
     flexDirection: "row",
     justifyContent: "center",
-    alignSelf: "center",
-    width: "100%",
-    maxWidth: 600,
   },
   feedbackText: { color: colors.textMuted, fontSize: 13, textAlign: "center", flexShrink: 1 },
-  groupCard: { borderRadius: radii.lg, padding: 12, alignSelf: "center", width: "100%", maxWidth: 600 },
-  groupHead: { flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 8 },
-  groupIconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    backgroundColor: colors.white,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  groupTitle: { fontSize: 13, fontWeight: "700", flex: 1 },
-  emptyGroupText: { color: colors.textMuted, fontSize: 12 },
+
+  groupRow: { gap: 10, paddingBottom: 14 },
+  groupRowDivider: { borderBottomWidth: 1, borderBottomColor: colors.lightGray },
+  groupHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+  groupIconWrap: { width: 30, height: 30, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  groupTitle: { fontSize: 14, fontWeight: "700", color: colors.text, flex: 1 },
+  groupRangeText: { fontSize: 12, fontWeight: "700", color: colors.textMuted },
+  emptyGroupText: { color: colors.gray, fontSize: 12, fontWeight: "600" },
   slotsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   slotChip: {
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    backgroundColor: colors.successSoft,
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: 4,
+    paddingRight: 4,
   },
-  slotChipBusy: { backgroundColor: colors.lightGray, borderColor: "transparent" },
+  slotChipBusy: { backgroundColor: colors.lightGray, borderColor: colors.border },
   slotChipBooked: { backgroundColor: colors.primarySoft, borderColor: colors.primaryMuted },
-  slotChipMain: { paddingHorizontal: 10, paddingVertical: 8, minWidth: 78 },
-  slotTxt: { fontSize: 13, color: colors.text, fontWeight: "700" },
+  slotChipMain: { flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: 12, paddingRight: 6, paddingVertical: 7 },
+  slotDot: { width: 6, height: 6, borderRadius: 3 },
+  slotTxt: { fontSize: 13, color: colors.successDark, fontWeight: "700" },
   slotTxtBusy: { color: colors.gray, textDecorationLine: "line-through" },
   slotTxtBooked: { color: colors.primary },
-  slotStatusTxt: { fontSize: 10, color: colors.successDark, fontWeight: "700", marginTop: 2 },
-  slotStatusTxtBusy: { color: colors.gray },
-  slotStatusTxtBooked: { color: colors.primary },
-  slotDeleteBtn: { paddingHorizontal: 8, paddingVertical: 8 },
-  weekdayCard: {
-    backgroundColor: colors.white,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 10,
-    alignSelf: "center",
-    width: "100%",
-    maxWidth: 600,
-  },
-  weekdayTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
-  weeklyChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
-  },
-  weeklyChipText: { fontSize: 13, color: colors.text, fontWeight: "700" },
-  saveBtn: {
-    backgroundColor: colors.secondary,
-    borderRadius: radii.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 14,
-    flexDirection: "row",
-    gap: 8,
-    alignSelf: "center",
-    width: "100%",
-    maxWidth: 600,
-  },
-  saveBtnDisabled: { opacity: 0.5 },
-  saveBtnText: { color: colors.onDark, fontWeight: "700", fontSize: 15 },
+  slotDeleteBtn: { paddingHorizontal: 6, paddingVertical: 6 },
+
 });

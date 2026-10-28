@@ -282,7 +282,7 @@ export default function UpcomingAppointmentCard() {
             onPress={onCancel}
             disabled={busy}
           >
-            <MaterialCommunityIcons name="close-circle-outline" size={16} color="#B91C1C" />
+            <MaterialCommunityIcons name="close-circle-outline" size={16} color={colors.dangerDark} />
             <Text style={styles.cancelText}>Cancel</Text>
           </Pressable>
           <Pressable
@@ -354,6 +354,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   pill: {
+    alignSelf: "flex-start",
     backgroundColor: colors.successSoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -392,8 +393,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  cancelBtn: { backgroundColor: "#FEF2F2" },
-  cancelText: { color: "#B91C1C", fontWeight: "700", fontSize: 13 },
+  cancelBtn: { backgroundColor: colors.dangerSoft },
+  cancelText: { color: colors.dangerDark, fontWeight: "700", fontSize: 13 },
   rescheduleBtn: { backgroundColor: colors.primarySoft },
   rescheduleText: { color: colors.primary, fontWeight: "700", fontSize: 13 },
   viewBtn: { backgroundColor: colors.lightGray },

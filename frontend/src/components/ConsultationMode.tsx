@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View, type StyleProp, type ViewStyle } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors, radii } from "../styles/colors";
@@ -9,6 +9,7 @@ export type ConsultMode = "Video" | "In-Clinic" | "At-Home";
 type ConsultationModeToggleProps = {
   value: ConsultMode;
   onChange: (mode: ConsultMode) => void;
+  style?: StyleProp<ViewStyle>;
 };
 
 const MODE_OPTIONS: {
@@ -21,9 +22,9 @@ const MODE_OPTIONS: {
   { id: "Video", icon: "video-outline", label: "Video" },
 ];
 
-const ConsultationModeToggle = ({ value, onChange }: ConsultationModeToggleProps) => {
+const ConsultationModeToggle = ({ value, onChange, style }: ConsultationModeToggleProps) => {
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, style]}>
       <Text variant="labelLarge" style={styles.sectionLabel}>
         Consultation mode
       </Text>
@@ -36,11 +37,13 @@ const ConsultationModeToggle = ({ value, onChange }: ConsultationModeToggleProps
               style={[styles.modeBtn, active && styles.modeBtnActive]}
               onPress={() => onChange(mode.id)}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
             >
               <View
                 style={[
                   styles.iconWrap,
-                  { backgroundColor: active ? "rgba(255,255,255,0.15)" : colors.primarySoft },
+                  { backgroundColor: active ? colors.onDarkBorder : colors.primarySoft },
                 ]}
               >
                 <MaterialCommunityIcons

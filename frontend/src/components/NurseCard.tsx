@@ -1,21 +1,16 @@
 import React from "react";
-import { Image, StyleSheet, View } from "react-native";
-import { Button, Chip, Surface, Text } from "react-native-paper";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Button, Surface, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { Nurse } from "../services/nurseApi";
 import { colors, radii } from "../styles/colors";
+import ProviderAvatar from "./common/ProviderAvatar";
 
 type Props = {
   nurse: Nurse;
   onPress?: (nurse: Nurse) => void;
   onPressBook?: (nurse: Nurse) => void;
   showBookButton?: boolean;
-};
-
-const getPhoto = (nurse: Nurse) => {
-  if (nurse.photo) return nurse.photo;
-  const name = encodeURIComponent(nurse.name || "Nurse");
-  return `https://ui-avatars.com/api/?name=${name}&background=EAF0FF&color=2F6BFF&size=256&rounded=true`;
 };
 
 export default function NurseCard({
@@ -32,12 +27,18 @@ export default function NurseCard({
 
   return (
     <Surface style={styles.card} elevation={1}>
-      <View style={styles.row}>
+      <Pressable
+        style={styles.row}
+        onPress={() => onPress?.(nurse)}
+        disabled={!onPress}
+        accessibilityRole={onPress ? "button" : undefined}
+        accessibilityLabel={`View profile of ${nurse.name}`}
+      >
         <View style={styles.avatarWrap}>
-          <Image source={{ uri: getPhoto(nurse) }} style={styles.image} />
+          <ProviderAvatar name={nurse.name} photo={nurse.photo} size={68} radius={18} />
         </View>
         <View style={styles.textWrap}>
-          <Text variant="titleMedium" style={styles.name} numberOfLines={1} onPress={() => onPress?.(nurse)}>
+          <Text variant="titleMedium" style={styles.name} numberOfLines={1}>
             {nurse.name}
           </Text>
           <View style={styles.roleRow}>
@@ -51,14 +52,10 @@ export default function NurseCard({
             </Text>
           </View>
           <View style={styles.metaRow}>
-            <Chip
-              compact
-              icon="star"
-              style={styles.ratingChip}
-              textStyle={styles.ratingText}
-            >
-              {String(nurse.rating)}
-            </Chip>
+            <View style={styles.ratingChip}>
+              <MaterialCommunityIcons name="star" size={14} color={colors.primary} />
+              <Text style={styles.ratingText}>{String(nurse.rating)}</Text>
+            </View>
             <View style={styles.metaPill}>
               <MaterialCommunityIcons name="clock-outline" size={13} color={colors.textMuted} />
               <Text variant="labelSmall" style={styles.metaPillText}>
@@ -74,7 +71,7 @@ export default function NurseCard({
             )}
           </View>
         </View>
-      </View>
+      </Pressable>
 
       {showBookButton && (
         <View style={styles.actions}>
@@ -114,15 +111,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: 14,
+    shadowColor: colors.secondary,
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
   },
   row: { flexDirection: "row", alignItems: "center" },
   avatarWrap: { position: "relative" },
-  image: {
-    width: 68,
-    height: 68,
-    borderRadius: 18,
-    backgroundColor: colors.primarySoft,
-  },
   textWrap: { flex: 1, marginLeft: 14 },
   name: { fontWeight: "700", letterSpacing: -0.3, color: colors.text },
   roleRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 4 },
@@ -134,7 +129,15 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 6,
   },
-  ratingChip: { backgroundColor: colors.primarySoft, height: 28 },
+  ratingChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
   ratingText: { color: colors.primary, fontWeight: "700", fontSize: 12 },
   metaPill: {
     flexDirection: "row",

@@ -48,13 +48,20 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
       style={[
         styles.wrap,
         {
-          paddingBottom: Math.max(insets.bottom, 10),
+          paddingBottom: Math.max(insets.bottom, layout.isShort ? 4 : 10),
           left: layout.tabInset,
           right: layout.tabInset,
         },
       ]}
     >
-      <Surface style={[styles.bar, layout.isMdUp && styles.barDesktop]} elevation={4}>
+      <Surface
+        style={[
+          styles.bar,
+          layout.isSmUp && styles.barDesktop,
+          layout.isShort && styles.barCompact,
+        ]}
+        elevation={4}
+      >
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const config = labels[route.name] ?? {
@@ -69,7 +76,7 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
               onPress={() => {
                 if (!focused) navigation.navigate(route.name);
               }}
-              style={[styles.item, focused && styles.itemActive]}
+              style={[styles.item, layout.isShort && styles.itemCompact, focused && styles.itemActive]}
               activeOpacity={0.85}
             >
               <MaterialCommunityIcons
@@ -77,9 +84,12 @@ function ProviderTabBar({ state, navigation }: BottomTabBarProps) {
                 size={22}
                 color={color}
               />
-              <Text variant="labelSmall" style={[styles.label, { color }]}>
-                {config.label}
-              </Text>
+              {/* On narrow phones only the active tab shows its label, so nothing is truncated. */}
+              {(focused || layout.width >= 400) && (
+                <Text variant="labelSmall" style={[styles.label, { color }]} numberOfLines={1}>
+                  {config.label}
+                </Text>
+              )}
             </TouchableOpacity>
           );
         })}
@@ -153,6 +163,15 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: 18,
     gap: 6,
+  },
+  barCompact: {
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  itemCompact: {
+    minHeight: 38,
+    paddingVertical: 6,
+    borderRadius: 14,
   },
   itemActive: {
     backgroundColor: colors.primary,

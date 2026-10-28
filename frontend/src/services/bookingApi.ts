@@ -19,6 +19,65 @@ export type CreateBookingPayload = {
   };
 };
 
+export type DoctorAvailabilityOption = {
+  doctor_id: string;
+  name: string;
+  specialization: string;
+  distance_km: number;
+  available_at: string;
+};
+
+export type AlternativeSlotOption = {
+  doctor_id: string;
+  name: string;
+  specialization: string;
+  date: string;
+  time: string;
+  distance_km: number;
+};
+
+export type FindAvailabilityResponse = {
+  serviceable: boolean;
+  zone_label: string | null;
+  requested_time: string;
+  preferred_doctor_id: string | null;
+  preferred_doctor_name: string | null;
+  preferred_doctor_status: "available" | "unavailable" | "not_eligible" | null;
+  available_doctors: DoctorAvailabilityOption[];
+  next_available_for_preferred_doctor: AlternativeSlotOption[];
+  alternatives: AlternativeSlotOption[];
+  message: string | null;
+};
+
+export const findAvailability = async (payload: {
+  date: string;
+  requestedTime: string;
+  latitude: number;
+  longitude: number;
+  doctorId?: string | null;
+}): Promise<FindAvailabilityResponse> => {
+  const url = `${API_BASE_URL}/bookings/find-availability`;
+  logger.info("booking", `→ POST find-availability date=${payload.date} time=${payload.requestedTime}`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      date: payload.date,
+      requested_time: payload.requestedTime,
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      doctor_id: payload.doctorId || null,
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok) {
+    const detail = typeof body?.detail === "string" ? body.detail : "Failed to search availability";
+    logger.error("booking", `find-availability failed: ${detail}`);
+    throw new Error(detail);
+  }
+  return body as FindAvailabilityResponse;
+};
+
 export const getAvailableSlots = async (
   doctorId: string,
   date: string,

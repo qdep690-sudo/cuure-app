@@ -11,6 +11,7 @@ import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../../styles/colors";
+import { useResponsive } from "../../styles/responsive";
 
 const data = [
   {
@@ -42,6 +43,9 @@ const HeroCarousel = () => {
   const [index, setIndex] = useState(0);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const layout = useResponsive();
+  // Align hero copy with the centered content column on wide screens.
+  const sidePad = Math.max(24, (width - layout.maxWidth) / 2 + layout.pad);
   const progress = useRef(new Animated.Value(0)).current;
 
   const startProgress = () => {
@@ -69,7 +73,13 @@ const HeroCarousel = () => {
   }, [index]);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 56 }]}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: insets.top + (layout.isShort ? 52 : 56) },
+        layout.isShort && styles.containerShort,
+      ]}
+    >
       <View style={styles.glow} />
       <View style={styles.glowSoft} />
       <View style={styles.vectorRing} />
@@ -86,14 +96,19 @@ const HeroCarousel = () => {
           setIndex(newIndex);
         }}
         renderItem={({ item }) => (
-          <View style={[styles.slide, { width }]}>
-            <View style={styles.iconBadge}>
-              <MaterialCommunityIcons name={item.icon} size={26} color={colors.primary} />
-            </View>
+          <View style={[styles.slide, { width, paddingHorizontal: sidePad }]}>
+            {!layout.isShort && (
+              <View style={styles.iconBadge}>
+                <MaterialCommunityIcons name={item.icon} size={26} color={colors.primary} />
+              </View>
+            )}
             <Text variant="labelLarge" style={styles.eyebrow}>
               {item.eyebrow}
             </Text>
-            <Text variant="displaySmall" style={styles.title}>
+            <Text
+              variant="displaySmall"
+              style={[styles.title, layout.isShort && styles.titleShort, width < 360 && styles.titleNarrow]}
+            >
               {item.title}
             </Text>
             <Text variant="bodyLarge" style={styles.subtitle}>
@@ -103,7 +118,7 @@ const HeroCarousel = () => {
         )}
       />
 
-      <View style={styles.dots}>
+      <View style={[styles.dots, { paddingHorizontal: sidePad }]}>
         {data.map((_, i) => {
           const widthAnim =
             i === index
@@ -140,6 +155,19 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: colors.secondary,
   },
+  containerShort: {
+    minHeight: 0,
+    paddingBottom: 36,
+  },
+  titleShort: {
+    fontSize: 26,
+    lineHeight: 32,
+    maxWidth: 480,
+  },
+  titleNarrow: {
+    fontSize: 30,
+    lineHeight: 36,
+  },
   glow: {
     position: "absolute",
     right: -48,
@@ -166,7 +194,7 @@ const styles = StyleSheet.create({
     height: 88,
     borderRadius: 44,
     borderWidth: 2,
-    borderColor: "rgba(47, 107, 255, 0.45)",
+    borderColor: colors.ring,
   },
   slide: {
     paddingHorizontal: 24,

@@ -1,9 +1,9 @@
 import React, { useContext } from "react";
-import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Divider, Surface, Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { colors, radii } from "../styles/colors";
 import IconBubble from "../components/common/IconBubble";
@@ -14,6 +14,11 @@ import { UserContext } from "../context/UserContext";
 import { useSession } from "../context/SessionContext";
 import { SUPPORT_PHONE } from "../components/common/FloatingCallFab";
 import { useResponsive } from "../styles/responsive";
+import InfoSheet from "../components/common/InfoSheet";
+import { confirmAction, notify } from "../utils/notify";
+import { getPatientBookings } from "../services/bookingApi";
+import { getNurseBookings } from "../services/nurseApi";
+import { prescriptionApi } from "../services/api";
 
 type TabParamList = {
   Home: undefined | { screen?: string };
@@ -30,6 +35,14 @@ type MenuRow = {
   action: "doctors" | "reports" | "home" | "alert" | "appointments" | "support" | "profile";
   alertTitle?: string;
   alertBody?: string;
+  alertIcon?: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+};
+
+const toDateKey = (raw: string) => String(raw).slice(0, 10);
+
+const todayKey = () => {
+  const t = new Date();
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 };
 
 const CARE_ROWS: MenuRow[] = [
@@ -55,6 +68,7 @@ const CARE_ROWS: MenuRow[] = [
     action: "alert",
     alertTitle: "Family members",
     alertBody: "Family profile linking will be available soon.",
+    alertIcon: "account-multiple-outline",
   },
 ];
 
@@ -74,6 +88,7 @@ const ACCOUNT_ROWS: MenuRow[] = [
     action: "alert",
     alertTitle: "Payments",
     alertBody: "Payment history will be available soon.",
+    alertIcon: "credit-card-outline",
   },
   {
     id: "settings",
@@ -83,6 +98,7 @@ const ACCOUNT_ROWS: MenuRow[] = [
     action: "alert",
     alertTitle: "Settings",
     alertBody: "App settings will be available soon.",
+    alertIcon: "cog-outline",
   },
   {
     id: "help",
@@ -105,6 +121,12 @@ const ProfileScreen = () => {
   const [profileError, setProfileError] = React.useState("");
   const [expandedFaq, setExpandedFaq] = React.useState<number | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [info, setInfo] = React.useState<{
+    title: string;
+    message: string;
+    icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+  } | null>(null);
+  const [stats, setStats] = React.useState<{ visits: number; upcoming: number; reports: number } | null>(null);
   const user = session?.role === "patient"
     ? { name: session.name, phone: session.phone || "+91 ··· ·····", membership: false }
     : userCtx?.user ?? { name: "Cuure Member", phone: "+91 ··· ·····", membership: false };
@@ -115,6 +137,47 @@ const ProfileScreen = () => {
     .slice(0, 2)
     .map((p) => p[0]!.toUpperCase())
     .join("");
+
+  const patientToken = session?.role === "patient" ? session.accessToken : "";
+  const patientPhoneId = session?.role === "patient" ? session.phone : "";
+
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!patientToken) {
+        setStats(null);
+        return;
+      }
+      let cancelled = false;
+      (async () => {
+        try {
+          const [doctorRows, nurseRows, reportRows] = await Promise.all([
+            getPatientBookings(patientToken),
+            getNurseBookings(patientToken).catch(() => []),
+            prescriptionApi.getAll(patientPhoneId ? { phone: patientPhoneId } : undefined).catch(() => []),
+          ]);
+          if (cancelled) return;
+          const today = todayKey();
+          const upcoming =
+            doctorRows.filter((b) => toDateKey(b.date) >= today && !b.outcome).length +
+            nurseRows.filter(
+              (b) => toDateKey(b.date) >= today && String(b.status || "").toLowerCase() !== "cancelled"
+            ).length;
+          setStats({
+            visits: doctorRows.length + nurseRows.length,
+            upcoming,
+            reports: reportRows.length,
+          });
+        } catch {
+          if (!cancelled) setStats(null);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [patientToken, patientPhoneId])
+  );
+
+  const statText = (value?: number) => (stats && value !== undefined ? String(value) : "—");
 
   const handleRow = (row: MenuRow) => {
     switch (row.action) {
@@ -140,7 +203,11 @@ const ProfileScreen = () => {
         setSupportVisible(true);
         break;
       case "alert":
-        Alert.alert(row.alertTitle ?? row.label, row.alertBody ?? "");
+        setInfo({
+          title: row.alertTitle ?? row.label,
+          message: row.alertBody ?? "",
+          icon: row.alertIcon ?? "clock-outline",
+        });
         break;
     }
   };
@@ -181,25 +248,14 @@ const ProfileScreen = () => {
     await Linking.openURL(`tel:${SUPPORT_PHONE}`);
   };
 
-  const handleSwitchAccount = () => {
-    // Alert.alert button callbacks are unreliable on web — confirm then switch.
-    if (Platform.OS === "web") {
-      const ok =
-        typeof window === "undefined" ||
-        window.confirm(
-          "Switch account?\n\nReturn to Continue as to open patient, doctor, or care staff home."
-        );
-      if (ok) switchAccount();
-      return;
-    }
-    Alert.alert(
-      "Switch account",
-      "Return to Continue as to open patient, doctor, or care staff home?",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Switch", style: "destructive", onPress: () => switchAccount() },
-      ]
-    );
+  const handleSwitchAccount = async () => {
+    const ok = await confirmAction({
+      title: "Switch account?",
+      message: "Return to Continue as to open patient, doctor, or care staff home.",
+      confirmText: "Switch",
+      destructive: true,
+    });
+    if (ok) switchAccount();
   };
 
   const runDeleteAccount = async () => {
@@ -212,28 +268,26 @@ const ProfileScreen = () => {
         (account) => account.role === "patient" && account.phone.replace(/\D/g, "") === phone.replace(/\D/g, "")
       );
       switchAccount();
-      Alert.alert(
+      notify(
         "Account deleted",
         `Removed ${result.deleted_doctor_bookings} doctor booking(s) and ${result.deleted_nurse_bookings} care booking(s).`
       );
     } catch (e: any) {
-      Alert.alert("Delete failed", e?.message ?? "Could not delete your account data");
+      notify("Delete failed", e?.message ?? "Could not delete your account data");
     } finally {
       setDeleting(false);
     }
   };
 
-  const handleDeleteAccount = () => {
-    const message = "Delete your patient account data from this device and remove matching booking records? This cannot be undone.";
-    if (Platform.OS === "web") {
-      const ok = typeof window === "undefined" || window.confirm(message);
-      if (ok) void runDeleteAccount();
-      return;
-    }
-    Alert.alert("Delete account", message, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => void runDeleteAccount() },
-    ]);
+  const handleDeleteAccount = async () => {
+    const ok = await confirmAction({
+      title: "Delete account",
+      message:
+        "Delete your patient account data from this device and remove matching booking records? This cannot be undone.",
+      confirmText: "Delete",
+      destructive: true,
+    });
+    if (ok) void runDeleteAccount();
   };
 
   const renderRow = (row: MenuRow, isLast: boolean) => (
@@ -301,7 +355,7 @@ const ProfileScreen = () => {
               <MaterialCommunityIcons
                 name={user.membership ? "crown" : "shield-check-outline"}
                 size={14}
-                color={user.membership ? "#F59E0B" : colors.primary}
+                color={user.membership ? colors.warning : colors.primary}
               />
               <Text variant="labelSmall" style={styles.memberBadgeText}>
                 {user.membership ? "Premium member" : "Cuure member"}
@@ -321,7 +375,7 @@ const ProfileScreen = () => {
           <Surface style={styles.statCard} elevation={1}>
             <IconBubble name="calendar-check" size={18} style={styles.statIcon} />
             <Text variant="titleMedium" style={styles.statValue}>
-              —
+              {statText(stats?.visits)}
             </Text>
             <Text variant="labelSmall" style={styles.statLabel}>
               Visits
@@ -336,7 +390,7 @@ const ProfileScreen = () => {
               color={colors.sky}
             />
             <Text variant="titleMedium" style={styles.statValue}>
-              —
+              {statText(stats?.reports)}
             </Text>
             <Text variant="labelSmall" style={styles.statLabel}>
               Reports
@@ -344,17 +398,17 @@ const ProfileScreen = () => {
           </Surface>
           <Surface style={styles.statCard} elevation={1}>
             <IconBubble
-              name="heart-pulse"
+              name="calendar-clock"
               size={18}
               style={styles.statIcon}
-              backgroundColor={colors.successSoft}
-              color={colors.successDark}
+              backgroundColor={colors.accentSoft}
+              color={colors.accentDark}
             />
             <Text variant="titleMedium" style={styles.statValue}>
-              OK
+              {statText(stats?.upcoming)}
             </Text>
             <Text variant="labelSmall" style={styles.statLabel}>
-              Health
+              Upcoming
             </Text>
           </Surface>
         </View>
@@ -401,8 +455,12 @@ const ProfileScreen = () => {
       <FloatingCallFab mode="emergency" stackIndex={0} />
 
       <Modal visible={profileVisible} transparent animationType="slide" onRequestClose={() => setProfileVisible(false)}>
-        <View style={styles.modalBackdrop}>
-          <Surface style={styles.modalCard} elevation={4}>
+        <KeyboardAvoidingView
+          style={[styles.modalBackdrop, layout.isSmUp && styles.modalBackdropCentered]}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setProfileVisible(false)} />
+          <Surface style={[styles.modalCard, layout.isSmUp && styles.modalCardDesktop]} elevation={4}>
             <Text variant="titleLarge" style={styles.modalTitle}>Personal details</Text>
             <TextInput
               label="Name"
@@ -422,15 +480,17 @@ const ProfileScreen = () => {
             {!!profileError && <Text style={styles.errorText}>{profileError}</Text>}
             <View style={styles.modalActions}>
               <Button onPress={() => setProfileVisible(false)}>Cancel</Button>
-              <Button mode="contained" onPress={saveProfile}>Save changes</Button>
+              <Button mode="contained" buttonColor={colors.primary} onPress={saveProfile}>Save changes</Button>
             </View>
           </Surface>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal visible={supportVisible} transparent animationType="slide" onRequestClose={() => setSupportVisible(false)}>
-        <View style={styles.modalBackdrop}>
-          <Surface style={styles.modalCard} elevation={4}>
+        <View style={[styles.modalBackdrop, layout.isSmUp && styles.modalBackdropCentered]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setSupportVisible(false)} />
+          <Surface style={[styles.modalCard, styles.supportCard, layout.isSmUp && styles.modalCardDesktop]} elevation={4}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
             <Text variant="titleLarge" style={styles.modalTitle}>Help & support</Text>
             <Text variant="bodyMedium" style={styles.modalHint}>Quick answers and direct help from Cuure support.</Text>
             {[
@@ -447,13 +507,22 @@ const ProfileScreen = () => {
               </Pressable>
             ))}
             <View style={styles.supportActions}>
-              <Button mode="contained" icon="whatsapp" onPress={openWhatsApp}>WhatsApp</Button>
+              <Button mode="contained" icon="whatsapp" buttonColor="#25D366" onPress={openWhatsApp}>WhatsApp</Button>
               <Button mode="outlined" icon="phone" onPress={openCall}>Call {SUPPORT_PHONE}</Button>
             </View>
             <Button onPress={() => setSupportVisible(false)}>Close</Button>
+            </ScrollView>
           </Surface>
         </View>
       </Modal>
+
+      <InfoSheet
+        visible={!!info}
+        onClose={() => setInfo(null)}
+        title={info?.title ?? ""}
+        message={info?.message ?? ""}
+        icon={info?.icon}
+      />
     </SafeAreaView>
   );
 };
@@ -493,7 +562,7 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 28,
     borderWidth: 2,
-    borderColor: "rgba(47,107,255,0.4)",
+    borderColor: colors.ring,
   },
   heroTop: {
     flexDirection: "row",
@@ -533,7 +602,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "rgba(255,255,255,0.1)",
+    backgroundColor: colors.onDarkSurface,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: radii.pill,
@@ -633,11 +702,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#FEF2F2",
+    backgroundColor: colors.dangerSoft,
     borderRadius: radii.md,
     paddingVertical: 14,
     borderWidth: 1,
-    borderColor: "#FECACA",
+    borderColor: colors.dangerBorder,
   },
   deleteBtn: {
     marginTop: 10,
@@ -659,7 +728,21 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(15,23,42,0.48)",
+    backgroundColor: colors.overlay,
+  },
+  modalBackdropCentered: {
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  modalCardDesktop: {
+    width: "100%",
+    maxWidth: 480,
+    maxHeight: "90%",
+    borderRadius: radii.xl,
+  },
+  supportCard: {
+    maxHeight: "88%",
   },
   modalCard: {
     backgroundColor: colors.card,

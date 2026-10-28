@@ -27,7 +27,7 @@ const WhatsAppHelpBar = () => {
           <List.Icon
             {...props}
             icon="whatsapp"
-            color={theme.colors.tertiary}
+            color="#25D366"
           />
         )}
         right={(props) => <List.Icon {...props} icon="chevron-right" />}

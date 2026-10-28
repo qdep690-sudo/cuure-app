@@ -1,13 +1,26 @@
-import React from "react";
-import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button, Chip, Divider, IconButton, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Doctor } from "../services/api";
+import { getAvailableSlots } from "../services/bookingApi";
 import { colors, radii } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
 import { formatDoctorName } from "../utils/doctorName";
+import { GROUP_META, GROUP_ORDER, getGroupTitle } from "../utils/scheduleGroups";
 import IconBubble from "./common/IconBubble";
+import ProviderAvatar from "./common/ProviderAvatar";
+
+const todayDateKey = (): string => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
+type TimingsState = { status: "loading" | "ready" | "error"; groups: { title: string; range: string }[] };
 
 type Props = {
   doctor: Doctor | null;
@@ -31,17 +44,42 @@ export default function DoctorDetails({
 }: Props) {
   const insets = useSafeAreaInsets();
   const layout = useResponsive();
-  const isDesktopLike = layout.isMdUp;
+  const isDesktopLike = layout.isSmUp;
+
+  const [timings, setTimings] = useState<TimingsState>({ status: "loading", groups: [] });
+
+  useEffect(() => {
+    if (!doctor || !visible) return;
+    let cancelled = false;
+    setTimings({ status: "loading", groups: [] });
+    getAvailableSlots(doctor.id, todayDateKey())
+      .then((slots) => {
+        if (cancelled) return;
+        const byGroup: Record<string, string[]> = {};
+        slots.forEach((label) => {
+          const title = getGroupTitle(label);
+          (byGroup[title] ??= []).push(label);
+        });
+        const groups = GROUP_ORDER.filter((title) => byGroup[title]?.length).map((title) => {
+          const times = byGroup[title];
+          const range = times.length > 1 ? `${times[0]} – ${times[times.length - 1]}` : times[0];
+          return { title, range };
+        });
+        setTimings({ status: "ready", groups });
+      })
+      .catch(() => {
+        if (!cancelled) setTimings({ status: "error", groups: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [doctor?.id, visible]);
+
   if (!doctor) return null;
 
   const years = doctor.experience?.years ?? 0;
   const months = doctor.experience?.months ?? 0;
   const experience = months > 0 ? `${years} yrs ${months} months` : `${years} yrs`;
-
-  const encodedName = encodeURIComponent(doctor.name ?? "Doctor");
-  const photoUri =
-    doctor.photo ||
-    `https://ui-avatars.com/api/?name=${encodedName}&background=EAF0FF&color=2F6BFF&size=256&rounded=true`;
 
   const certificateUrl =
     (typeof doctor.certificate_image === "string" && doctor.certificate_image.trim()) ||
@@ -91,7 +129,7 @@ export default function DoctorDetails({
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
             <View style={styles.hero}>
               <View style={styles.heroGlow} />
-              <Image source={{ uri: photoUri }} style={styles.image} />
+              <ProviderAvatar name={doctor.name} photo={doctor.photo} size={72} radius={20} />
               <View style={styles.heroText}>
                 <Text variant="titleLarge" style={styles.name}>
                   {formatDoctorName(doctor.name)}
@@ -114,7 +152,7 @@ export default function DoctorDetails({
                       styles.toneChip,
                       ratingTag.tone === "excellent" && { backgroundColor: colors.successSoft },
                       ratingTag.tone === "good" && { backgroundColor: colors.primarySoft },
-                      ratingTag.tone === "avg" && { backgroundColor: "#FEF3C7" },
+                      ratingTag.tone === "avg" && { backgroundColor: colors.warningSoft },
                     ]}
                     textStyle={{ fontWeight: "700", color: colors.text }}
                   >
@@ -166,6 +204,47 @@ export default function DoctorDetails({
 
             <View style={styles.section}>
               <Text variant="titleMedium" style={styles.sectionTitle}>
+                Available timings
+              </Text>
+              {timings.status === "loading" ? (
+                <View style={styles.timingsLoadingRow}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text variant="bodySmall" style={styles.info}>
+                    Loading schedule...
+                  </Text>
+                </View>
+              ) : timings.status === "error" ? (
+                <Text variant="bodySmall" style={styles.info}>
+                  Unable to load schedule. Please try again.
+                </Text>
+              ) : timings.groups.length === 0 ? (
+                <Text variant="bodySmall" style={styles.info}>
+                  No availability configured for today.
+                </Text>
+              ) : (
+                <View style={styles.timingsWrap}>
+                  {timings.groups.map((g) => {
+                    const meta = GROUP_META[g.title as keyof typeof GROUP_META];
+                    return (
+                      <View key={g.title} style={[styles.timingRow, { backgroundColor: meta.accentSoft }]}>
+                        <MaterialCommunityIcons name={meta.icon} size={16} color={meta.accent} />
+                        <Text variant="labelLarge" style={[styles.timingGroupTitle, { color: meta.accent }]}>
+                          {g.title}
+                        </Text>
+                        <Text variant="bodySmall" style={styles.timingRange}>
+                          {g.range}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+
+            <Divider style={styles.divider} />
+
+            <View style={styles.section}>
+              <Text variant="titleMedium" style={styles.sectionTitle}>
                 Documents
               </Text>
               {hasCertificate ? (
@@ -204,7 +283,7 @@ export default function DoctorDetails({
                 onPressAvailability?.(doctor);
               }}
             >
-              Check availability
+              {layout.width < 380 ? "Availability" : "Check availability"}
             </Button>
           </View>
         </View>
@@ -238,7 +317,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.border,
-    ...(Platform.OS === "web" ? ({ boxShadow: "0 24px 60px rgba(15,23,42,0.25)" } as object) : {}),
+    ...(Platform.OS === "web" ? ({ boxShadow: "0 24px 60px rgba(15,27,45,0.25)" } as object) : {}),
   },
   desktopHeader: {
     flexDirection: "row",
@@ -281,12 +360,6 @@ const styles = StyleSheet.create({
     height: 110,
     borderRadius: 55,
     backgroundColor: colors.glow,
-  },
-  image: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    backgroundColor: colors.primarySoft,
   },
   heroText: {
     flex: 1,
@@ -352,6 +425,30 @@ const styles = StyleSheet.create({
   info: {
     color: colors.textMuted,
     lineHeight: 21,
+  },
+  timingsLoadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  timingsWrap: {
+    gap: 8,
+  },
+  timingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  timingGroupTitle: {
+    fontWeight: "700",
+    flex: 1,
+  },
+  timingRange: {
+    color: colors.textMuted,
+    fontWeight: "600",
   },
   divider: {
     marginVertical: 14,

@@ -53,11 +53,11 @@ export default function LocationPickerModal({ visible, onClose, onConfirm }: Pro
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
-        style={[styles.overlay, layout.isMdUp && styles.overlayCentered]}
+        style={[styles.overlay, layout.isSmUp && styles.overlayCentered]}
         behavior={Platform.OS === "ios" ? "padding" : Platform.OS === "android" ? "height" : undefined}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.card, layout.isMdUp && styles.cardDesktop]}>
+        <View style={[styles.card, layout.isSmUp && styles.cardDesktop]}>
           <View style={styles.header}>
             <Text variant="titleMedium" style={styles.title}>
               Set your location

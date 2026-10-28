@@ -34,12 +34,12 @@ export default function DoctorStackNavigator() {
       <Stack.Screen
         name="AvailabilityDetails"
         component={AvailabilityDetailsScreen}
-        options={{ title: "Availability" }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="Booking"
         component={BookingScreen}
-        options={{ title: "Booking" }}
+        options={{ headerShown: false }}
       />
     </Stack.Navigator>
   );

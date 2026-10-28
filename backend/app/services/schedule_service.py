@@ -28,6 +28,10 @@ logger = get_logger("schedule_service")
 
 TIME_FORMAT = "%I:%M %p"
 
+# Internal DoctorSlot.status: hides a weekly-template slot for one date without
+# touching other weeks. Never surfaced to clients.
+REMOVED_STATUS = "removed"
+
 
 def normalize_time_label(raw: str) -> str:
     """Parse a time like '9:00am' / '09:00 AM' into the canonical '09:00 AM' form."""
@@ -46,6 +50,8 @@ def time_to_minutes(label: str) -> int:
 
 def group_for_time(label: str) -> str:
     parsed = datetime.strptime(label, TIME_FORMAT)
+    if parsed.hour < 6 or parsed.hour >= 22:
+        return "Night"
     if parsed.hour < 12:
         return "Morning"
     if parsed.hour < 17:
@@ -128,6 +134,10 @@ def get_day_schedule(
         .all()
     )
     for row in date_rows:
+        if row.status == REMOVED_STATUS:
+            # Template slot the doctor dropped for this date only (see add_day_range replace).
+            slots.pop(row.time, None)
+            continue
         slots[row.time] = {
             "time": row.time,
             "group": row.group,
@@ -283,6 +293,127 @@ def add_day_slot(db: Session, doctor_id: str, target_date: date_cls, raw_time: s
     db.commit()
     db.refresh(row)
     return row
+
+
+def add_day_range(
+    db: Session,
+    doctor_id: str,
+    target_date: date_cls,
+    raw_from: str,
+    raw_to: str,
+    step_minutes: int = 30,
+    replace: bool = False,
+) -> List[dict]:
+    """Bulk-create custom slots across [from, to) at step_minutes intervals.
+
+    With `replace=True` the range becomes the day's whole availability: every
+    other non-booked slot on that date (weekly template or custom) is dropped,
+    and slots inside the range are (re)opened.
+
+    Reuses the same per-slot rules as `add_day_slot` (skip a time already
+    covered by a custom row or by the weekly template) instead of raising on
+    the first conflict, since this is meant to "cover a whole window" rather
+    than add one exact slot. Returns the merged schedule entries for the
+    range via `get_day_schedule`, so the response reflects the same status
+    logic (busy/booked/day-mode) the rest of the app already relies on.
+    """
+    ensure_not_past_date(target_date)
+    from_label = normalize_time_label(raw_from)
+    to_label = normalize_time_label(raw_to)
+    from_minutes = time_to_minutes(from_label)
+    to_minutes = time_to_minutes(to_label)
+    if to_minutes <= from_minutes:
+        raise ValueError("End time must be after start time.")
+    if step_minutes <= 0:
+        raise ValueError("step_minutes must be positive.")
+
+    _maybe_seed_weekly(db, doctor_id)
+
+    anchor = datetime.combine(target_date, datetime.min.time())
+
+    if replace:
+        booked = _booked_map(db, doctor_id, target_date)
+        in_range = set()
+        probe = anchor + timedelta(minutes=from_minutes)
+        range_end = anchor + timedelta(minutes=to_minutes)
+        while probe < range_end:
+            in_range.add(probe.strftime(TIME_FORMAT))
+            probe += timedelta(minutes=step_minutes)
+
+        custom_rows = {
+            row.time: row
+            for row in db.query(DoctorSlot).filter(
+                DoctorSlot.doctor_id == doctor_id, DoctorSlot.date == target_date
+            )
+        }
+        weekly_times = {
+            row.time
+            for row in db.query(DoctorWeeklySlot).filter(
+                DoctorWeeklySlot.doctor_id == doctor_id,
+                DoctorWeeklySlot.weekday == target_date.weekday(),
+                DoctorWeeklySlot.enabled == True,  # noqa: E712
+            )
+        }
+        for label in set(custom_rows) | weekly_times:
+            if label in booked:
+                continue
+            row = custom_rows.get(label)
+            if label in in_range:
+                if row is not None:
+                    if label in weekly_times:
+                        db.delete(row)  # back to the template default (available)
+                    else:
+                        row.status = "available"
+            elif label in weekly_times:
+                if row is not None:
+                    row.status = REMOVED_STATUS
+                else:
+                    db.add(
+                        DoctorSlot(
+                            id=str(uuid4()),
+                            doctor_id=doctor_id,
+                            date=target_date,
+                            time=label,
+                            status=REMOVED_STATUS,
+                            group=group_for_time(label),
+                        )
+                    )
+            elif row is not None:
+                db.delete(row)
+        db.flush()
+
+    existing_custom = {
+        row.time
+        for row in db.query(DoctorSlot.time).filter(
+            DoctorSlot.doctor_id == doctor_id, DoctorSlot.date == target_date
+        )
+    }
+
+    current = anchor + timedelta(minutes=from_minutes)
+    end = anchor + timedelta(minutes=to_minutes)
+    created = 0
+    while current < end:
+        label = current.strftime(TIME_FORMAT)
+        if label not in existing_custom and not _weekly_hit(db, doctor_id, target_date, label):
+            db.add(
+                DoctorSlot(
+                    id=str(uuid4()),
+                    doctor_id=doctor_id,
+                    date=target_date,
+                    time=label,
+                    status="available",
+                    group=group_for_time(label),
+                )
+            )
+            existing_custom.add(label)
+            created += 1
+        current += timedelta(minutes=step_minutes)
+
+    if created or replace:
+        db.commit()
+
+    schedule = get_day_schedule(db, doctor_id, target_date)
+    return [e for e in schedule if from_minutes <= time_to_minutes(e["time"]) < to_minutes]
 
 
 def set_day_slot_status(

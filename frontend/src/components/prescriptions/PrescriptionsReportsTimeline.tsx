@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
   Modal,
   SafeAreaView,
@@ -12,6 +11,7 @@ import {
   Linking,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { notify } from "../../utils/notify";
 import { colors } from "../../styles/colors";
 
 /* ─── Types ─────────────────────────────────────────── */
@@ -43,10 +43,10 @@ const openPdf = async (
     if (supported) {
       await Linking.openURL(doc.file_url);
     } else {
-      Alert.alert("Error", "Cannot open this file on your device.");
+      notify("Error", "Cannot open this file on your device.");
     }
   } catch (e: any) {
-    Alert.alert("Error", e.message || "Could not open file");
+    notify("Error", e.message || "Could not open file");
   } finally {
     setOpeningId(null);
   }
@@ -115,7 +115,7 @@ const DocumentListModal: React.FC<DocModalProps> = ({
 
                 {/* PDF icon */}
                 <View style={modal.pdfIcon}>
-                  <Ionicons name="document-text" size={22} color="#B91C1C" />
+                  <Ionicons name="document-text" size={22} color={colors.dangerDark} />
                 </View>
 
                 {/* File name */}
@@ -231,7 +231,7 @@ export default function PrescriptionsReportsTimeline({ entries }: Props) {
                         <Ionicons
                           name="document-text-outline"
                           size={13}
-                          color="#B91C1C"
+                          color={colors.dangerDark}
                         />
                         <Text style={styles.docPreviewName} numberOfLines={1}>
                           {doc.file_name}
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 2,
-    backgroundColor: "#CBD5E1",
+    backgroundColor: colors.border,
   },
   row: { flexDirection: "row", alignItems: "flex-start", marginBottom: 16 },
   dot: {
@@ -302,19 +302,19 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 3,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     marginTop: 16,
     zIndex: 1,
   },
-  dotPrescription: { borderColor: "#7C3AED" },
-  dotReport: { borderColor: "#0EA5E9" },
+  dotPrescription: { borderColor: colors.accent },
+  dotReport: { borderColor: colors.sky },
   card: {
     flex: 1,
     marginLeft: 12,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     borderRadius: 14,
     padding: 14,
-    shadowColor: "#000",
+    shadowColor: colors.secondary,
     shadowOpacity: 0.06,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
@@ -326,22 +326,22 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 8,
   },
-  date: { fontSize: 13, color: "#64748B", fontWeight: "600" },
+  date: { fontSize: 13, color: colors.textMuted, fontWeight: "600" },
   tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  tagPrescription: { backgroundColor: "#EDE9FE" },
-  tagReport: { backgroundColor: "#E0F2FE" },
+  tagPrescription: { backgroundColor: colors.accentSoft },
+  tagReport: { backgroundColor: colors.skySoft },
   tagText: { fontSize: 12, fontWeight: "700" },
-  tagTextPrescription: { color: "#6D28D9" },
-  tagTextReport: { color: "#0369A1" },
-  detail: { fontSize: 14, lineHeight: 20, color: "#1F2937" },
-  doctor: { marginTop: 6, fontSize: 13, color: "#6B7280", fontWeight: "500" },
+  tagTextPrescription: { color: colors.accentDark },
+  tagTextReport: { color: colors.sky },
+  detail: { fontSize: 14, lineHeight: 20, color: colors.text },
+  doctor: { marginTop: 6, fontSize: 13, color: colors.textMuted, fontWeight: "500" },
 
   /* Documents section inside card */
   docsSection: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: colors.lightGray,
   },
   docsSectionHeader: {
     flexDirection: "row",
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#FEF2F2",
+    backgroundColor: colors.dangerSoft,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   docPreviewName: {
     flex: 1,
     fontSize: 12,
-    color: "#374151",
+    color: colors.textMuted,
     fontWeight: "500",
   },
   docMoreText: {
@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
     paddingVertical: 8,
-    backgroundColor: "#EDE9FE",
+    backgroundColor: colors.accentSoft,
     borderRadius: 8,
   },
   viewAllText: {
@@ -397,11 +397,11 @@ const styles = StyleSheet.create({
 const modal = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: colors.overlay,
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: "70%",
@@ -410,7 +410,7 @@ const modal = StyleSheet.create({
   handle: {
     width: 40,
     height: 4,
-    backgroundColor: "#CBD5E1",
+    backgroundColor: colors.border,
     borderRadius: 2,
     alignSelf: "center",
     marginTop: 12,
@@ -423,12 +423,12 @@ const modal = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: colors.lightGray,
   },
   headerTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
   headerSub: { fontSize: 12, color: colors.gray, marginTop: 2 },
   listContent: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
-  separator: { height: 1, backgroundColor: "#F8FAFC" },
+  separator: { height: 1, backgroundColor: colors.background },
   docRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -443,12 +443,12 @@ const modal = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  indexText: { fontSize: 11, color: "#fff", fontWeight: "700" },
+  indexText: { fontSize: 11, color: colors.white, fontWeight: "700" },
   pdfIcon: {
     width: 40,
     height: 40,
     borderRadius: 8,
-    backgroundColor: "#FEF2F2",
+    backgroundColor: colors.dangerSoft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -461,5 +461,5 @@ const modal = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
   },
-  openBtnText: { fontSize: 12, color: "#fff", fontWeight: "600" },
+  openBtnText: { fontSize: 12, color: colors.white, fontWeight: "600" },
 });

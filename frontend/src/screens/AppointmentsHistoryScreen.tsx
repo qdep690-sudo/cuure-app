@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  ActivityIndicator,
   TouchableOpacity,
   TextInput,
   RefreshControl,
@@ -19,6 +18,7 @@ import { getNurseBookings, type NurseBooking } from "../services/nurseApi";
 import { prescriptionApi, type Prescription } from "../services/api";
 import { useSession } from "../context/SessionContext";
 import { colors, radii } from "../styles/colors";
+import StateMessage from "../components/common/StateMessage";
 import { useResponsive } from "../styles/responsive";
 
 const toDateKey = (raw: string) => String(raw).slice(0, 10);
@@ -269,31 +269,22 @@ export default function AppointmentsHistoryScreen() {
           </Text>
         )}
 
-        {loading && (
-          <View style={styles.centered}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.hint}>Loading appointments...</Text>
-          </View>
-        )}
-
-        {!loading && error && (
-          <View style={styles.centered}>
-            <Text style={styles.errorText}>{error}</Text>
-            <TouchableOpacity style={styles.retryBtn} onPress={load}>
-              <Text style={styles.retryText}>Retry</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {!loading && !error && items.length === 0 && (
-          <View style={styles.centered}>
-            <Text style={styles.hint}>
-              {query
+        {loading ? (
+          <StateMessage kind="loading" message="Loading appointments..." style={styles.state} />
+        ) : error ? (
+          <StateMessage kind="error" message={error} onRetry={load} retryLabel="Retry" style={styles.state} />
+        ) : items.length === 0 ? (
+          <StateMessage
+            kind="empty"
+            icon="calendar-blank-outline"
+            message={
+              query
                 ? "No appointments match your search."
-                : "No appointments yet. Book a doctor to see them here."}
-            </Text>
-          </View>
-        )}
+                : "No appointments yet. Book a doctor to see them here."
+            }
+            style={styles.state}
+          />
+        ) : null}
 
         {!loading && !error && items.length > 0 && (
           <AppointmentsTimeline items={items} onUpdated={load} />
@@ -346,20 +337,5 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontWeight: "600",
   },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingTop: 60,
-    gap: 12,
-  },
-  hint: { fontSize: 14, color: colors.textMuted, textAlign: "center" },
-  errorText: { fontSize: 14, color: colors.danger, textAlign: "center" },
-  retryBtn: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-  retryText: { color: colors.white, fontWeight: "600", fontSize: 14 },
+  state: { flex: 0, paddingTop: 48 },
 });
