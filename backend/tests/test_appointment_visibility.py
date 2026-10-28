@@ -71,10 +71,19 @@ def client():
         phone_no="8904613730",
         symptoms="Fever",
     )
+    other_patient = Patient(
+    id=2,
+    name="Other",
+    email="other@example.com",
+    age=30,
+    phone_no="9000000001",
+    symptoms="Fever",
+)
     
     db = TestingSession()
     db.add(seeded)
     db.add(patient)
+    db.add(other_patient)
     db.commit()
     db.close()
 
@@ -97,7 +106,16 @@ def client():
     Base.metadata.drop_all(bind=engine)
 
 
-def book(client, doctor_id, date="2030-01-15", slot="10:00 AM", **overrides):
+
+
+def book(
+    client,
+    doctor_id,
+    date="2030-01-15",
+    slot="10:00 AM",
+    _patient_id=1,
+    **overrides,
+):
     payload = {
         **PATIENT,
         "doctor_id": doctor_id,
@@ -107,9 +125,20 @@ def book(client, doctor_id, date="2030-01-15", slot="10:00 AM", **overrides):
         "symptoms": "Fever",
     }
     payload.update(overrides)
-    res = client.post("/api/bookings", json=payload)
+
+    token = create_access_token(
+        subject_id=str(_patient_id),
+        role="patient",
+    )
+    res = client.post(
+        "/api/bookings",
+        json=payload,
+        headers={"Authorization": f"Bearer {token}"},
+    )
     assert res.status_code == 201, res.text
     return res.json()
+
+
 
 
 def home_bookings(client, patient_id=1):
@@ -230,6 +259,7 @@ def test_other_patients_bookings_are_not_returned(client):
         client,
         "doc-1",
         slot="12:00 PM",
+        _patient_id=2,
         patient_name="Other",
         patient_phone="9000000001",
         patient_email="other@example.com",

@@ -107,7 +107,12 @@ def register_unverified(client: TestClient) -> dict:
 def submit_verification(client: TestClient, token: str, license_number="KMC 12345"):
     return client.post(
         "/api/doctors/me/verification",
-        data={"license_number": license_number, "name": "Dr New", "email": "newdoc@example.com"},
+        data={
+    "license_number": license_number,
+    "name": "Dr New",
+    "email": "newdoc@example.com",
+    "service_areas": '["mysuru-city-center"]',
+},
         files={"file": ("license.pdf", io.BytesIO(b"%PDF-1.4 mock-license"), "application/pdf")},
         headers={"Authorization": f"Bearer {token}"},
     )

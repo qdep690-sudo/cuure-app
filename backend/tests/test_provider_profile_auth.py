@@ -182,7 +182,12 @@ def test_nurse_token_cannot_update_doctor_profile(client):
     doctor = register_doctor(client, "alice@example.com")
     nurse = client.post(
         "/api/nurses/register",
-        json={"name": "Nina", "email": "nina@example.com", "role": "Nurse"},
+        json={
+    "name": "Nina",
+    "email": "nina@example.com",
+    "role": "Nurse",
+    "password": "secret123",
+},
     )
     assert nurse.status_code == 201, nurse.text
 
@@ -197,7 +202,12 @@ def test_nurse_token_cannot_update_doctor_profile(client):
 def test_nurse_can_update_own_profile(client):
     nurse = client.post(
         "/api/nurses/register",
-        json={"name": "Nina", "email": "nina@example.com", "role": "Nurse"},
+        json={
+    "name": "Nina",
+    "email": "nina@example.com",
+    "role": "Nurse",
+    "password": "secret123",
+},
     )
     assert nurse.status_code == 201, nurse.text
     identity = nurse.json()
@@ -215,11 +225,19 @@ def test_nurse_can_update_own_profile(client):
 def test_nurse_cannot_update_another_nurse(client):
     victim = client.post(
         "/api/nurses/register",
-        json={"name": "Victim", "email": "victim@example.com"},
+        json={
+    "name": "Victim",
+    "email": "victim@example.com",
+    "password": "secret123",
+},
     )
     attacker = client.post(
         "/api/nurses/register",
-        json={"name": "Attacker", "email": "attacker@example.com"},
+        json={
+    "name": "Attacker",
+    "email": "attacker@example.com",
+    "password": "secret123",
+},
     )
     assert victim.status_code == 201, victim.text
     assert attacker.status_code == 201, attacker.text
