@@ -116,6 +116,8 @@ def get_slots_grouped_by_date(
 
     out: dict[str, list[dict]] = {}
     for r in rows:
+        if r.status == "removed":
+            continue
         key = r.date.isoformat()
         out.setdefault(key, []).append(
             {"id": r.id, "time": r.time, "status": r.status, "group": r.group}

@@ -3,7 +3,7 @@ import { View, StyleSheet, TouchableOpacity } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { getFocusedRouteNameFromRoute } from "@react-navigation/native";
-import { Text, Surface, useTheme } from "react-native-paper";
+import { Text, Surface } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import HomeStackNavigator from "./HomeStackNavigator";
@@ -11,6 +11,7 @@ import DoctorStackNavigator from "./DoctorStackNavigator";
 import NurseStackNavigator from "./NurseStackNavigator";
 import ProfileScreen from "../screens/ProfileScreen";
 import { useResponsive } from "../styles/responsive";
+import { colors } from "../styles/colors";
 
 const Tab = createBottomTabNavigator();
 
@@ -34,7 +35,6 @@ const HIDE_TAB_ROUTES = new Set([
 ]);
 
 function CustomTabBar({ state, navigation }: BottomTabBarProps) {
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const layout = useResponsive();
 
@@ -49,25 +49,30 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
       style={[
         styles.wrap,
         {
-          paddingBottom: Math.max(insets.bottom, 10),
+          paddingBottom: Math.max(insets.bottom, layout.isShort ? 4 : 10),
           left: layout.tabInset,
           right: layout.tabInset,
         },
       ]}
     >
       <Surface
-        style={[styles.bar, layout.isMdUp && styles.barDesktop]}
+        style={[
+          styles.bar,
+          layout.isSmUp && styles.barDesktop,
+          layout.isShort && styles.barCompact,
+        ]}
         elevation={4}
       >
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const config = TAB_CONFIG[route.name];
-          const color = focused ? theme.colors.primary : theme.colors.onSurfaceVariant;
+          const color = focused ? colors.primary : colors.textMuted;
 
           return (
             <TouchableOpacity
               key={route.key}
               accessibilityRole="button"
+              accessibilityLabel={config.label}
               accessibilityState={focused ? { selected: true } : {}}
               onPress={() => {
                 const event = navigation.emit({
@@ -81,7 +86,8 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
               }}
               style={[
                 styles.item,
-                focused && { backgroundColor: theme.colors.primaryContainer },
+                layout.isShort && styles.itemCompact,
+                focused && styles.itemActive,
               ]}
               activeOpacity={0.85}
             >
@@ -92,7 +98,7 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
               />
               <Text
                 variant="labelSmall"
-                style={{ color, fontWeight: "700", marginTop: 2 }}
+                style={{ color, fontWeight: "700", marginTop: layout.isShort ? 0 : 2 }}
               >
                 {config.label}
               </Text>
@@ -112,11 +118,13 @@ const styles = StyleSheet.create({
   },
   bar: {
     flexDirection: "row",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 28,
+    backgroundColor: colors.white,
+    borderRadius: 24,
     paddingVertical: 8,
     paddingHorizontal: 8,
     width: "100%",
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   barDesktop: {
     maxWidth: 560,
@@ -129,6 +137,20 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minHeight: 52,
     borderRadius: 18,
+  },
+  barCompact: {
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  itemCompact: {
+    flexDirection: "row",
+    gap: 6,
+    minHeight: 38,
+    paddingVertical: 6,
+    borderRadius: 14,
+  },
+  itemActive: {
+    backgroundColor: colors.primarySoft,
   },
 });
 

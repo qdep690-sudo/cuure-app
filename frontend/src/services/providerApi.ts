@@ -251,6 +251,7 @@ export const googleCallback = async (data: {
   code: string;
   codeVerifier: string;
   platform: "web" | "android" | "ios";
+  redirectUri?: string;
   role: "patient" | ProviderRole;
   specialization?: string;
   careRole?: string;

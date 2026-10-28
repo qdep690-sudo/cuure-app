@@ -50,8 +50,14 @@ const HomeScreen = () => {
           <QuickActions />
           <UpcomingAppointmentCard />
           <ConsultForGrid />
-          <AppointmentsBanner />
-          <ConsultBanner />
+          <View style={[styles.bannerRow, layout.isMdUp && styles.bannerRowWide]}>
+            <View style={[styles.bannerCell, layout.isMdUp && styles.bannerCellWide]}>
+              <AppointmentsBanner />
+            </View>
+            <View style={[styles.bannerCell, layout.isMdUp && styles.bannerCellWide]}>
+              <ConsultBanner />
+            </View>
+          </View>
           <WhatsAppHelpBar />
         </View>
       </ScrollView>
@@ -80,5 +86,24 @@ const styles = StyleSheet.create({
   },
   bodyContent: {
     paddingTop: 4,
+  },
+  bannerRow: {
+    marginTop: 24,
+    gap: 16,
+    width: "100%",
+  },
+  bannerRowWide: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  bannerCell: {
+    width: "100%",
+  },
+  bannerCellWide: {
+    width: undefined,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
   },
 });

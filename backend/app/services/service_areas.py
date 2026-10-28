@@ -1,7 +1,9 @@
-"""Service area management for provider location-based matching."""
+"""Provider localities: the neighbourhoods a doctor/nurse opts in to serve.
+
+This is provider matching data, NOT the serviceability boundary — see `service_zones.py`.
+"""
 
 import json
-import re
 from typing import Optional
 
 from app.core.logging_config import get_logger
@@ -34,69 +36,34 @@ def list_service_areas() -> list[dict]:
     return [{"id": a["id"], "label": a["label"], "lat": a["lat"], "lng": a["lng"]} for a in SERVICE_AREAS]
 
 
-def normalize_text(raw: str) -> str:
-    """Normalize location text: lowercase, trim, collapse whitespace, fix mysore→mysuru."""
-    normalized = (raw or "").strip().lower()
-    normalized = re.sub(r"\s+", " ", normalized)
-    normalized = re.sub(r"[,\.!?;:]", "", normalized)
-    normalized = re.sub(r"\bmysore\b", "mysuru", normalized)
-    return normalized
+def resolve_matched_area(lat: float, lng: float) -> tuple[Optional[str], Optional[str]]:
+    """Map already-serviceable coordinates to the nearest provider locality.
 
-
-def match_service_area(raw: str) -> Optional[str]:
+    PROVIDER MATCHING ONLY. This never decides whether a location is serviceable — that is
+    `service_zones.check_serviceability`, which callers must run first. Address text is not
+    consulted; only coordinates are.
     """
-    Match raw location text to a service area id.
-    Returns area id or None.
-    """
-    if not raw or not raw.strip():
-        return None
-
-    normalized = normalize_text(raw)
-    logger.info("[LOCATION] Normalized text: %s", normalized)
-
-    for area in SERVICE_AREAS:
-        label_normalized = normalize_text(area["label"])
-
-        if normalized == label_normalized:
-            logger.info("[SERVICEABILITY] Exact match: %s → %s", normalized, area["id"])
-            return area["id"]
-
-        pattern = r"\b" + re.escape(label_normalized.split()[0]) + r"\b.*" + (
-            r"\b" + re.escape(label_normalized.split()[1]) + r"\b" if len(label_normalized.split()) > 1 else ""
-        )
-        if re.search(pattern, normalized):
-            logger.info("[SERVICEABILITY] Pattern match: %s → %s", normalized, area["id"])
-            return area["id"]
-
-        if label_normalized in normalized or normalized in label_normalized:
-            logger.info("[SERVICEABILITY] Substring match: %s → %s", normalized, area["id"])
-            return area["id"]
-
-    logger.info("[SERVICEABILITY] No service area match for: %s", normalized)
-    return None
+    area_id = nearest_service_area(lat, lng)
+    if area_id and area_id in SERVICE_AREA_BY_ID:
+        return area_id, SERVICE_AREA_BY_ID[area_id]["label"]
+    return None, None
 
 
-def nearest_service_area(lat: float, lng: float, max_km: float = 25.0) -> Optional[str]:
-    """
-    Find the nearest service area centroid within max_km.
-    Falls back when no address text is available (GPS-only input).
+def nearest_service_area(lat: float, lng: float) -> Optional[str]:
+    """Id of the provider locality whose centre is closest to (lat, lng).
+
+    No distance cut-off: callers have already established the point is inside a service zone,
+    so an arbitrary radius here would only reintroduce a second, conflicting boundary.
     """
     from app.services.geo import haversine_km
 
-    best_area = None
-    best_dist = max_km
-
+    best_area: Optional[str] = None
+    best_dist = float("inf")
     for area in SERVICE_AREAS:
         dist = haversine_km(lat, lng, area["lat"], area["lng"])
         if dist < best_dist:
             best_dist = dist
             best_area = area["id"]
-
-    if best_area:
-        logger.info("[SERVICEABILITY] Nearest area within %.1f km: %s (%.1f km)", max_km, best_area, best_dist)
-    else:
-        logger.info("[SERVICEABILITY] No area within %.1f km of (%.4f, %.4f)", max_km, lat, lng)
-
     return best_area
 
 

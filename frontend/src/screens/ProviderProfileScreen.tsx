@@ -1118,7 +1118,7 @@ const webStyles = StyleSheet.create({
     height: 56,
     borderRadius: 28,
     borderWidth: 2,
-    borderColor: "rgba(47,107,255,0.4)",
+    borderColor: colors.ring,
   },
   heroTop: {
     flexDirection: "row",

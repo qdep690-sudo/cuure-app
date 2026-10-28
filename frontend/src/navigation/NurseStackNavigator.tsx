@@ -28,7 +28,7 @@ export default function NurseStackNavigator() {
       <Stack.Screen
         name="NurseAvailability"
         component={NurseAvailabilityScreen}
-        options={{ title: "Care availability" }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="NurseBooking"

@@ -283,3 +283,27 @@ def test_google_callback_creates_doctor_without_specialization(exchange, client)
     assert response.status_code == 200, response.text
     assert response.json()["role"] == "doctor"
     assert response.json()["verification_status"] == "unsubmitted"
+
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_uses_allow_listed_redirect_uri(exchange, client, monkeypatch):
+    from app.controllers import identity_controller as ic
+
+    monkeypatch.setattr(ic.settings, "DEBUG", True)
+    monkeypatch.setattr(ic.settings, "GOOGLE_WEB_CLIENT_ID", "web-client")
+    monkeypatch.setattr(ic.settings, "GOOGLE_WEB_REDIRECT_URI", "https://cuurehealth.co.in/oauthredirect")
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-redirect",
+        email="redirect@example.com",
+        name="Redirect User",
+        email_verified=True,
+    )
+
+    payload = {**callback_payload(), "platform": "web", "redirectUri": "http://localhost:8081/oauthredirect"}
+    assert client.post("/api/auth/google/callback", json=payload).status_code == 200
+    assert exchange.call_args.args[2].redirect_uri == "http://localhost:8081/oauthredirect"
+
+    # A redirect URI that is not allow-listed falls back to the configured one.
+    payload["redirectUri"] = "https://evil.example/steal"
+    assert client.post("/api/auth/google/callback", json=payload).status_code == 200
+    assert exchange.call_args.args[2].redirect_uri == "https://cuurehealth.co.in/oauthredirect"

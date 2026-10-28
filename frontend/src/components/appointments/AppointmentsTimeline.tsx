@@ -5,10 +5,10 @@ import {
   StyleSheet,
   Linking,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { notify } from "../../utils/notify";
 import { colors, radii } from "../../styles/colors";
 import type { Prescription } from "../../services/api";
 import {
@@ -53,11 +53,11 @@ type Props = {
 const statusColors = (kind: string) => {
   switch (kind) {
     case "consulted":
-      return { bg: "#ECFDF5", text: "#15803D" };
+      return { bg: colors.successSoft, text: colors.successDark };
     case "cancelled":
-      return { bg: "#FEE2E2", text: "#B91C1C" };
+      return { bg: colors.dangerSoft, text: colors.dangerDark };
     case "upcoming":
-      return { bg: "#ECFDF5", text: colors.successDark };
+      return { bg: colors.successSoft, text: colors.successDark };
     default:
       return { bg: colors.primarySoft, text: colors.primary };
   }
@@ -67,9 +67,9 @@ const openUrl = async (url: string) => {
   try {
     const ok = await Linking.canOpenURL(url);
     if (ok) await Linking.openURL(url);
-    else Alert.alert("Error", "Cannot open this file on your device.");
+    else notify("Error", "Cannot open this file on your device.");
   } catch (e: any) {
-    Alert.alert("Error", e?.message || "Could not open file");
+    notify("Error", e?.message || "Could not open file");
   }
 };
 
@@ -87,7 +87,7 @@ export default function AppointmentsTimeline({ items, onUpdated }: Props) {
       }, { accessToken: session?.role === "patient" ? session.accessToken : undefined });
       onUpdated();
     } catch (e: any) {
-      Alert.alert("Could not update", e?.message ?? "Try again");
+      notify("Could not update", e?.message ?? "Try again");
     } finally {
       setSavingId(null);
     }
@@ -261,7 +261,7 @@ export default function AppointmentsTimeline({ items, onUpdated }: Props) {
                                       <Ionicons
                                         name="document-text-outline"
                                         size={13}
-                                        color="#B91C1C"
+                                        color={colors.dangerDark}
                                       />
                                       <Text style={styles.docName} numberOfLines={1}>
                                         {doc.file_name}
@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 2,
-    backgroundColor: "#CBD5E1",
+    backgroundColor: colors.border,
   },
   row: { flexDirection: "row", alignItems: "flex-start", marginBottom: 16 },
   dot: {
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 3,
-    backgroundColor: "#fff",
+    backgroundColor: colors.white,
     marginTop: 18,
     zIndex: 1,
   },
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radii.md,
     padding: 14,
-    shadowColor: "#000",
+    shadowColor: colors.secondary,
     shadowOpacity: 0.06,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
@@ -338,24 +338,24 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontSize: 13,
     lineHeight: 19,
-    color: "#374151",
+    color: colors.textMuted,
   },
   markSection: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: colors.lightGray,
   },
   cancelBtn: {
     alignSelf: "flex-start",
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radii.pill,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: colors.dangerSoft,
     borderWidth: 1,
-    borderColor: "#FECACA",
+    borderColor: colors.dangerBorder,
   },
-  cancelBtnText: { fontSize: 13, fontWeight: "700", color: "#B91C1C" },
+  cancelBtnText: { fontSize: 13, fontWeight: "700", color: colors.dangerDark },
   noReportsBox: {
     marginTop: 12,
     flexDirection: "row",
@@ -380,19 +380,19 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: colors.lightGray,
   },
   doctorNote: {
     fontSize: 13,
     lineHeight: 19,
-    color: "#1F2937",
+    color: colors.text,
     marginBottom: 8,
   },
   remarksSection: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: colors.lightGray,
   },
   remarksHeader: {
     flexDirection: "row",
@@ -406,12 +406,12 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   remarkCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.background,
     borderRadius: 10,
     padding: 10,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
   },
   remarkTop: {
     flexDirection: "row",
@@ -421,23 +421,23 @@ const styles = StyleSheet.create({
   },
   remarkDate: { fontSize: 12, color: colors.textMuted, fontWeight: "600" },
   rxTag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radii.pill },
-  rxTagPrescription: { backgroundColor: "#EDE9FE" },
-  rxTagReport: { backgroundColor: "#E0F2FE" },
+  rxTagPrescription: { backgroundColor: colors.accentSoft },
+  rxTagReport: { backgroundColor: colors.skySoft },
   rxTagText: { fontSize: 11, fontWeight: "700" },
-  rxTagTextPrescription: { color: "#6D28D9" },
-  rxTagTextReport: { color: "#0369A1" },
-  remarkDetail: { fontSize: 13, lineHeight: 18, color: "#1F2937" },
+  rxTagTextPrescription: { color: colors.accentDark },
+  rxTagTextReport: { color: colors.sky },
+  remarkDetail: { fontSize: 13, lineHeight: 18, color: colors.text },
   docList: { marginTop: 8, gap: 5 },
   docChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#EEF2FF",
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
     marginBottom: 4,
   },
-  docName: { flex: 1, fontSize: 12, color: "#374151", fontWeight: "500" },
+  docName: { flex: 1, fontSize: 12, color: colors.textMuted, fontWeight: "500" },
   lineEndSpacer: { height: 24 },
 });

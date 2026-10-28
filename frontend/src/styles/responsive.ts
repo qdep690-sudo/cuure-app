@@ -29,6 +29,10 @@ export type ResponsiveLayout = {
   isLgUp: boolean;
   /** Legacy alias used by existing screens */
   isDesktopLike: boolean;
+  /** Viewport height < 520 (landscape phones, tiny screens): compact chrome, no tall heroes */
+  isShort: boolean;
+  /** Bottom space to reserve for the floating tab bar */
+  tabBarSpace: number;
   /** Horizontal page padding */
   pad: number;
   /** Vertical section gap */
@@ -53,6 +57,7 @@ export function useResponsive(): ResponsiveLayout {
     const isSmUp = width >= breakpoints.sm;
     const isMdUp = width >= breakpoints.md;
     const isLgUp = width >= breakpoints.lg;
+    const isShort = height < 520;
 
     return {
       width,
@@ -61,9 +66,18 @@ export function useResponsive(): ResponsiveLayout {
       isMdUp,
       isLgUp,
       isDesktopLike: isMdUp,
+      isShort,
+      tabBarSpace: isShort ? 76 : 100,
       pad: isLgUp ? 32 : isMdUp ? 28 : isSmUp ? 20 : 16,
       gap: isMdUp ? 20 : 14,
-      maxWidth: isLgUp ? contentMaxWidth.lg : isMdUp ? contentMaxWidth.md : contentMaxWidth.lg,
+      // Phones use the full width; portrait tablets get a readable centered column.
+      maxWidth: isLgUp
+        ? contentMaxWidth.lg
+        : isMdUp
+          ? contentMaxWidth.md
+          : isSmUp
+            ? 720
+            : contentMaxWidth.lg,
       formMaxWidth: contentMaxWidth.sm,
       cardColumns: isLgUp ? 3 : isMdUp ? 2 : 1,
       titleSize: isMdUp ? 28 : 22,

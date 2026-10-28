@@ -72,6 +72,7 @@ type TabParamList = {
 
 const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
   const layout = useResponsive();
+  const split = layout.isMdUp || (layout.isShort && layout.isSmUp);
   const tabNavigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
 
   const goHome = () => {
@@ -235,7 +236,7 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
     });
   };
 
-  const hero = (
+  const hero = layout.isShort ? null : (
     <View style={styles.hero}>
       <View style={styles.heroGlow} />
       <View style={styles.heroIcon}>
@@ -301,7 +302,7 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
           </View>
         ) : (
           <>
-            {!layout.isMdUp && (
+            {!split && (
               <View style={styles.selectedBlock}>
                 <NurseCard nurse={nurse} showBookButton={false} />
               </View>
@@ -340,8 +341,20 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
   );
 
   const bottomBar = (
-    <View style={[styles.bottomBar, layout.isMdUp && styles.bottomBarDesktop]}>
-      <View style={[styles.selectionRow, canContinue && styles.selectionRowReady]}>
+    <View
+      style={[
+        styles.bottomBar,
+        split && styles.bottomBarDesktop,
+        layout.isShort && !split && styles.bottomBarShort,
+      ]}
+    >
+      <View
+        style={[
+          styles.selectionRow,
+          canContinue && styles.selectionRowReady,
+          layout.isShort && !split && { flex: 1, marginBottom: 0 },
+        ]}
+      >
         <MaterialCommunityIcons
           name={canContinue ? "check-circle" : "information-outline"}
           size={16}
@@ -355,7 +368,11 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
         </Text>
       </View>
       <TouchableOpacity
-        style={[styles.bookBtn, !canContinue && styles.bookBtnDisabled]}
+        style={[
+          styles.bookBtn,
+          !canContinue && styles.bookBtnDisabled,
+          layout.isShort && !split && { paddingHorizontal: 18, paddingVertical: 8, minHeight: 44 },
+        ]}
         disabled={!canContinue}
         onPress={() => {
           if (!nurse || !selectedSlot) {
@@ -411,7 +428,7 @@ const NurseAvailabilityScreen = ({ route, navigation }: Props) => {
           </TouchableOpacity>
         </View>
 
-        {layout.isMdUp ? (
+        {split ? (
           <View style={styles.split}>
             <View style={styles.splitAside}>
               {hero}
@@ -468,12 +485,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: 4,
     marginBottom: 8,
-    gap: 4,
+    gap: 10,
   },
   backIcon: {
     margin: 0,
     backgroundColor: colors.card,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   pageTitle: {
     fontWeight: "700",
@@ -512,7 +531,7 @@ const styles = StyleSheet.create({
     minWidth: 280,
     maxWidth: 400,
     gap: 14,
-    justifyContent: "space-between",
+    justifyContent: "flex-start",
   },
   splitMain: {
     flex: 7,
@@ -585,6 +604,13 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radii.xl,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  bottomBarShort: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   bottomBarDesktop: {
     borderRadius: radii.xl,

@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -30,6 +31,9 @@ type ProviderTabs = {
   Bookings: { highlightBookingId?: number } | undefined;
   Account: undefined;
 };
+
+const CONTAINER_MAX = 1120;
+const BP = { sm: 600, md: 900, lg: 1200 } as const;
 
 const toDateKey = (raw: string) => String(raw).slice(0, 10);
 
@@ -126,6 +130,10 @@ export default function DoctorHomeScreen() {
   const { session, switchAccount } = useSession();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<BottomTabNavigationProp<ProviderTabs>>();
+  const { width } = useWindowDimensions();
+  const isSmUp = width >= BP.sm;
+  const isMdUp = width >= BP.md;
+  const responsivePad = isMdUp ? 28 : isSmUp ? 20 : 16;
 
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [bookings, setBookings] = useState<DoctorBooking[]>([]);
@@ -178,10 +186,10 @@ export default function DoctorHomeScreen() {
     }, [load])
   );
 
-  const upcomingAppointments = useMemo(() => {
-    const now = new Date();
+  const laterAppointments = useMemo(() => {
+    const today = todayKey();
     return [...bookings]
-      .filter((b) => bookingDateTime(b).getTime() >= now.getTime())
+      .filter((b) => toDateKey(b.date) > today && !isCompletedBooking(b) && statusTone(b).text !== "Cancelled")
       .sort((a, b) => bookingDateTime(a).getTime() - bookingDateTime(b).getTime());
   }, [bookings]);
 
@@ -206,7 +214,6 @@ export default function DoctorHomeScreen() {
     name: session?.name ?? "Doctor",
     title: session && session.role === "doctor" ? safeDoctorTitle(session.title) : "General Physician",
   };
-  const totalUpcoming = upcomingAppointments.length;
   const shiftLabel =
     profile?.availableFrom && profile?.availableTo
       ? `${profile.availableFrom} - ${profile.availableTo}`
@@ -215,6 +222,10 @@ export default function DoctorHomeScreen() {
   const closeMenu = () => setMenuVisible(false);
 
   const navigateFromMenu = (route: keyof ProviderTabs) => navigation.navigate(route);
+
+  const goToSchedule = () => {
+    (navigation.getParent?.() as any)?.navigate?.("DoctorSchedule");
+  };
 
   const logoutFromMenu = () => {
     closeMenu();
@@ -229,6 +240,10 @@ export default function DoctorHomeScreen() {
     }
     if (id === "appointments") {
       navigateFromMenu("Bookings");
+      return;
+    }
+    if (id === "schedule") {
+      goToSchedule();
       return;
     }
     if (id === "profile") {
@@ -250,13 +265,13 @@ export default function DoctorHomeScreen() {
 
   return (
     <View style={styles.container}>
-      <View
-        style={[
-          styles.fixedTopBar,
-          { paddingTop: Math.max(insets.top, 8) },
-        ]}
-      >
-        <Appbar.Header style={styles.header} statusBarHeight={0} mode="center-aligned">
+      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 8) }]}>
+        <Appbar.Header
+          style={styles.header}
+          statusBarHeight={0}
+          mode="center-aligned"
+          elevated={false}
+        >
           <Appbar.Action
             icon="menu"
             iconColor={colors.onDark}
@@ -293,220 +308,173 @@ export default function DoctorHomeScreen() {
             />
           }
         >
-          <View style={[styles.hero, { paddingTop: insets.top + 72 }]}> 
-            <View style={styles.heroGlow} />
-            <View style={styles.heroGlowSoft} />
-            <View style={styles.heroVectorRing} />
+          {/* Hero band: full width navy, content constrained */}
+          <View style={styles.hero}>
+            <View style={[styles.inner, { paddingHorizontal: responsivePad }]}>
+              <View style={styles.heroRow}>
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>{initials(doctorName(display.name))}</Text>
+                </View>
+                <View style={styles.heroText}>
+                  <Text style={styles.heroGreeting}>{greetingByHour()}</Text>
+                  <Text style={styles.heroDoctorName} numberOfLines={1}>
+                    {`Dr. ${doctorName(display.name)}`}
+                  </Text>
+                  <Text style={styles.heroMeta} numberOfLines={1}>
+                    {`${display.title || "Doctor"}  •  ${formatScreenDateLine()}`}
+                  </Text>
+                </View>
+              </View>
 
-            <View style={styles.heroBadgeRow}>
-              <View style={styles.heroBadge}>
-                <MaterialCommunityIcons name="stethoscope" size={14} color={colors.primary} />
-                <Text style={styles.heroBadgeText}>{display.title || "Doctor"}</Text>
-              </View>
-              <View style={styles.heroBadgeMuted}>
-                <MaterialCommunityIcons name="check-decagram" size={14} color={colors.success} />
-                <Text style={styles.heroBadgeMutedText}>On duty</Text>
-              </View>
-            </View>
-            <Text style={styles.heroGreeting}>{`${greetingByHour()}!`}</Text>
-            <Text style={styles.heroDoctorName}>{`Dr. ${doctorName(display.name)}`}</Text>
-            <Text style={styles.heroQuote}>
-              "The good physician treats the disease; the great physician treats the patient."
-            </Text>
-            <View style={styles.welcomeInline}>
-              <Text style={styles.welcomeText}>{formatScreenDateLine()}</Text>
+              <Pressable
+                onPress={goToSchedule}
+                style={({ pressed }) => [styles.shiftPill, pressed && { opacity: 0.8 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Manage schedule"
+              >
+                <MaterialCommunityIcons name="clock-outline" size={16} color={colors.onDarkMuted} />
+                <Text style={styles.shiftText}>{shiftLabel}</Text>
+                <View style={styles.shiftDivider} />
+                <Text style={styles.shiftAction}>Manage</Text>
+                <MaterialCommunityIcons name="chevron-right" size={16} color={colors.primaryMuted} />
+              </Pressable>
             </View>
           </View>
 
-          <View style={styles.bodyContent}>
-            <Surface style={styles.highlightStrip} elevation={1}>
-              <View style={styles.highlightCard}>
-                <View style={styles.highlightIconWrap}>
-                  <MaterialCommunityIcons name="calendar-heart" size={18} color={colors.primary} />
-                </View>
-                <Text style={styles.highlightValue}>{todaysSchedule.length}</Text>
-                <Text style={styles.highlightLabel}>Today's visits</Text>
-              </View>
-              <View style={styles.highlightDivider} />
-              <View style={styles.highlightCard}>
-                <View style={styles.highlightIconWrap}>
-                  <MaterialCommunityIcons name="clock-time-four-outline" size={18} color={colors.primary} />
-                </View>
-                <Text style={styles.highlightValueSmall}>{shiftLabel}</Text>
-                <Text style={styles.highlightLabel}>Working hours</Text>
-              </View>
-            </Surface>
+          <View style={[styles.inner, styles.body, { paddingHorizontal: responsivePad }]}>
+            {/* Stats */}
+            <View style={styles.statsRow}>
+              <StatTile
+                icon="calendar-today"
+                label="Today's visits"
+                value={todaysSchedule.length}
+                tint={colors.primary}
+                bg={colors.primarySoft}
+              />
+              <StatTile
+                icon="timer-sand"
+                label="Pending"
+                value={todayPending}
+                tint="#B45309"
+                bg="#FEF3C7"
+              />
+              <StatTile
+                icon="check-circle-outline"
+                label="Completed"
+                value={todayCompleted}
+                tint={colors.successDark}
+                bg={colors.successSoft}
+              />
+            </View>
 
             {!!error && (
-              <Surface style={styles.errorCard} elevation={1}>
+              <View style={styles.errorCard}>
                 <Text style={styles.errorText}>{error}</Text>
                 <Pressable style={styles.retryBtn} onPress={load}>
                   <Text style={styles.retryText}>Retry</Text>
                 </Pressable>
-              </Surface>
+              </View>
             )}
 
-            <Text style={styles.sectionLabel}>TODAY'S SCHEDULE</Text>
-            <Surface style={styles.scheduleCard} elevation={1}>
-              {todaysSchedule.length === 0 ? (
-                <View style={styles.emptyState}>
-                  <View style={styles.emptyIconWrap}>
-                    <MaterialCommunityIcons name="calendar-blank-outline" size={24} color={colors.primary} />
-                  </View>
-                  <Text style={styles.emptyTitle}>No visits scheduled today</Text>
-                  <Text style={styles.emptyText}>New appointments will appear here.</Text>
-                </View>
-              ) : (
-                todaysSchedule.map((booking, index) => {
-                  const tone = statusTone(booking);
-                  return (
-                    <Pressable
-                      key={`${booking.id}-${index}`}
-                      onPress={() => navigation.navigate("Bookings", { highlightBookingId: booking.id })}
-                      style={[
-                        styles.scheduleRow,
-                        index !== todaysSchedule.length - 1 && styles.rowDivider,
-                      ]}
-                    >
-                      <View style={styles.schedulePatientBadge}>
-                        <Text style={styles.schedulePatientBadgeText}>{initials(booking.patient_name)}</Text>
-                      </View>
-                      <View style={styles.scheduleDetails}>
-                        <View style={styles.scheduleTitleRow}>
-                          <Text style={styles.scheduleName}>{booking.patient_name}</Text>
+            <View style={[styles.columns, isMdUp && styles.columnsDesktop]}>
+              {/* Today's schedule */}
+              <View style={isMdUp ? styles.colMain : undefined}>
+                <SectionHeader
+                  title="Today's schedule"
+                  actionLabel={todaysSchedule.length ? "All appointments" : undefined}
+                  onAction={() => navigation.navigate("Bookings")}
+                />
+                <Surface style={styles.card} elevation={0}>
+                  {todaysSchedule.length === 0 ? (
+                    <EmptyState
+                      icon="calendar-blank-outline"
+                      title="No visits today"
+                      text="New appointments will appear here."
+                    />
+                  ) : (
+                    todaysSchedule.map((booking, index) => {
+                      const tone = statusTone(booking);
+                      return (
+                        <Pressable
+                          key={`${booking.id}-${index}`}
+                          onPress={() =>
+                            navigation.navigate("Bookings", { highlightBookingId: booking.id })
+                          }
+                          style={({ pressed }) => [
+                            styles.row,
+                            index !== todaysSchedule.length - 1 && styles.rowDivider,
+                            pressed && styles.rowPressed,
+                          ]}
+                        >
+                          <View style={styles.timeCol}>
+                            <Text style={styles.timeText}>{booking.slot}</Text>
+                          </View>
+                          <View style={styles.rowBody}>
+                            <Text style={styles.rowTitle} numberOfLines={1}>
+                              {booking.patient_name}
+                            </Text>
+                            <Text style={styles.rowSub} numberOfLines={1}>
+                              {[booking.mode || "Consultation", booking.symptoms]
+                                .filter(Boolean)
+                                .join("  •  ")}
+                            </Text>
+                          </View>
                           <View style={[styles.statusPill, { backgroundColor: tone.bg }]}>
-                            <Text style={[styles.statusPillText, { color: tone.fg }]}>{tone.text}</Text>
+                            <Text style={[styles.statusPillText, { color: tone.fg }]}>
+                              {tone.text}
+                            </Text>
                           </View>
-                        </View>
-                        <Text style={styles.scheduleMeta}>{`Today • ${booking.slot}`}</Text>
-                        <Text style={styles.scheduleMode}>{booking.mode || "Consultation"}</Text>
-                        <Text style={styles.scheduleDetailLine}>{`Phone: ${booking.patient_phone || "-"}`}</Text>
-                        <Text style={styles.scheduleDetailLine}>{`Email: ${booking.patient_email || "-"}`}</Text>
-                        {!!booking.symptoms && (
-                          <Text style={styles.scheduleDetailLine}>{`Symptoms: ${booking.symptoms}`}</Text>
-                        )}
-                        {!!booking.doctor_note && (
-                          <Text style={styles.scheduleDetailLine}>{`Doctor note: ${booking.doctor_note}`}</Text>
-                        )}
-                        {!!booking.outcome_note && (
-                          <Text style={styles.scheduleDetailLine}>{`Outcome note: ${booking.outcome_note}`}</Text>
-                        )}
-                      </View>
-                    </Pressable>
-                  );
-                })
-              )}
-            </Surface>
+                        </Pressable>
+                      );
+                    })
+                  )}
+                </Surface>
+              </View>
 
-            <Text style={styles.sectionLabel}>TODAY'S OVERVIEW</Text>
-            <Surface style={styles.overviewCard} elevation={1}>
-              <View style={styles.overviewCol}>
-                <Text style={styles.overviewLabel}>Appointments</Text>
-                <Text style={styles.overviewValue}>{todaysSchedule.length}</Text>
-              </View>
-              <View style={styles.overviewDivider} />
-              <View style={styles.overviewCol}>
-                <Text style={styles.overviewLabel}>Pending</Text>
-                <Text style={styles.overviewValue}>{todayPending}</Text>
-              </View>
-              <View style={styles.overviewDivider} />
-              <View style={styles.overviewCol}>
-                <Text style={styles.overviewLabel}>Completed</Text>
-                <Text style={styles.overviewValue}>{todayCompleted}</Text>
-              </View>
-            </Surface>
-
-            <Text style={styles.sectionLabel}>YOUR UPCOMING APPOINTMENTS</Text>
-            <Surface style={styles.card} elevation={1}>
-              {upcomingAppointments.length === 0 ? (
-                <View style={styles.emptyStateCompact}>
-                  <View style={styles.emptyIconWrapSmall}>
-                    <MaterialCommunityIcons name="calendar-clock-outline" size={22} color={colors.primary} />
-                  </View>
-                  <Text style={styles.emptyTitle}>No upcoming appointments</Text>
-                  <Text style={styles.emptyText}>Your next confirmed visit will show here.</Text>
-                </View>
-              ) : (
-                <>
-                  {upcomingAppointments.slice(0, 2).map((booking, idx) => {
-                    const tone = statusTone(booking);
-                    return (
-                      <View
+              {/* Coming up */}
+              <View style={isMdUp ? styles.colSide : undefined}>
+                <SectionHeader
+                  title="Coming up"
+                  actionLabel={laterAppointments.length ? "View all" : undefined}
+                  onAction={() => navigation.navigate("Bookings")}
+                />
+                <Surface style={styles.card} elevation={0}>
+                  {laterAppointments.length === 0 ? (
+                    <EmptyState
+                      icon="calendar-clock-outline"
+                      title="Nothing booked ahead"
+                      text="Future confirmed visits will show here."
+                    />
+                  ) : (
+                    laterAppointments.slice(0, 3).map((booking, idx, arr) => (
+                      <Pressable
                         key={String(booking.id)}
-                        style={[styles.appointmentRow, idx !== 1 && idx !== upcomingAppointments.length - 1 && styles.rowDivider]}
+                        onPress={() =>
+                          navigation.navigate("Bookings", { highlightBookingId: booking.id })
+                        }
+                        style={({ pressed }) => [
+                          styles.row,
+                          idx !== arr.length - 1 && styles.rowDivider,
+                          pressed && styles.rowPressed,
+                        ]}
                       >
-                        <View style={styles.patientBadge}>
-                          <Text style={styles.patientBadgeText}>{initials(booking.patient_name)}</Text>
+                        <View style={styles.avatarSmall}>
+                          <Text style={styles.avatarSmallText}>{initials(booking.patient_name)}</Text>
                         </View>
-                        <View style={{ flex: 1 }}>
-                          <View style={styles.patientTitleRow}>
-                            <Text style={styles.patientName}>{booking.patient_name}</Text>
-                            <View style={[styles.statusPill, { backgroundColor: tone.bg }]}>
-                              <Text style={[styles.statusPillText, { color: tone.fg }]}>{tone.text}</Text>
-                            </View>
-                          </View>
-                          <Text style={styles.patientMeta}>
-                            {`${toDateKey(booking.date) === todayKey() ? "Today" : formatReadableDate(booking.date)} • ${booking.slot}`}
+                        <View style={styles.rowBody}>
+                          <Text style={styles.rowTitle} numberOfLines={1}>
+                            {booking.patient_name}
                           </Text>
-                          <Text style={styles.patientMode}>{booking.mode || "Consultation"}</Text>
+                          <Text style={styles.rowSub} numberOfLines={1}>
+                            {`${formatReadableDate(booking.date)}  •  ${booking.slot}`}
+                          </Text>
                         </View>
-                      </View>
-                    );
-                  })}
-                  <Pressable
-                    style={styles.inlineAction}
-                    onPress={() => navigation.navigate("Bookings")}
-                  >
-                    <Text style={styles.inlineActionText}>View all appointments</Text>
-                    <MaterialCommunityIcons name="arrow-right" size={16} color={colors.primary} />
-                  </Pressable>
-                </>
-              )}
-            </Surface>
-
-            <Text style={styles.sectionLabel}>PRACTICE SNAPSHOT</Text>
-            <Surface style={styles.snapshotCard} elevation={1}>
-              <View style={styles.snapshotRow}>
-                <View style={styles.snapshotIconWrap}>
-                  <MaterialCommunityIcons name="stethoscope" size={18} color={colors.primary} />
-                </View>
-                <View style={styles.snapshotTextWrap}>
-                  <Text style={styles.snapshotLabel}>Specialization</Text>
-                  <Text style={styles.snapshotValue}>{display.title || "Doctor"}</Text>
-                </View>
+                      </Pressable>
+                    ))
+                  )}
+                </Surface>
               </View>
-              {!!profile?.availableFrom && !!profile?.availableTo && (
-                <View style={styles.snapshotRow}>
-                  <View style={styles.snapshotIconWrap}>
-                    <MaterialCommunityIcons name="clock-outline" size={18} color={colors.primary} />
-                  </View>
-                  <View style={styles.snapshotTextWrap}>
-                    <Text style={styles.snapshotLabel}>Working hours</Text>
-                    <Text style={styles.snapshotValue}>{`${profile.availableFrom} - ${profile.availableTo}`}</Text>
-                  </View>
-                </View>
-              )}
-              {!!profile?.clinic && (
-                <View style={styles.snapshotRow}>
-                  <View style={styles.snapshotIconWrap}>
-                    <MaterialCommunityIcons name="map-marker-outline" size={18} color={colors.primary} />
-                  </View>
-                  <View style={styles.snapshotTextWrap}>
-                    <Text style={styles.snapshotLabel}>Clinic</Text>
-                    <Text style={styles.snapshotValue}>{profile.clinic}</Text>
-                  </View>
-                </View>
-              )}
-              <View style={styles.snapshotRow}>
-                <View style={styles.snapshotIconWrap}>
-                  <MaterialCommunityIcons name="account-group-outline" size={18} color={colors.primary} />
-                </View>
-                <View style={styles.snapshotTextWrap}>
-                  <Text style={styles.snapshotLabel}>Upcoming load</Text>
-                  <Text style={styles.snapshotValue}>{`${totalUpcoming} scheduled appointment${totalUpcoming === 1 ? "" : "s"}`}</Text>
-                </View>
-              </View>
-            </Surface>
+            </View>
           </View>
         </ScrollView>
       )}
@@ -515,6 +483,7 @@ export default function DoctorHomeScreen() {
         visible={menuVisible}
         onClose={closeMenu}
         onItemPress={handleMenuItem}
+        showSchedule
       />
 
       <FloatingCallFab mode="support" stackIndex={0} />
@@ -522,22 +491,83 @@ export default function DoctorHomeScreen() {
   );
 }
 
+type IconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+function StatTile({
+  icon,
+  label,
+  value,
+  tint,
+  bg,
+}: {
+  icon: IconName;
+  label: string;
+  value: number;
+  tint: string;
+  bg: string;
+}) {
+  return (
+    <Surface style={styles.statTile} elevation={0}>
+      <View style={[styles.statIcon, { backgroundColor: bg }]}>
+        <MaterialCommunityIcons name={icon} size={18} color={tint} />
+      </View>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </Surface>
+  );
+}
+
+function SectionHeader({
+  title,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {!!actionLabel && (
+        <Pressable onPress={onAction} hitSlop={8}>
+          <Text style={styles.sectionAction}>{actionLabel}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function EmptyState({ icon, title, text }: { icon: IconName; title: string; text: string }) {
+  return (
+    <View style={styles.empty}>
+      <View style={styles.emptyIcon}>
+        <MaterialCommunityIcons name={icon} size={22} color={colors.primary} />
+      </View>
+      <Text style={styles.emptyTitle}>{title}</Text>
+      <Text style={styles.emptyText}>{text}</Text>
+    </View>
+  );
+}
+
+const CARD_BORDER = colors.border;
+const INK = "#0F1D39";
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
   },
-  fixedTopBar: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    backgroundColor: "transparent",
+  topBar: {
+    backgroundColor: colors.secondary,
   },
   header: {
     backgroundColor: "transparent",
     elevation: 0,
+    shadowOpacity: 0,
+    borderBottomWidth: 0,
   },
   brandTitle: {
     color: colors.onDark,
@@ -558,170 +588,257 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   scrollContent: {
-    paddingBottom: 164,
+    paddingBottom: 140,
   },
+  inner: {
+    width: "100%",
+    maxWidth: CONTAINER_MAX,
+    alignSelf: "center",
+  },
+
   hero: {
-    minHeight: 300,
     backgroundColor: colors.secondary,
-    paddingHorizontal: 24,
-    paddingBottom: 34,
-    overflow: "hidden",
+    paddingTop: 8,
+    paddingBottom: 56,
   },
-  heroGlow: {
-    position: "absolute",
-    right: -46,
-    top: 22,
-    width: 230,
-    height: 230,
-    borderRadius: 115,
-    backgroundColor: colors.glow,
-  },
-  heroGlowSoft: {
-    position: "absolute",
-    left: -58,
-    bottom: -36,
-    width: 174,
-    height: 174,
-    borderRadius: 87,
-    backgroundColor: colors.glowSoft,
-  },
-  heroVectorRing: {
-    position: "absolute",
-    right: 34,
-    bottom: 28,
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.22)",
-  },
-  heroBadgeRow: {
+  heroRow: {
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 14,
+    gap: 14,
   },
-  heroBadge: {
-    flexDirection: "row",
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
     alignItems: "center",
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
+    justifyContent: "center",
   },
-  heroBadgeText: {
-    color: colors.primary,
-    fontWeight: "700",
-    marginLeft: 6,
-    fontSize: 12,
-  },
-  heroBadgeMuted: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.09)",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  heroBadgeMutedText: {
+  avatarText: {
     color: colors.onDark,
-    fontWeight: "700",
-    marginLeft: 6,
-    fontSize: 12,
+    fontWeight: "800",
+    fontSize: 20,
+  },
+  heroText: {
+    flex: 1,
   },
   heroGreeting: {
     color: colors.onDarkMuted,
-    fontWeight: "700",
-    fontSize: 17,
+    fontSize: 14,
+    fontWeight: "600",
   },
   heroDoctorName: {
     color: colors.onDark,
     fontWeight: "800",
-    fontSize: 32,
-    lineHeight: 38,
-    letterSpacing: -0.6,
-    marginTop: 4,
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.5,
   },
-  heroQuote: {
-    color: colors.onDarkMuted,
+  heroMeta: {
+    color: colors.onDarkFaint,
     fontSize: 13,
-    lineHeight: 20,
-    marginTop: 12,
-    maxWidth: "88%",
+    marginTop: 2,
   },
-  welcomeInline: {
-    marginTop: 20,
+  shiftPill: {
     alignSelf: "flex-start",
-    backgroundColor: "rgba(255,255,255,0.08)",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 18,
+    paddingVertical: 8,
+    paddingLeft: 12,
+    paddingRight: 8,
     borderRadius: radii.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
   },
-  welcomeText: {
+  shiftText: {
     color: colors.onDark,
+    fontSize: 13,
     fontWeight: "600",
   },
-  bodyContent: {
-    paddingHorizontal: 18,
-    marginTop: -34,
-    gap: 16,
+  shiftDivider: {
+    width: 1,
+    height: 14,
+    backgroundColor: "rgba(255,255,255,0.2)",
   },
-  highlightStrip: {
-    backgroundColor: colors.white,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: "#E4EBF7",
-    paddingVertical: 16,
-    paddingHorizontal: 12,
+  shiftAction: {
+    color: colors.primaryMuted,
+    fontSize: 13,
+    fontWeight: "700",
+    marginRight: -4,
+  },
+
+  body: {
+    marginTop: -32,
+    gap: 24,
+  },
+  statsRow: {
     flexDirection: "row",
-    alignItems: "stretch",
-    shadowColor: "#233C70",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 3,
+    gap: 12,
   },
-  highlightCard: {
+  statTile: {
     flex: 1,
+    backgroundColor: colors.white,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: CARD_BORDER,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+  },
+  statIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 86,
+    marginBottom: 10,
   },
-  highlightDivider: {
-    width: 1,
-    backgroundColor: "#E8EDF7",
-    marginHorizontal: 6,
+  statValue: {
+    color: INK,
+    fontSize: 26,
+    lineHeight: 30,
+    fontWeight: "800",
   },
-  highlightIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+  statLabel: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+
+  columns: {
+    gap: 24,
+  },
+  columnsDesktop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  colMain: {
+    flex: 3,
+  },
+  colSide: {
+    flex: 2,
+  },
+
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  sectionTitle: {
+    color: INK,
+    fontSize: 17,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+  sectionAction: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: CARD_BORDER,
+    overflow: "hidden",
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  rowPressed: {
+    backgroundColor: "#F7F9FC",
+  },
+  rowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.lightGray,
+  },
+  rowBody: {
+    flex: 1,
+  },
+  rowTitle: {
+    color: INK,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  rowSub: {
+    color: colors.textMuted,
+    fontSize: 13,
+    marginTop: 3,
+  },
+  timeCol: {
+    minWidth: 68,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+  },
+  timeText: {
+    color: colors.primary,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  avatarSmall: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
   },
-  highlightValue: {
-    color: "#0F1D39",
-    fontSize: 24,
+  avatarSmallText: {
+    color: colors.primary,
     fontWeight: "800",
+    fontSize: 13,
   },
-  highlightValueSmall: {
-    color: "#0F1D39",
-    fontSize: 14,
+  statusPill: {
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  statusPillText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+
+  empty: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 28,
+    paddingHorizontal: 16,
+  },
+  emptyIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+  emptyTitle: {
+    color: INK,
+    fontWeight: "700",
+    fontSize: 15,
+    textAlign: "center",
+  },
+  emptyText: {
+    color: colors.textMuted,
+    marginTop: 4,
+    textAlign: "center",
+    fontSize: 13,
     lineHeight: 18,
-    fontWeight: "800",
-    textAlign: "center",
-    paddingHorizontal: 6,
   },
-  highlightLabel: {
-    marginTop: 6,
-    color: "#6B7A92",
-    fontSize: 12,
-    fontWeight: "600",
-    textAlign: "center",
-  },
+
   errorCard: {
     backgroundColor: "#FFF1F2",
     borderRadius: radii.lg,
@@ -744,268 +861,5 @@ const styles = StyleSheet.create({
   retryText: {
     color: colors.primary,
     fontWeight: "700",
-  },
-  sectionLabel: {
-    color: "#4A5975",
-    fontWeight: "700",
-    letterSpacing: 0.8,
-    fontSize: 12,
-    marginBottom: -2,
-    marginLeft: 2,
-  },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radii.xl,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: "#E4EBF7",
-    shadowColor: "#233C70",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  appointmentRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 14,
-  },
-  rowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: "#EDF2FA",
-  },
-  patientBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    backgroundColor: "#F1F5FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  patientBadgeText: {
-    color: colors.primary,
-    fontWeight: "800",
-  },
-  patientTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  patientName: {
-    color: "#0F1D39",
-    fontWeight: "800",
-    flex: 1,
-  },
-  patientMeta: {
-    color: "#65758D",
-    marginTop: 4,
-  },
-  patientMode: {
-    color: colors.primary,
-    fontWeight: "700",
-    marginTop: 5,
-  },
-  statusPill: {
-    borderRadius: radii.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  statusPillText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  inlineAction: {
-    marginTop: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: "#EDF2FA",
-  },
-  inlineActionText: {
-    color: colors.primary,
-    fontWeight: "700",
-  },
-  overviewCard: {
-    backgroundColor: colors.white,
-    borderRadius: radii.xl,
-    paddingVertical: 18,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: "#E4EBF7",
-    flexDirection: "row",
-    alignItems: "center",
-    shadowColor: "#233C70",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  overviewCol: {
-    flex: 1,
-    alignItems: "center",
-  },
-  overviewLabel: {
-    color: "#6C7A91",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  overviewValue: {
-    marginTop: 8,
-    color: "#0F1D39",
-    fontSize: 24,
-    fontWeight: "800",
-  },
-  overviewDivider: {
-    width: 1,
-    alignSelf: "stretch",
-    backgroundColor: "#E9EEF7",
-  },
-  scheduleRow: {
-    flexDirection: "row",
-    paddingVertical: 14,
-  },
-  scheduleCard: {
-    backgroundColor: colors.white,
-    borderRadius: radii.xl,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: "#E4EBF7",
-    shadowColor: "#233C70",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  emptyState: {
-    minHeight: 116,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 12,
-  },
-  emptyStateCompact: {
-    minHeight: 102,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 10,
-  },
-  emptyIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  emptyIconWrapSmall: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 10,
-  },
-  emptyTitle: {
-    color: "#0F1D39",
-    fontWeight: "800",
-    fontSize: 15,
-    textAlign: "center",
-  },
-  schedulePatientBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  schedulePatientBadgeText: {
-    color: colors.primary,
-    fontWeight: "800",
-  },
-  scheduleDetails: {
-    flex: 1,
-  },
-  scheduleTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  scheduleName: {
-    color: "#0F1D39",
-    fontWeight: "800",
-    fontSize: 15,
-    flex: 1,
-  },
-  scheduleMeta: {
-    color: "#66758E",
-    marginTop: 5,
-  },
-  scheduleMode: {
-    color: colors.primary,
-    fontWeight: "700",
-    marginTop: 6,
-  },
-  scheduleDetailLine: {
-    color: "#42536F",
-    marginTop: 4,
-    lineHeight: 19,
-  },
-  emptyText: {
-    color: colors.textMuted,
-    paddingTop: 6,
-    textAlign: "center",
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  snapshotCard: {
-    backgroundColor: colors.white,
-    borderRadius: radii.xl,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#E4EBF7",
-    gap: 12,
-    shadowColor: "#233C70",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  snapshotRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 2,
-  },
-  snapshotIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  snapshotTextWrap: {
-    flex: 1,
-  },
-  snapshotLabel: {
-    color: "#6C7A91",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  snapshotValue: {
-    color: "#24324E",
-    fontWeight: "700",
-    marginTop: 2,
   },
 });

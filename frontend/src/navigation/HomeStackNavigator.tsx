@@ -7,6 +7,7 @@ import DoctorsBySpecializationScreen from "../screens/Doctorsbyspecializationscr
 import RescheduleScreen from "../screens/RescheduleScreen";
 import NearbyProvidersScreen from "../screens/NearbyProvidersScreen";
 import type { PatientBooking } from "../services/bookingApi";
+import { brandedHeader } from "./headerOptions";
 
 export type HomeStackParamList = {
   HomeMain: undefined;
@@ -31,16 +32,16 @@ const HomeStackNavigator = () => {
         name="PrescriptionsReports"
         component={PrescriptionsReportsScreen}
         options={{
+          ...brandedHeader,
           title: "Prescriptions & Reports",
-          headerShown: true,
         }}
       />
       <Stack.Screen
         name="AppointmentsHistory"
         component={AppointmentsHistoryScreen}
         options={{
+          ...brandedHeader,
           title: "Know your appointments",
-          headerShown: true,
         }}
       />
       <Stack.Screen
@@ -52,8 +53,8 @@ const HomeStackNavigator = () => {
         name="Reschedule"
         component={RescheduleScreen}
         options={{
+          ...brandedHeader,
           title: "Reschedule",
-          headerShown: true,
         }}
       />
       <Stack.Screen

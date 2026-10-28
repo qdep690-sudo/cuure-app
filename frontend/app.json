@@ -23,7 +23,9 @@
         "backgroundColor": "#ffffff"
       },
       "permissions": [
-        "INTERNET"
+        "INTERNET",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
       ],
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -37,6 +39,12 @@
       "expo-apple-authentication",
       "expo-font",
       "expo-document-picker",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Cuure uses your location to check if we serve your area and to find care near you."
+        }
+      ]
     ],
     "extra": {
       "eas": {

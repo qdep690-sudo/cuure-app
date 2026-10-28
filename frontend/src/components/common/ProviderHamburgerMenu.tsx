@@ -15,12 +15,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radii } from "../../styles/colors";
 import IconBubble from "./IconBubble";
 
-export type ProviderMenuItemId = "home" | "appointments" | "profile" | "logout";
+export type ProviderMenuItemId = "home" | "appointments" | "schedule" | "profile" | "logout";
 
 export interface ProviderHamburgerMenuProps {
   visible: boolean;
   onClose: () => void;
   onItemPress: (id: ProviderMenuItemId) => void;
+  /** Doctor-only: shows the "Schedule & Availability" row. */
+  showSchedule?: boolean;
 }
 
 type MenuRow = {
@@ -30,7 +32,7 @@ type MenuRow = {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 };
 
-const ROWS: MenuRow[] = [
+const BASE_ROWS: MenuRow[] = [
   { id: "home", label: "Home", hint: "Dashboard and schedule", icon: "home-heart" },
   {
     id: "appointments",
@@ -38,15 +40,29 @@ const ROWS: MenuRow[] = [
     hint: "View and manage visits",
     icon: "calendar-check-outline",
   },
-  { id: "profile", label: "Profile", hint: "Account and settings", icon: "account-outline" },
 ];
+
+const SCHEDULE_ROW: MenuRow = {
+  id: "schedule",
+  label: "Schedule & Availability",
+  hint: "Manage your calendar",
+  icon: "calendar-month-outline",
+};
+
+const PROFILE_ROW: MenuRow = {
+  id: "profile",
+  label: "Profile",
+  hint: "Account and settings",
+  icon: "account-outline",
+};
 
 const DRAWER_MAX = 340;
 
 function useDrawerWidth() {
   return useMemo(() => {
     const w = Dimensions.get("window").width;
-    return Math.min(DRAWER_MAX, Math.round(w * 0.86));
+    const max = Math.min(DRAWER_MAX, Math.round(w * 0.85));
+    return Math.max(280, max);
   }, []);
 }
 
@@ -54,7 +70,12 @@ const ProviderHamburgerMenu: React.FC<ProviderHamburgerMenuProps> = ({
   visible,
   onClose,
   onItemPress,
+  showSchedule = false,
 }) => {
+  const rows = useMemo(
+    () => (showSchedule ? [...BASE_ROWS, SCHEDULE_ROW, PROFILE_ROW] : [...BASE_ROWS, PROFILE_ROW]),
+    [showSchedule]
+  );
   const insets = useSafeAreaInsets();
   const drawerW = useDrawerWidth();
   const slideAnim = useRef(new Animated.Value(-drawerW)).current;
@@ -114,7 +135,7 @@ const ProviderHamburgerMenu: React.FC<ProviderHamburgerMenuProps> = ({
   };
 
   return (
-    <Modal visible={modalShown} animationType="none" transparent onRequestClose={onClose}>
+    <Modal visible={modalShown} animationType="none" transparent onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.root}>
         <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
@@ -164,7 +185,7 @@ const ProviderHamburgerMenu: React.FC<ProviderHamburgerMenuProps> = ({
               Explore
             </Text>
             <View style={styles.card}>
-              {ROWS.map((row) => (
+              {rows.map((row) => (
                 <TouchableOpacity
                   key={row.id}
                   style={styles.row}

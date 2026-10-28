@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -13,7 +14,9 @@ from app.core.logging_config import get_logger
 from app.db.database import get_db
 from app.models.doctor import Doctor
 from app.models.nurse import Nurse
-from app.services.geo import availability_label, haversine_km, is_serviceable
+from app.services.geo import availability_label, haversine_km
+from app.services import service_zones
+from app.services.service_zones import CoordinateError, ServiceZoneConfigError
 
 router = APIRouter(prefix="/api/providers", tags=["providers"])
 logger = get_logger("providers")
@@ -131,24 +134,100 @@ def nearby_providers(
     )
 
 
+NOT_SERVING_MESSAGE = "We are not serving in this area yet."
+SERVICEABLE_MESSAGE = "Great news — we serve your area."
+INVALID_COORDINATES_MESSAGE = "We couldn't read this location's coordinates. Please pick a result from the list or drop a pin."
+UNAVAILABLE_MESSAGE = "We couldn't verify this location right now. Please try again."
+
+
+def _serviceability_response(
+    lat: object,
+    lng: object,
+    formatted_address: Optional[str] = None,
+    source: Optional[str] = None,
+) -> JSONResponse:
+    """The one serviceability decision, as the one response shape every caller receives.
+
+    status: "serviceable" | "not_serviceable"   -> HTTP 200
+            "invalid_coordinates"               -> HTTP 400 (never treated as serviceable)
+            "unavailable" (zone config broken)  -> HTTP 503 (fails closed)
+    `detail` mirrors `message` so older clients that read FastAPI-style errors keep working.
+    """
+    body: dict = {
+        "serviceable": False,
+        "status": "",
+        "message": "",
+        "detail": "",
+        "zone": None,
+        "zone_label": None,
+        "lat": None,
+        "lng": None,
+        "formatted_address": formatted_address,
+    }
+
+    def reply(status_code: int, status: str, message: str) -> JSONResponse:
+        body.update(status=status, message=message, detail=message)
+        return JSONResponse(status_code=status_code, content=body)
+
+    try:
+        lat_f, lng_f = service_zones.validate_coordinates(lat, lng)
+    except CoordinateError as exc:
+        logger.info("[SERVICEABILITY] rejected coordinates source=%s reason=%s", source or "-", exc)
+        return reply(400, "invalid_coordinates", f"{INVALID_COORDINATES_MESSAGE} ({exc})")
+
+    body.update(lat=lat_f, lng=lng_f)
+    logger.info("[LOCATION] source=%s lat=%.6f lng=%.6f", source or "-", lat_f, lng_f)
+    try:
+        result = service_zones.evaluate_serviceability(lat_f, lng_f)
+    except ServiceZoneConfigError:
+        logger.exception("[SERVICEABILITY] zone configuration unusable — failing closed")
+        return reply(503, "unavailable", UNAVAILABLE_MESSAGE)
+
+    body.update(zone=result.zone_id, zone_label=result.zone_label)
+    if result.serviceable:
+        body["serviceable"] = True
+        return reply(200, "serviceable", SERVICEABLE_MESSAGE)
+    return reply(200, "not_serviceable", NOT_SERVING_MESSAGE)
+
+
 @router.get("/check-serviceability")
 def check_serviceability(
-    lat: float = Query(..., ge=-90, le=90, description="User latitude"),
-    lng: float = Query(..., ge=-180, le=180, description="User longitude"),
+    lat: Optional[str] = Query(None, description="Latitude (WGS84)"),
+    lng: Optional[str] = Query(None, description="Longitude (WGS84)"),
 ):
-    """Check if a location is within our service area."""
-    serviceable = is_serviceable(lat, lng)
-    logger.info(
-        "Serviceability check lat=%.4f lng=%.4f serviceable=%s",
-        lat,
-        lng,
-        serviceable,
+    """Is this coordinate inside a configured Cuure service zone?
+
+    Coordinates are the only input to the decision — locality, city, PIN and address text,
+    and whether any provider is currently available there, are never part of it.
+    """
+    return _serviceability_response(lat, lng)
+
+
+@router.post("/check-serviceability")
+async def check_serviceability_post(request: Request):
+    """Same decision as GET, with the selected location as a JSON body.
+
+    Body: {"lat": number, "lng": number, "address"?: string, "source"?: string, ...}. Only `lat` and
+    `lng` affect the result; the rest is logged. Identical for GPS, search and pin selection.
+    """
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = None
+    if not isinstance(payload, dict):
+        return _serviceability_response(None, None)
+    address = payload.get("address")
+    source = payload.get("source")
+    for numeric_only in ("lat", "lng"):
+        # JSON strings are not coordinates; reject them instead of silently converting.
+        if isinstance(payload.get(numeric_only), str):
+            payload[numeric_only] = None
+    return _serviceability_response(
+        payload.get("lat"),
+        payload.get("lng"),
+        formatted_address=address if isinstance(address, str) else None,
+        source=source if isinstance(source, str) else None,
     )
-    return {
-        "serviceable": serviceable,
-        "lat": lat,
-        "lng": lng,
-    }
 
 
 @router.get("/service-areas")
@@ -162,6 +241,8 @@ def list_service_areas():
 
 
 class ProvidersByAreaResponse(BaseModel):
+    serviceable: bool = True
+    message: Optional[str] = None
     area_recognized: bool
     matched_area: Optional[str] = None
     matched_area_label: Optional[str] = None
@@ -171,43 +252,44 @@ class ProvidersByAreaResponse(BaseModel):
 
 @router.get("/by-area", response_model=ProvidersByAreaResponse)
 def providers_by_service_area(
-    location: Optional[str] = Query(None, description="Location text to match"),
-    lat: Optional[float] = Query(None, ge=-90, le=90, description="User latitude"),
-    lng: Optional[float] = Query(None, ge=-180, le=180, description="User longitude"),
+    lat: Optional[str] = Query(None, description="Selected location latitude"),
+    lng: Optional[str] = Query(None, description="Selected location longitude"),
+    location: Optional[str] = Query(None, description="Deprecated and ignored — coordinates decide."),
     provider_type: ProviderFilter = Query("all", description="all | doctor | nurse"),
     db: Session = Depends(get_db),
 ):
-    """Find providers by service area matching or GPS nearest fallback."""
-    from app.services.service_areas import (
-        match_service_area,
-        nearest_service_area,
-        deserialize_service_areas,
-        SERVICE_AREA_BY_ID,
-    )
+    """Providers who opted in to the locality the (serviceable) coordinates fall in.
 
-    logger.info("[LOCATION] Raw patient location: location=%s lat=%.4f lng=%.4f", location, lat or 0, lng or 0)
+    Locality text is never used to decide anything: the coordinates must first pass the same
+    zone check as /check-serviceability, then the nearest provider locality is chosen from them.
+    """
+    from app.services.service_areas import deserialize_service_areas, resolve_matched_area
 
-    matched_area = None
-    matched_area_label = None
-
-    if location and location.strip():
-        matched_area = match_service_area(location)
-        if matched_area and matched_area in SERVICE_AREA_BY_ID:
-            matched_area_label = SERVICE_AREA_BY_ID[matched_area]["label"]
-    elif lat is not None and lng is not None:
-        matched_area = nearest_service_area(lat, lng, max_km=25.0)
-        if matched_area and matched_area in SERVICE_AREA_BY_ID:
-            matched_area_label = SERVICE_AREA_BY_ID[matched_area]["label"]
-
-    if not matched_area:
-        logger.info("[SERVICEABILITY] No service area match for: %s", location or f"({lat}, {lng})")
+    try:
+        lat_f, lng_f = service_zones.validate_coordinates(lat, lng)
+    except CoordinateError as exc:
+        return JSONResponse(
+            status_code=400,
+            content={"detail": f"{INVALID_COORDINATES_MESSAGE} ({exc})", "status": "invalid_coordinates"},
+        )
+    try:
+        zone_ok, _, _ = service_zones.check_serviceability(lat_f, lng_f)
+    except ServiceZoneConfigError:
+        logger.exception("[SERVICEABILITY] zone configuration unusable — failing closed")
+        return JSONResponse(status_code=503, content={"detail": UNAVAILABLE_MESSAGE, "status": "unavailable"})
+    if not zone_ok:
         return ProvidersByAreaResponse(
+            serviceable=False,
+            message=NOT_SERVING_MESSAGE,
             area_recognized=False,
-            matched_area=None,
-            matched_area_label=None,
             providers=[],
             count=0,
         )
+
+    lat, lng = lat_f, lng_f
+    matched_area, matched_area_label = resolve_matched_area(lat, lng)
+    if not matched_area:
+        return ProvidersByAreaResponse(area_recognized=False, providers=[], count=0)
 
     results: list[NearbyProviderOut] = []
 
@@ -220,7 +302,7 @@ def providers_by_service_area(
             if matched_area not in service_areas:
                 continue
 
-            dist = haversine_km(lat or 0, lng or 0, float(d.latitude), float(d.longitude)) if lat and lng else 0
+            dist = haversine_km(lat, lng, float(d.latitude), float(d.longitude))
             results.append(
                 NearbyProviderOut(
                     id=d.id,
@@ -248,7 +330,7 @@ def providers_by_service_area(
             if matched_area not in service_areas:
                 continue
 
-            dist = haversine_km(lat or 0, lng or 0, float(n.latitude), float(n.longitude)) if lat and lng else 0
+            dist = haversine_km(lat, lng, float(n.latitude), float(n.longitude))
             results.append(
                 NearbyProviderOut(
                     id=n.id,
@@ -270,8 +352,7 @@ def providers_by_service_area(
                 )
             )
 
-    if lat and lng:
-        results.sort(key=lambda p: p.distance_km)
+    results.sort(key=lambda p: p.distance_km)
 
     logger.info("[PROVIDERS] Found %s providers for area: %s", len(results), matched_area)
 

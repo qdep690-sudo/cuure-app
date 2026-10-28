@@ -1,4 +1,4 @@
-from datetime import date as date_cls, datetime, timedelta
+from datetime import date as date_cls
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session
 from app.core.doctor_verification import is_approved
 from app.core.logging_config import get_logger
 from app.services.service_areas import deserialize_service_areas
+from app.services import schedule_service
 from ..db.database import get_db
 from ..models.doctor import Doctor
-from ..models.AppointmentRequest import AppointmentRequest
 from ..schemas.doctor import DoctorsResponse
 from ..schemas.Appointment import AvailableSlotsResponse
 
@@ -91,44 +91,14 @@ def get_available_slots(
         )
         raise HTTPException(status_code=404, detail="Doctor not found")
 
-    if not doctor.available_from or not doctor.available_to:
-        logger.warning(
-            "Doctor %s (%s) has no availability window configured (from=%s, to=%s); returning no slots",
-            doctor_id,
-            doctor.name,
-            doctor.available_from,
-            doctor.available_to,
-        )
-        return {"doctor_id": doctor_id, "date": date, "slots": []}
-
-    booked_q = db.query(AppointmentRequest).filter(
-        AppointmentRequest.doctor_id == doctor_id,
-        AppointmentRequest.date == date,
-        AppointmentRequest.status != "cancelled",
+    # Calendar-based schedule: weekly recurring template + per-date overrides,
+    # already excludes booked/busy slots and past times for today.
+    # exclude_booking_id lets a reschedule-in-progress re-offer its own current slot.
+    slots = schedule_service.get_patient_available_slots(
+        db, doctor_id, date, exclude_booking_id=exclude_booking_id
     )
-    if exclude_booking_id is not None:
-        booked_q = booked_q.filter(AppointmentRequest.id != exclude_booking_id)
-    booked_slots = {row.slot for row in booked_q.all()}
 
-    start_dt = datetime.combine(date, doctor.available_from)
-    end_dt = datetime.combine(date, doctor.available_to)
-
-    slots = []
-    current = start_dt
-
-    while current < end_dt:
-        slot_label = current.strftime("%I:%M %p")
-        if slot_label not in booked_slots:
-            slots.append(slot_label)
-        current += timedelta(hours=1)
-
-    logger.info(
-        "Slots for %s on %s: %s free (%s booked)",
-        doctor_id,
-        date,
-        len(slots),
-        len(booked_slots),
-    )
+    logger.info("Slots for %s on %s: %s free", doctor_id, date, len(slots))
     return {
         "doctor_id": doctor_id,
         "date": date,

@@ -1,10 +1,11 @@
 import React from "react";
-import { Image, StyleSheet, View } from "react-native";
-import { Button, Chip, Surface, Text } from "react-native-paper";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Button, Surface, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { Doctor } from "../services/api";
 import { colors, radii } from "../styles/colors";
 import { formatDoctorName } from "../utils/doctorName";
+import ProviderAvatar from "./common/ProviderAvatar";
 
 type DoctorCardProps = {
   doctor: Doctor;
@@ -18,12 +19,6 @@ const getExperienceLabel = (experience: Doctor["experience"]) => {
   const years = experience?.years ?? 0;
   const months = experience?.months ?? 0;
   return months > 0 ? `${years}y ${months}m` : `${years} yrs`;
-};
-
-const getDoctorPhotoUri = (doctor: Doctor) => {
-  if (doctor.photo) return doctor.photo;
-  const encodedName = encodeURIComponent(doctor.name ?? "Doctor");
-  return `https://ui-avatars.com/api/?name=${encodedName}&background=EAF0FF&color=2F6BFF&size=256&rounded=true`;
 };
 
 export default function DoctorCard({
@@ -43,26 +38,26 @@ export default function DoctorCard({
       style={[styles.card, isDesktopLike && styles.cardDesktop]}
       elevation={1}
     >
-      <View
-        style={styles.pressArea}
-        // Surface doesn't take onPress; wrap interaction via Touchable from parent optional
-      >
-        <View style={[styles.row, isDesktopLike && styles.rowDesktop]}>
+      <View style={styles.pressArea}>
+        <Pressable
+          onPress={() => onPress?.(doctor)}
+          disabled={!onPress}
+          accessibilityRole={onPress ? "button" : undefined}
+          accessibilityLabel={`View profile of ${formatDoctorName(doctor.name)}`}
+          style={[styles.row, isDesktopLike && styles.rowDesktop]}
+        >
           <View style={styles.avatarWrap}>
-            <Image
-              source={{ uri: getDoctorPhotoUri(doctor) }}
-              style={[styles.image, isDesktopLike && styles.imageDesktop]}
+            <ProviderAvatar
+              name={doctor.name}
+              photo={doctor.photo}
+              size={isDesktopLike ? 84 : 68}
+              radius={isDesktopLike ? 22 : 18}
             />
             <View style={styles.onlineDot} />
           </View>
 
           <View style={styles.textWrap}>
-            <Text
-              variant="titleMedium"
-              style={styles.name}
-              numberOfLines={1}
-              onPress={() => onPress?.(doctor)}
-            >
+            <Text variant="titleMedium" style={styles.name} numberOfLines={1}>
               {formatDoctorName(doctor.name)}
             </Text>
             <View style={styles.specRow}>
@@ -73,14 +68,10 @@ export default function DoctorCard({
             </View>
 
             <View style={styles.metaRow}>
-              <Chip
-                compact
-                icon="star"
-                style={styles.ratingChip}
-                textStyle={styles.ratingText}
-              >
-                {String(rating)}
-              </Chip>
+              <View style={styles.ratingChip}>
+                <MaterialCommunityIcons name="star" size={14} color={colors.primary} />
+                <Text style={styles.ratingText}>{String(rating)}</Text>
+              </View>
               <View style={styles.metaPill}>
                 <MaterialCommunityIcons name="clock-outline" size={13} color={colors.textMuted} />
                 <Text variant="labelSmall" style={styles.metaPillText}>
@@ -96,7 +87,7 @@ export default function DoctorCard({
               )}
             </View>
           </View>
-        </View>
+        </Pressable>
 
         {showAvailabilityButton && (
           <View style={styles.actions}>
@@ -137,6 +128,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     overflow: "hidden",
+    shadowColor: colors.secondary,
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
   },
   cardDesktop: {
     paddingVertical: 2,
@@ -153,17 +148,6 @@ const styles = StyleSheet.create({
   },
   avatarWrap: {
     position: "relative",
-  },
-  image: {
-    width: 68,
-    height: 68,
-    borderRadius: 18,
-    backgroundColor: colors.primarySoft,
-  },
-  imageDesktop: {
-    width: 84,
-    height: 84,
-    borderRadius: 22,
   },
   onlineDot: {
     position: "absolute",
@@ -204,14 +188,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   ratingChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     backgroundColor: colors.primarySoft,
-    height: 28,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
   },
-  ratingText: {
-    color: colors.primary,
-    fontWeight: "700",
-    fontSize: 12,
-  },
+  ratingText: { color: colors.primary, fontWeight: "700", fontSize: 12 },
   metaPill: {
     flexDirection: "row",
     alignItems: "center",

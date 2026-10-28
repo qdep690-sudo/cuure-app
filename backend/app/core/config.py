@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     GOOGLE_ANDROID_REDIRECT_URI: str = ""
     GOOGLE_IOS_CLIENT_ID: str = ""
     GOOGLE_IOS_REDIRECT_URI: str = ""
+    # Extra redirect URIs (comma separated) the apps may use, e.g. a staging web origin.
+    # The client reports the redirect URI it used; the token exchange must repeat it exactly.
+    GOOGLE_EXTRA_REDIRECT_URIS: str = ""
 
     # Gemini health-story analysis is performed server-side only.
     GEMINI_API_KEY: str = ""
@@ -32,6 +35,10 @@ class Settings(BaseSettings):
     SUSHMITHA_ADMIN_PASSWORD: str = ""
     NIKHIL_ADMIN_PASSWORD: str = ""
     ADMIN_TOKEN_TTL_SECONDS: int = 60 * 60 * 8
+    # Serviceability: path to a GeoJSON file of service zones. Empty = app/data/service_zones.geojson.
+    SERVICE_ZONES_FILE: str = ""
+    # When true, patient bookings must carry coordinates inside a service zone.
+    REQUIRE_BOOKING_LOCATION: bool = False
     CORS_ALLOWED_ORIGINS: str = "https://admin.cuurehealth.co.in,https://cuurehealth.co.in,https://www.cuurehealth.co.in"
 
     def admin_credentials(self) -> dict[str, str]:

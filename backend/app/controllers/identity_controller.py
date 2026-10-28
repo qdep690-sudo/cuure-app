@@ -83,6 +83,9 @@ class GoogleCallbackRequest(BaseModel):
     code_verifier: str = Field(alias="codeVerifier", min_length=43, max_length=128)
     platform: Literal["web", "android", "ios"]
     role: Literal["patient", "doctor", "care"]
+    # The redirect URI the app used in the authorization request. Google requires the
+    # token exchange to repeat it exactly; it is only honoured if allow-listed.
+    redirect_uri: Optional[str] = Field(default=None, alias="redirectUri", max_length=300)
     specialization: Optional[str] = Field(default=None, max_length=100)
     care_role: Optional[str] = Field(default=None, alias="careRole", max_length=100)
 
@@ -328,21 +331,55 @@ def _authenticated(identity: IdentityOut) -> AuthenticatedIdentityOut:
     )
 
 
-def _google_client_for_platform(platform: str) -> GoogleOAuthClient:
+def _allowed_google_redirects(configured: str) -> set[str]:
+    """Redirect URIs the server will repeat in the token exchange for one platform."""
+    allowed = {configured} if configured else set()
+    allowed.update(
+        uri.strip()
+        for uri in settings.GOOGLE_EXTRA_REDIRECT_URIS.split(",")
+        if uri.strip()
+    )
+    if settings.DEBUG:
+        # Local Expo web dev server (same origins CORS allows in debug).
+        allowed.update(
+            {
+                "http://localhost:8081/oauthredirect",
+                "http://127.0.0.1:8081/oauthredirect",
+            }
+        )
+    return allowed
+
+
+def _google_client_for_platform(
+    platform: str, requested_redirect_uri: Optional[str] = None
+) -> GoogleOAuthClient:
     if platform == "web":
-        return GoogleOAuthClient(
-            client_id=settings.GOOGLE_WEB_CLIENT_ID,
-            client_secret=settings.GOOGLE_WEB_CLIENT_SECRET,
-            redirect_uri=settings.GOOGLE_WEB_REDIRECT_URI,
-        )
-    if platform == "android":
-        return GoogleOAuthClient(
-            client_id=settings.GOOGLE_ANDROID_CLIENT_ID,
-            redirect_uri=settings.GOOGLE_ANDROID_REDIRECT_URI,
-        )
+        client_id = settings.GOOGLE_WEB_CLIENT_ID
+        client_secret = settings.GOOGLE_WEB_CLIENT_SECRET
+        configured = settings.GOOGLE_WEB_REDIRECT_URI
+    elif platform == "android":
+        client_id = settings.GOOGLE_ANDROID_CLIENT_ID
+        client_secret = ""
+        configured = settings.GOOGLE_ANDROID_REDIRECT_URI
+    else:
+        client_id = settings.GOOGLE_IOS_CLIENT_ID
+        client_secret = ""
+        configured = settings.GOOGLE_IOS_REDIRECT_URI
+
+    redirect_uri = configured
+    if requested_redirect_uri and requested_redirect_uri != configured:
+        if requested_redirect_uri in _allowed_google_redirects(configured):
+            redirect_uri = requested_redirect_uri
+        else:
+            logger.warning(
+                "Ignoring non-allow-listed Google redirect URI for %s: %s",
+                platform,
+                requested_redirect_uri,
+            )
     return GoogleOAuthClient(
-        client_id=settings.GOOGLE_IOS_CLIENT_ID,
-        redirect_uri=settings.GOOGLE_IOS_REDIRECT_URI,
+        client_id=client_id,
+        client_secret=client_secret,
+        redirect_uri=redirect_uri,
     )
 
 
@@ -397,13 +434,16 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
         identity = exchange_and_verify_authorization_code(
             payload.code,
             payload.code_verifier,
-            _google_client_for_platform(payload.platform),
+            _google_client_for_platform(payload.platform, payload.redirect_uri),
         )
     except GoogleOAuthError as error:
         status_code = (
             status.HTTP_503_SERVICE_UNAVAILABLE
             if error.error_code in {"provider_unavailable", "server_configuration"}
             else status.HTTP_401_UNAUTHORIZED
+        )
+        logger.warning(
+            "Google sign-in failed (platform=%s, reason=%s)", payload.platform, error.error_code
         )
         raise HTTPException(status_code=status_code, detail="Google authentication failed") from error
 

@@ -1,17 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
-import {
-  ActivityIndicator,
-  Button,
-  Chip,
-  Searchbar,
-  Surface,
-  Text,
-} from "react-native-paper";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Button, Searchbar, Surface, Text } from "react-native-paper";
 import NurseCard from "../components/NurseCard";
+import FilterChips from "../components/common/FilterChips";
+import PageHero from "../components/common/PageHero";
+import ProviderAvatar from "../components/common/ProviderAvatar";
+import StateMessage from "../components/common/StateMessage";
 import { nurseApi, type Nurse } from "../services/nurseApi";
 import { logger } from "../utils/logger";
 import { colors, radii } from "../styles/colors";
@@ -24,11 +20,12 @@ const NurseScreen = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [activeRole, setActiveRole] = useState<(typeof ROLE_FILTERS)[number]>("All");
+  const [activeRole, setActiveRole] = useState<string>("All");
   const [selected, setSelected] = useState<Nurse | null>(null);
 
   const navigation = useNavigation<any>();
   const layout = useResponsive();
+  const insets = useSafeAreaInsets();
   const cols = layout.cardColumns;
 
   const fetchNurses = async () => {
@@ -60,152 +57,143 @@ const NurseScreen = () => {
     });
   }, [nurses, query, activeRole]);
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.centered}>
-          <ActivityIndicator color={colors.primary} />
-          <Text variant="bodyMedium" style={styles.muted}>
-            Loading care staff…
-          </Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const openAvailability = (nurseId: string) =>
+    navigation.navigate("NurseAvailability", { nurseId });
 
-  if (error) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.centered}>
-          <Text variant="bodyMedium" style={{ color: colors.danger, textAlign: "center" }}>
-            {error}
-          </Text>
-          <Button mode="contained" onPress={fetchNurses} style={{ marginTop: 16, borderRadius: 12 }}>
-            Retry
-          </Button>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const resetFilters = () => {
+    setQuery("");
+    setActiveRole("All");
+  };
+
+  const subtitle = loading
+    ? "Finding caregivers for you…"
+    : error
+      ? "Trusted caregivers for home and clinic support"
+      : `${nurses.length} trusted caregiver${nurses.length === 1 ? "" : "s"} for home and clinic support`;
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={[styles.container, { paddingBottom: layout.tabBarSpace }]} edges={["top"]}>
       <View style={[styles.pageInner, { maxWidth: layout.maxWidth, paddingHorizontal: layout.pad }]}>
-        <Surface style={styles.hero} elevation={0}>
-          <View style={styles.heroGlow} />
-          <View style={styles.heroIcon}>
-            <MaterialCommunityIcons name="hand-heart-outline" size={24} color={colors.primary} />
-          </View>
-          <Text variant="headlineSmall" style={[styles.heroTitle, { fontSize: layout.titleSize }]}>
-            Nurses & caretakers
-          </Text>
-          <Text variant="bodyMedium" style={styles.heroSubtitle}>
-            {nurses.length} trusted caregivers for home and clinic support
-          </Text>
-        </Surface>
+        <PageHero
+          icon="hand-heart-outline"
+          title="Nurses & caretakers"
+          subtitle={subtitle}
+          titleSize={layout.titleSize}
+        />
 
         <Searchbar
           placeholder="Search by name or role"
           value={query}
           onChangeText={setQuery}
           style={styles.search}
-          inputStyle={{ minHeight: 0 }}
+          inputStyle={styles.searchInput}
           iconColor={colors.primary}
           placeholderTextColor={colors.gray}
+          editable={!loading && !error}
         />
 
-        <View style={styles.chipRow}>
-          {ROLE_FILTERS.map((role) => {
-            const selectedRole = activeRole === role;
-            return (
-              <Chip
-                key={role}
-                selected={selectedRole}
-                showSelectedCheck={false}
-                onPress={() => setActiveRole(role)}
-                style={{
-                  backgroundColor: selectedRole ? colors.secondary : colors.primarySoft,
-                }}
-                textStyle={{
-                  color: selectedRole ? colors.onDark : colors.primary,
-                  fontWeight: "700",
-                }}
-              >
-                {role}
-              </Chip>
-            );
-          })}
-        </View>
+        <FilterChips
+          bleed={layout.pad}
+          selectedId={activeRole}
+          onSelect={setActiveRole}
+          options={ROLE_FILTERS.map((r) => ({ id: r, label: r }))}
+        />
 
-        <Text variant="labelLarge" style={styles.countLabel}>
-          {filtered.length} result{filtered.length === 1 ? "" : "s"}
-        </Text>
-
-        {filtered.length > 0 ? (
-          <FlatList
-            data={filtered}
-            key={`nurses-${cols}`}
-            keyExtractor={(item) => item.id}
-            numColumns={cols}
-            columnWrapperStyle={cols > 1 ? styles.columnWrap : undefined}
-            renderItem={({ item }) => (
-              <View style={styles.gridCell}>
-                <NurseCard
-                  nurse={item}
-                  onPress={setSelected}
-                  onPressBook={(n) =>
-                    navigation.navigate("NurseAvailability", { nurseId: n.id })
-                  }
-                />
-              </View>
-            )}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-          />
-        ) : (
-          <View style={styles.centered}>
-            <MaterialCommunityIcons name="account-search-outline" size={40} color={colors.gray} />
-            <Text variant="bodyMedium" style={styles.muted}>
-              No caregivers match your filters
+        {loading ? (
+          <StateMessage kind="loading" message="Loading care staff…" />
+        ) : error ? (
+          <StateMessage kind="error" message={error} onRetry={fetchNurses} retryLabel="Retry" />
+        ) : filtered.length > 0 ? (
+          <>
+            <Text variant="labelLarge" style={styles.countLabel}>
+              {filtered.length} result{filtered.length === 1 ? "" : "s"}
             </Text>
-          </View>
+            <FlatList
+              data={filtered}
+              key={`nurses-${cols}`}
+              keyExtractor={(item) => item.id}
+              numColumns={cols}
+              columnWrapperStyle={cols > 1 ? styles.columnWrap : undefined}
+              renderItem={({ item }) => (
+                <View style={[styles.gridCell, cols > 1 && styles.gridCellMulti, cols > 1 && { maxWidth: `${100 / cols}%` }]}>
+                  <NurseCard
+                    nurse={item}
+                    onPress={setSelected}
+                    onPressBook={(n) => openAvailability(n.id)}
+                  />
+                </View>
+              )}
+              contentContainerStyle={[styles.listContent, cols > 1 && styles.listBleed]}
+              showsVerticalScrollIndicator={false}
+            />
+          </>
+        ) : (
+          <StateMessage
+            kind="empty"
+            icon="account-search-outline"
+            message={nurses.length === 0 ? "No caregivers are available right now" : "No caregivers match your filters"}
+            onRetry={nurses.length === 0 ? fetchNurses : resetFilters}
+            retryLabel={nurses.length === 0 ? "Refresh" : "Clear filters"}
+          />
         )}
 
-        <Modal visible={!!selected} transparent animationType="slide" onRequestClose={() => setSelected(null)}>
-          <View style={styles.overlay}>
+        <Modal
+          visible={!!selected}
+          transparent
+          animationType={layout.isSmUp ? "fade" : "slide"}
+          onRequestClose={() => setSelected(null)}
+        >
+          <View style={[styles.overlay, layout.isSmUp && styles.overlayCentered]}>
             <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelected(null)} />
-            <Surface style={styles.sheet} elevation={4}>
+            <Surface
+              style={[
+                styles.sheet,
+                layout.isSmUp ? styles.sheetDesktop : { paddingBottom: Math.max(insets.bottom, 20) + 8 },
+              ]}
+              elevation={4}
+            >
               {selected && (
-                <>
-                  <Text variant="titleLarge" style={styles.sheetTitle}>
-                    {selected.name}
-                  </Text>
-                  <Text variant="bodyMedium" style={styles.muted}>
-                    {selected.role} · {selected.experience.years} yrs exp.
-                  </Text>
-                  <Text variant="bodyMedium" style={[styles.muted, { marginTop: 12, lineHeight: 21 }]}>
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  <View style={styles.sheetHead}>
+                    <ProviderAvatar name={selected.name} photo={selected.photo} size={64} radius={18} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="titleLarge" style={styles.sheetTitle}>
+                        {selected.name}
+                      </Text>
+                      <Text variant="bodyMedium" style={styles.muted}>
+                        {selected.role} · {selected.experience?.years ?? 0} yrs exp.
+                      </Text>
+                    </View>
+                  </View>
+                  <Text variant="bodyMedium" style={[styles.muted, { marginTop: 14, lineHeight: 21 }]}>
                     {selected.about?.trim() ||
                       "Experienced caregiver providing reliable home and clinic support."}
                   </Text>
                   <View style={styles.sheetActions}>
-                    <Button mode="outlined" onPress={() => setSelected(null)} style={{ flex: 1, borderRadius: 12 }}>
+                    <Button
+                      mode="outlined"
+                      onPress={() => setSelected(null)}
+                      textColor={colors.text}
+                      style={styles.closeBtn}
+                    >
                       Close
                     </Button>
                     <Button
                       mode="contained"
+                      icon="calendar-check"
                       buttonColor={colors.secondary}
                       textColor={colors.onDark}
-                      style={{ flex: 1.4, borderRadius: 12 }}
+                      style={styles.primaryBtn}
                       onPress={() => {
                         const id = selected.id;
                         setSelected(null);
-                        navigation.navigate("NurseAvailability", { nurseId: id });
+                        openAvailability(id);
                       }}
                     >
-                      Check availability
+                      {layout.width < 380 ? "Availability" : "Check availability"}
                     </Button>
                   </View>
-                </>
+                </ScrollView>
               )}
             </Surface>
           </View>
@@ -221,35 +209,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background, paddingBottom: 100 },
   pageInner: { flex: 1, width: "100%", alignSelf: "center" },
   columnWrap: { gap: 0 },
-  gridCell: { flex: 1, paddingHorizontal: 6, marginBottom: 4 },
-  hero: {
-    backgroundColor: colors.secondary,
-    borderRadius: radii.xl,
-    padding: 18,
-    marginTop: 8,
-    marginBottom: 14,
-    overflow: "hidden",
-  },
-  heroGlow: {
-    position: "absolute",
-    right: -36,
-    top: -36,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: colors.glow,
-  },
-  heroIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  heroTitle: { color: colors.onDark, fontWeight: "700", letterSpacing: -0.5 },
-  heroSubtitle: { color: colors.onDarkMuted, marginTop: 4 },
+  gridCell: { flex: 1 },
+  gridCellMulti: { paddingHorizontal: 6 },
   search: {
     borderRadius: radii.md,
     backgroundColor: colors.card,
@@ -258,19 +219,30 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 },
+  searchInput: { minHeight: 0 },
   countLabel: { color: colors.textMuted, fontWeight: "700", marginBottom: 10 },
+  listBleed: { marginHorizontal: -6 },
   listContent: { paddingBottom: 28 },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 24 },
   muted: { color: colors.textMuted },
   overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end" },
+  overlayCentered: { justifyContent: "center", alignItems: "center", padding: 24 },
   sheet: {
     backgroundColor: colors.background,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     padding: 22,
-    paddingBottom: 28,
+    maxHeight: "88%",
   },
+  sheetDesktop: {
+    width: "100%",
+    maxWidth: 520,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sheetHead: { flexDirection: "row", alignItems: "center", gap: 14 },
   sheetTitle: { fontWeight: "700", color: colors.text },
   sheetActions: { flexDirection: "row", gap: 10, marginTop: 20 },
+  closeBtn: { flex: 1, borderRadius: radii.md, borderColor: colors.border },
+  primaryBtn: { flex: 1.5, borderRadius: radii.md },
 });

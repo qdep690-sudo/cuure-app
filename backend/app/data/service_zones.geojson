@@ -1,0 +1,171 @@
+{
+ "type": "FeatureCollection",
+ "name": "cuure_service_zones",
+ "metadata": {
+  "version": 2,
+  "status": "DRAFT - boundary requires business sign-off before production (see docs/serviceability.md)",
+  "coordinate_order": "[longitude, latitude] (RFC 7946)",
+  "boundary_inclusive": true,
+  "generated_by": "backend/scripts/generate_mysuru_zone.py",
+  "method": "Mysuru Municipal Corporation boundary (OSM relation 19125269, ODbL) + airport south band + Manipal patch, grown 2000 m for adjoining suburbs, clipped to lat 12.2242..12.356, simplified 40 m",
+  "sources": {
+   "airport": "Nominatim/OSM Mysore Mandakalli Airport 12.2302061,76.6526593; bbox S 12.2242062 N 12.2364230 W 76.6409666 E 76.6622586",
+   "manipal": "Nominatim/OSM Manipal Hospital 12.3498094,76.6601978; Columbia Asia Hospital 12.3500467,76.6606548",
+   "ring_road": "Overpass: Ring Road trunk ways span lat 12.2519-12.3546, lng 76.5955-76.7061",
+   "must_stay_outside": "Kadakola 12.1927222,76.6645229"
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "mysuru",
+    "label": "Mysuru",
+    "enabled": true
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       76.58465,
+       12.299457
+      ],
+      [
+       76.5827,
+       12.310795
+      ],
+      [
+       76.583097,
+       12.314465
+      ],
+      [
+       76.584244,
+       12.317979
+      ],
+      [
+       76.58638,
+       12.321514
+      ],
+      [
+       76.583786,
+       12.324344
+      ],
+      [
+       76.581884,
+       12.327589
+      ],
+      [
+       76.580703,
+       12.331149
+      ],
+      [
+       76.580293,
+       12.334873
+      ],
+      [
+       76.584357,
+       12.356
+      ],
+      [
+       76.691758,
+       12.356
+      ],
+      [
+       76.707118,
+       12.346369
+      ],
+      [
+       76.711274,
+       12.340895
+      ],
+      [
+       76.716188,
+       12.330926
+      ],
+      [
+       76.717671,
+       12.326593
+      ],
+      [
+       76.723679,
+       12.297135
+      ],
+      [
+       76.7237,
+       12.290122
+      ],
+      [
+       76.721007,
+       12.283628
+      ],
+      [
+       76.718755,
+       12.280889
+      ],
+      [
+       76.712863,
+       12.276939
+      ],
+      [
+       76.709447,
+       12.275879
+      ],
+      [
+       76.703849,
+       12.275661
+      ],
+      [
+       76.692714,
+       12.26985
+      ],
+      [
+       76.680688,
+       12.267691
+      ],
+      [
+       76.680688,
+       12.2242
+      ],
+      [
+       76.600812,
+       12.2242
+      ],
+      [
+       76.600812,
+       12.25729
+      ],
+      [
+       76.595233,
+       12.258195
+      ],
+      [
+       76.58894,
+       12.261516
+      ],
+      [
+       76.584407,
+       12.266944
+      ],
+      [
+       76.583028,
+       12.270203
+      ],
+      [
+       76.580952,
+       12.290073
+      ],
+      [
+       76.581579,
+       12.293426
+      ],
+      [
+       76.58465,
+       12.299457
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

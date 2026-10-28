@@ -116,3 +116,41 @@ class AvailableSlotsResponse(BaseModel):
     doctor_id: str
     date: DateType
     slots: List[str]
+
+
+class FindAvailabilityRequest(BaseModel):
+    date: DateType
+    requested_time: str = Field(min_length=1, max_length=20)
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    doctor_id: Optional[str] = None
+
+
+class DoctorAvailabilityOption(BaseModel):
+    doctor_id: str
+    name: str
+    specialization: str = ""
+    distance_km: float
+    available_at: str
+
+
+class AlternativeSlotOption(BaseModel):
+    doctor_id: str
+    name: str
+    specialization: str = ""
+    date: DateType
+    time: str
+    distance_km: float
+
+
+class FindAvailabilityResponse(BaseModel):
+    serviceable: bool
+    zone_label: Optional[str] = None
+    requested_time: str
+    preferred_doctor_id: Optional[str] = None
+    preferred_doctor_name: Optional[str] = None
+    preferred_doctor_status: Optional[str] = None
+    available_doctors: List[DoctorAvailabilityOption] = []
+    next_available_for_preferred_doctor: List[AlternativeSlotOption] = []
+    alternatives: List[AlternativeSlotOption] = []
+    message: Optional[str] = None

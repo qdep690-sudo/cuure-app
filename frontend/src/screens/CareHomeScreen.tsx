@@ -20,6 +20,7 @@ import {
   type ProviderProfile,
 } from "../services/providerApi";
 import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
 import FloatingCallFab from "../components/common/FloatingCallFab";
 import ProviderHamburgerMenu, {
   type ProviderMenuItemId,
@@ -126,6 +127,7 @@ const isPendingBooking = (booking: CareBooking) => {
 export default function CareHomeScreen() {
   const { session, switchAccount } = useSession();
   const insets = useSafeAreaInsets();
+  const layout = useResponsive();
   const navigation = useNavigation<BottomTabNavigationProp<ProviderTabs>>();
 
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
@@ -294,7 +296,13 @@ export default function CareHomeScreen() {
             />
           }
         >
-          <View style={[styles.hero, { paddingTop: insets.top + 72 }]}> 
+          <View
+            style={[
+              styles.hero,
+              { paddingTop: insets.top + (layout.isShort ? 56 : 72) },
+              layout.isShort && { minHeight: 0, paddingBottom: 24 },
+            ]}
+          > 
             <View style={styles.heroGlow} />
             <View style={styles.heroGlowSoft} />
             <View style={styles.heroVectorRing} />

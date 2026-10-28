@@ -1,14 +1,14 @@
 /**
- * Doctorsearchmodal.tsx  (updated)
+ * Doctorsearchmodal.tsx
  *
- * Changes from original:
- *   - Added `initialSpecialization?: string` prop
- *   - When provided (by HealthStoryBot), auto-sets the active chip filter
- *     so the modal opens directly showing doctors for that specialization
- *   - Everything else is unchanged
+ * Full-screen doctor search. Opened from the Home top bar and from HealthStoryBot
+ * (which passes `initialSpecialization` so the modal opens pre-filtered).
+ *
+ * - Browse by specialization, or type a doctor's name / specialty
+ * - Tapping a doctor opens their availability (booking flow)
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -16,15 +16,18 @@ import {
   TextInput,
   TouchableOpacity,
   FlatList,
-  ActivityIndicator,
   Modal,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { Bot } from "lucide-react-native";
 import { doctorApi, type Doctor } from "../services/api";
 import { formatDoctorName } from "../utils/doctorName";
-import { colors } from "../styles/colors";
+import { colors, radii } from "../styles/colors";
+import { useResponsive } from "../styles/responsive";
+import ProviderAvatar from "../components/common/ProviderAvatar";
+import StateMessage from "../components/common/StateMessage";
 
 interface Props {
   visible: boolean;
@@ -34,7 +37,7 @@ interface Props {
 }
 
 const getSpecializations = (doctors: Doctor[]): string[] =>
-  [...new Set(doctors.map((d) => d.specialization))].sort();
+  [...new Set(doctors.map((d) => d.specialization).filter(Boolean))].sort();
 
 const getScore = (text: string, query: string): number => {
   const t = text.toLowerCase();
@@ -45,16 +48,25 @@ const getScore = (text: string, query: string): number => {
   return 0;
 };
 
+type ListItem =
+  | { type: "botBanner" }
+  | { type: "sectionLabel"; label: string }
+  | { type: "chip"; spec: string }
+  | { type: "activeFilter" }
+  | { type: "emptyHint" }
+  | { type: "noResults" }
+  | { type: "doctor"; doctor: Doctor };
+
 const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecialization }) => {
-  const [query, setQuery]           = useState("");
+  const navigation = useNavigation<any>();
+  const layout = useResponsive();
+  const [query, setQuery] = useState("");
   const [activeChip, setActiveChip] = useState<string | null>(null);
-  const [doctors, setDoctors]       = useState<Doctor[]>([]);
-  const [loading, setLoading]       = useState(false);
-  const [error, setError]           = useState<string | null>(null);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!visible) return;
-
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
 
@@ -65,7 +77,6 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
 
         // ── Auto-filter when opened from HealthStoryBot ──
         if (initialSpecialization) {
-          // Find the best matching specialization in the DB (case-insensitive)
           const match = data.find(
             (d) => d.specialization.toLowerCase() === initialSpecialization.toLowerCase()
           );
@@ -73,7 +84,6 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
             setActiveChip(match.specialization);
             setQuery("");
           } else {
-            // Fallback: use as search query
             setQuery(initialSpecialization);
             setActiveChip(null);
           }
@@ -84,7 +94,11 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
       })
       .catch((err: any) => setError(err.message ?? "Failed to load doctors"))
       .finally(() => setLoading(false));
-  }, [visible, initialSpecialization]);
+  }, [initialSpecialization]);
+
+  useEffect(() => {
+    if (visible) load();
+  }, [visible, load]);
 
   const handleClose = () => {
     setQuery("");
@@ -93,48 +107,40 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
   };
 
   const handleChip = (spec: string) => {
-    if (activeChip === spec) {
-      setActiveChip(null);
-      setQuery("");
-    } else {
-      setActiveChip(spec);
-      setQuery("");
-    }
+    setActiveChip((prev) => (prev === spec ? null : spec));
+    setQuery("");
   };
 
-  const specializations = getSpecializations(doctors);
+  const openDoctor = (doc: Doctor) => {
+    handleClose();
+    const tabs = navigation.getParent?.() ?? navigation;
+    tabs.navigate("Doctor", {
+      screen: "AvailabilityDetails",
+      params: { doctorId: doc.id },
+    });
+  };
+
+  const specializations = useMemo(() => getSpecializations(doctors), [doctors]);
   const isSearching = query.trim() !== "" || activeChip !== null;
 
-  const results: Doctor[] = (() => {
+  const results: Doctor[] = useMemo(() => {
     if (activeChip) {
       return doctors.filter((d) => d.specialization === activeChip);
     }
     if (query.trim() === "") return [];
     return doctors
       .map((doc) => ({
-        ...doc,
-        score:
-          getScore(doc.specialization, query) * 2 + getScore(doc.name, query),
+        doc,
+        score: getScore(doc.specialization, query) * 2 + getScore(doc.name, query),
       }))
-      .filter((doc) => doc.score > 0)
-      .sort((a, b) => (b as any).score - (a as any).score)
-      .slice(0, 8);
-  })();
+      .filter((r) => r.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8)
+      .map((r) => r.doc);
+  }, [doctors, activeChip, query]);
 
-  type ListItem =
-    | { type: "searchBar" }
-    | { type: "botBanner" }
-    | { type: "sectionLabel"; label: string }
-    | { type: "chip"; spec: string }
-    | { type: "activeFilter" }
-    | { type: "emptyHint" }
-    | { type: "noResults" }
-    | { type: "doctor"; doctor: Doctor };
-
-  const listData: ListItem[] = [{ type: "searchBar" }];
-
+  const listData: ListItem[] = [];
   if (!loading && !error) {
-    // Show a "filtered by AI" banner when opened from bot
     if (initialSpecialization && activeChip) {
       listData.push({ type: "botBanner" });
     }
@@ -156,42 +162,18 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
 
   const renderItem = ({ item }: { item: ListItem }) => {
     switch (item.type) {
-      case "searchBar":
-        return (
-          <View style={styles.searchBar}>
-            <Ionicons name="search" size={20} color={colors.primary} />
-            <TextInput
-              placeholder="Search doctors by name or specialization..."
-              placeholderTextColor={colors.gray}
-              value={query}
-              onChangeText={(t) => {
-                setQuery(t);
-                setActiveChip(null);
-              }}
-              style={styles.input}
-              autoFocus={!initialSpecialization} // don't steal focus when bot pre-fills
-              returnKeyType="search"
-            />
-            {query.length > 0 ? (
-              <TouchableOpacity onPress={() => { setQuery(""); setActiveChip(null); }}>
-                <Ionicons name="close-circle" size={20} color={colors.gray} />
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity onPress={handleClose}>
-                <Ionicons name="close" size={22} color={colors.gray} />
-              </TouchableOpacity>
-            )}
-          </View>
-        );
-
       case "botBanner":
         return (
           <View style={styles.botBanner}>
-            <Bot size={18} color="#111827" />
+            <Bot size={18} color={colors.primary} />
             <Text style={styles.botBannerText}>
               Showing doctors recommended by the Health Bot
             </Text>
-            <TouchableOpacity onPress={() => setActiveChip(null)}>
+            <TouchableOpacity
+              onPress={() => setActiveChip(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Clear recommendation filter"
+            >
               <Ionicons name="close" size={16} color={colors.primary} />
             </TouchableOpacity>
           </View>
@@ -207,6 +189,7 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
             style={[styles.chip, isActive && styles.chipActive]}
             onPress={() => handleChip(item.spec)}
             activeOpacity={0.7}
+            accessibilityRole="button"
           >
             <View style={styles.chipLeft}>
               <View style={[styles.chipDot, isActive && styles.chipDotActive]} />
@@ -234,7 +217,11 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
             <Text style={styles.activeFilterLabel}>Filtering by:</Text>
             <TouchableOpacity
               style={styles.activeChip}
-              onPress={() => { setActiveChip(null); setQuery(""); }}
+              onPress={() => {
+                setActiveChip(null);
+                setQuery("");
+              }}
+              accessibilityRole="button"
             >
               <Text style={styles.activeChipText}>{activeChip}</Text>
               <Ionicons name="close" size={13} color={colors.white} />
@@ -245,7 +232,7 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
       case "emptyHint":
         return (
           <View style={styles.emptyHint}>
-            <Ionicons name="search-outline" size={44} color={colors.lightGray} />
+            <Ionicons name="search-outline" size={44} color={colors.border} />
             <Text style={styles.hint}>
               Tap a specialization above{"\n"}or type a doctor's name
             </Text>
@@ -255,40 +242,37 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
       case "noResults":
         return (
           <View style={styles.noResults}>
-            <Text style={styles.hint}>No doctors found for "{query}"</Text>
+            <Text style={styles.hint}>
+              {query ? `No doctors found for "${query}"` : "No doctors found"}
+            </Text>
           </View>
         );
 
       case "doctor": {
         const doc = item.doctor;
+        const years = doc.experience?.years ?? 0;
         return (
           <TouchableOpacity
             style={styles.card}
-            onPress={() => handleChip(doc.specialization)}
+            onPress={() => openDoctor(doc)}
             activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel={`Book ${formatDoctorName(doc.name)}`}
           >
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>
-                {(doc.name ?? "?")
-                  .split(" ")
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .map((p) => p[0]!.toUpperCase())
-                  .join("")}
-              </Text>
-            </View>
+            <ProviderAvatar name={doc.name} photo={doc.photo} size={46} radius={23} />
             <View style={styles.cardInfo}>
-              <Text style={styles.cardName}> {formatDoctorName(doc.name)}</Text>
+              <Text style={styles.cardName}>{formatDoctorName(doc.name)}</Text>
               <View style={styles.specRow}>
                 <Ionicons name="medical-outline" size={12} color={colors.primary} />
                 <Text style={styles.cardSpec}>{doc.specialization}</Text>
               </View>
               <Text style={styles.cardExp}>
-                {doc.experience?.years ?? 0}{" "}
-                {(doc.experience?.years ?? 0) === 1 ? "year" : "years"} experience
+                {years} {years === 1 ? "year" : "years"} experience
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.lightGray} />
+            <View style={styles.bookPill}>
+              <Text style={styles.bookPillText}>Book</Text>
+            </View>
           </TouchableOpacity>
         );
       }
@@ -301,45 +285,60 @@ const DoctorSearchModal: React.FC<Props> = ({ visible, onClose, initialSpecializ
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
       <SafeAreaView style={styles.container}>
-        {loading && (
-          <View style={styles.loadingOverlay}>
-            <ActivityIndicator color={colors.primary} />
-            <Text style={styles.hint}>Loading doctors...</Text>
-          </View>
-        )}
-
-        {!loading && error && (
-          <View style={styles.loadingOverlay}>
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        )}
-
-        {!loading && !error && (
-          <FlatList
-            data={listData}
-            keyExtractor={(_, i) => i.toString()}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.listContent}
-            renderItem={renderItem}
-          />
-        )}
-
-        {/* show search bar even while loading */}
-        {loading && (
-          <View style={[styles.searchBar, { margin: 16 }]}>
+        <View style={[styles.column, { maxWidth: layout.isMdUp ? 720 : undefined }]}>
+          <View style={styles.searchBar}>
             <Ionicons name="search" size={20} color={colors.primary} />
             <TextInput
               placeholder="Search doctors by name or specialization..."
               placeholderTextColor={colors.gray}
-              style={styles.input}
-              editable={false}
+              value={query}
+              onChangeText={(t) => {
+                setQuery(t);
+                setActiveChip(null);
+              }}
+              style={[styles.input, styles.inputReset]}
+              editable={!loading && !error}
+              autoFocus={!initialSpecialization}
+              returnKeyType="search"
+              accessibilityLabel="Search doctors"
             />
-            <TouchableOpacity onPress={handleClose}>
-              <Ionicons name="close" size={22} color={colors.gray} />
+            {query.length > 0 ? (
+              <TouchableOpacity
+                onPress={() => {
+                  setQuery("");
+                  setActiveChip(null);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+              >
+                <Ionicons name="close-circle" size={20} color={colors.gray} />
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              onPress={handleClose}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close search"
+            >
+              <Ionicons name="close" size={20} color={colors.text} />
             </TouchableOpacity>
           </View>
-        )}
+
+          {loading ? (
+            <StateMessage kind="loading" message="Loading doctors..." />
+          ) : error ? (
+            <StateMessage kind="error" message={error} onRetry={load} retryLabel="Retry" />
+          ) : (
+            <FlatList
+              data={listData}
+              keyExtractor={(_, i) => i.toString()}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.listContent}
+              renderItem={renderItem}
+            />
+          )}
+        </View>
       </SafeAreaView>
     </Modal>
   );
@@ -349,20 +348,16 @@ export default DoctorSearchModal;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  column: { flex: 1, width: "100%", alignSelf: "center" },
   listContent: { paddingBottom: 32 },
-  loadingOverlay: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: colors.white,
     margin: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingLeft: 16,
+    paddingRight: 8,
+    paddingVertical: 8,
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: colors.primary,
@@ -373,11 +368,21 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
-  input: { flex: 1, fontSize: 15, color: colors.text },
+  input: { flex: 1, fontSize: 15, color: colors.text, paddingVertical: 6 },
+  // react-native-web draws a default focus outline on inputs; the bar itself already shows focus.
+  inputReset: { outlineStyle: "none" } as object,
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    backgroundColor: colors.lightGray,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   sectionLabel: {
     fontSize: 12,
-    fontWeight: "600",
-    color: colors.gray,
+    fontWeight: "700",
+    color: colors.textMuted,
     marginHorizontal: 16,
     marginBottom: 10,
     marginTop: 4,
@@ -394,10 +399,9 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#C9B8FF",
+    borderColor: colors.primaryMuted,
   },
-  botBannerIcon: { fontSize: 18 },
-  botBannerText: { flex: 1, fontSize: 13, color: colors.primary, fontWeight: "500" },
+  botBannerText: { flex: 1, fontSize: 13, color: colors.primary, fontWeight: "600" },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -409,21 +413,16 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.lightGray,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
+    borderColor: colors.border,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
-  chipDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.lightGray },
+  chipDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primaryMuted },
   chipDotActive: { backgroundColor: colors.white },
-  chipText: { fontSize: 14, fontWeight: "500", color: colors.text },
-  chipTextActive: { color: colors.white, fontWeight: "600" },
+  chipText: { fontSize: 14, fontWeight: "600", color: colors.text },
+  chipTextActive: { color: colors.white, fontWeight: "700" },
   chipRight: { flexDirection: "row", alignItems: "center", gap: 6 },
-  chipCount: { fontSize: 13, color: colors.gray, fontWeight: "600" },
+  chipCount: { fontSize: 13, color: colors.textMuted, fontWeight: "600" },
   chipCountActive: { color: colors.white },
   activeFilterRow: {
     flexDirection: "row",
@@ -432,7 +431,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     gap: 8,
   },
-  activeFilterLabel: { fontSize: 13, color: colors.gray },
+  activeFilterLabel: { fontSize: 13, color: colors.textMuted },
   activeChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -450,35 +449,29 @@ const styles = StyleSheet.create({
     paddingTop: 40,
   },
   noResults: { alignItems: "center", paddingTop: 40 },
-  hint: { color: colors.gray, fontSize: 13, textAlign: "center", lineHeight: 20 },
-  errorText: { color: "#B91C1C", fontSize: 13, textAlign: "center" },
+  hint: { color: colors.textMuted, fontSize: 13, textAlign: "center", lineHeight: 20 },
   card: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: colors.white,
     marginHorizontal: 16,
     marginBottom: 10,
-    borderRadius: 12,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: 14,
     gap: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 1,
   },
-  avatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { color: colors.white, fontSize: 18, fontWeight: "700" },
   cardInfo: { flex: 1, gap: 3 },
-  cardName: { fontSize: 15, fontWeight: "600", color: colors.text },
+  cardName: { fontSize: 15, fontWeight: "700", color: colors.text },
   specRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  cardSpec: { fontSize: 12, color: colors.primary, fontWeight: "500" },
-  cardExp: { fontSize: 11, color: colors.gray },
+  cardSpec: { fontSize: 12, color: colors.primary, fontWeight: "600" },
+  cardExp: { fontSize: 11, color: colors.textMuted },
+  bookPill: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  bookPillText: { color: colors.onDark, fontWeight: "700", fontSize: 12 },
 });

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { View, StyleSheet, Alert, Platform } from "react-native";
+import { View, StyleSheet } from "react-native";
 import { Appbar, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -11,6 +11,8 @@ import HamburgerMenu, {
 } from "../common/HamburgerMenu";
 import DoctorSearchModal from "../../screens/Doctorsearchmodal";
 import { useSession } from "../../context/SessionContext";
+import InfoSheet from "../common/InfoSheet";
+import { confirmAction } from "../../utils/notify";
 
 export type MainTabParamList = {
   Home: undefined;
@@ -28,24 +30,21 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
   const insets = useSafeAreaInsets();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [paymentInfoOpen, setPaymentInfoOpen] = useState(false);
   const { switchAccount } = useSession();
   const navigation =
     useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const tabNavigation =
     navigation.getParent<BottomTabNavigationProp<MainTabParamList>>();
 
-  const requestSwitchAccount = useCallback(() => {
-    if (Platform.OS === "web") {
-      const ok =
-        typeof window === "undefined" ||
-        window.confirm("Switch account and return to Continue as?");
-      if (ok) switchAccount();
-      return;
-    }
-    Alert.alert("Switch account", "Return to Continue as?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Switch", style: "destructive", onPress: () => switchAccount() },
-    ]);
+  const requestSwitchAccount = useCallback(async () => {
+    const ok = await confirmAction({
+      title: "Switch account",
+      message: "Return to Continue as?",
+      confirmText: "Switch",
+      destructive: true,
+    });
+    if (ok) switchAccount();
   }, [switchAccount]);
 
   const handleMenuItem = useCallback(
@@ -58,7 +57,7 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
           tabNavigation?.navigate("Doctor");
           break;
         case "payment":
-          Alert.alert("Payment", "Payment flows will be available here.");
+          setPaymentInfoOpen(true);
           break;
         case "nursing":
           tabNavigation?.navigate("Care");
@@ -126,6 +125,14 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
         onItemPress={handleMenuItem}
+      />
+
+      <InfoSheet
+        visible={paymentInfoOpen}
+        onClose={() => setPaymentInfoOpen(false)}
+        title="Payments"
+        message="Bills, receipts and payment methods will be available here soon."
+        icon="credit-card-outline"
       />
 
       <DoctorSearchModal

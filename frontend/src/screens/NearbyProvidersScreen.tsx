@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, Chip, Searchbar, Surface, Text } from "react-native-paper";
+import { Button, Chip, Surface, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -23,16 +23,15 @@ import {
   type NearbyProviderFilter,
 } from "../services/nearbyProvidersApi";
 import {
-  filterLocationPresets,
+  NOT_SERVING_MESSAGE,
+  checkLocationServiceability,
   requestCurrentLocation,
   type GeoPoint,
 } from "../utils/location";
+import GoogleLocationSearch from "../components/common/GoogleLocationSearch";
 import { colors, radii } from "../styles/colors";
 import { logger } from "../utils/logger";
 import { formatDoctorName } from "../utils/doctorName";
-
-const NOT_SERVING_MESSAGE =
-  "We are not serving in this area. Please select a nearby serviceable location.";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "NearbyProviders">;
 type TabNav = BottomTabNavigationProp<{
@@ -83,7 +82,7 @@ function StarRating({ value, count }: { value: number; count: number }) {
           key={i}
           name={i < full ? "star" : "star-outline"}
           size={14}
-          color="#F59E0B"
+          color={colors.warning}
         />
       ))}
       <Text style={styles.ratingLabel}>
@@ -237,55 +236,67 @@ const NearbyProvidersScreen = () => {
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [placeQuery, setPlaceQuery] = useState("");
   const [showMapMobile, setShowMapMobile] = useState(false);
   const [matchedArea, setMatchedArea] = useState<string>("");
 
-  const placeOptions = useMemo(() => filterLocationPresets(placeQuery), [placeQuery]);
   const cols = layout.cols;
 
+  /**
+   * Provider availability for an already-serviceable location. An empty result is a valid
+   * "no providers right now" state — it never makes the location unserviceable.
+   */
+  const loadProviders = useCallback(async (origin: GeoPoint, type: NearbyProviderFilter) => {
+    setLoading(true);
+    setError("");
+    setMatchedArea("");
+    try {
+      logger.info("PROVIDERS", "serviceable location — looking up provider availability", {
+        lat: origin.lat,
+        lng: origin.lng,
+      });
+      if (origin.lat === undefined || origin.lng === undefined) {
+        setError("Please pick a location from the suggestions.");
+        setProviders([]);
+        return;
+      }
+      const res = await fetchProvidersByArea({ lat: origin.lat, lng: origin.lng, providerType: type });
+      if (res.serviceable === false) {
+        setError(res.message || NOT_SERVING_MESSAGE);
+        setProviders([]);
+        return;
+      }
+      logger.info("PROVIDERS", `available provider count=${res.area_recognized ? res.count : 0}`, {
+        matchedArea: res.matched_area,
+      });
+      setProviders(res.area_recognized ? res.providers : []);
+      setMatchedArea(res.matched_area_label || "");
+    } catch (e: any) {
+      logger.error("PROVIDERS", `Providers-by-area request failed: ${e?.message ?? e}`);
+      setError("Unable to load providers right now. Please try again.");
+      setProviders([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  /** Location serviceability first (backend), then continue to the booking flow. */
   const verifyLocationAndLoadProviders = useCallback(
     async (origin: GeoPoint, type: NearbyProviderFilter) => {
       setLoading(true);
       setError("");
-      setMatchedArea("");
-      logger.info("booking", `Location selected: ${origin.label}`, {
-        lat: origin.lat,
-        lng: origin.lng,
-      });
-      try {
-        const res = await fetchProvidersByArea({
-          location: origin.label,
-          lat: origin.lat,
-          lng: origin.lng,
-          providerType: type,
-        });
-
-        logger.info(
-          "booking",
-          `Serviceability result: ${res.area_recognized ? `matched ${res.matched_area}` : "not recognized"}`
-        );
-
-        if (!res.area_recognized) {
-          setError(NOT_SERVING_MESSAGE);
-          setPhase("manual");
-          setProviders([]);
-          return;
-        }
-
-        setProviders(res.providers);
-        setMatchedArea(res.matched_area_label || "");
-        setPhase("results");
-      } catch (e: any) {
-        logger.error("booking", `Providers-by-area request failed: ${e?.message ?? e}`);
-        setError("Unable to load providers right now. Please try again.");
+      const outcome = await checkLocationServiceability(origin);
+      if (outcome.status !== "serviceable") {
+        setLoading(false);
+        setError(outcome.message);
         setProviders([]);
         setPhase("manual");
-      } finally {
-        setLoading(false);
+        return;
       }
+      setPoint(origin);
+      setPhase("results");
+      await loadProviders(origin, type);
     },
-    []
+    [loadProviders]
   );
 
   const startWithLocation = useCallback(async () => {
@@ -298,7 +309,6 @@ const NearbyProvidersScreen = () => {
       setPhase("manual");
       return;
     }
-    setPoint(result.point);
     await verifyLocationAndLoadProviders(result.point, filter);
   }, [filter, verifyLocationAndLoadProviders]);
 
@@ -308,26 +318,17 @@ const NearbyProvidersScreen = () => {
   }, []);
 
   const onSelectPlace = async (place: GeoPoint) => {
-    setPoint(place);
-    await verifyLocationAndLoadProviders(place, filter);
-  };
-
-  const onSubmitManualQuery = async () => {
-    const text = placeQuery.trim();
-    if (!text) return;
-    const place: GeoPoint = { label: text };
-    setPoint(place);
     await verifyLocationAndLoadProviders(place, filter);
   };
 
   const onChangeFilter = async (next: NearbyProviderFilter) => {
     setFilter(next);
-    if (point) await verifyLocationAndLoadProviders(point, next);
+    if (point) await loadProviders(point, next);
   };
 
   const onRetry = () => {
     if (point) {
-      void verifyLocationAndLoadProviders(point, filter);
+      void loadProviders(point, filter);
     } else {
       setPhase("manual");
     }
@@ -339,13 +340,7 @@ const NearbyProvidersScreen = () => {
         screen: "AvailabilityDetails",
         params: {
           doctorId: p.id,
-          location: point
-            ? {
-                lat: point.lat,
-                lng: point.lng,
-                label: point.label,
-              }
-            : undefined,
+          location: point ?? undefined,
         },
       });
       return;
@@ -498,50 +493,29 @@ const NearbyProvidersScreen = () => {
               variant="bodySmall"
               style={[styles.muted, !!error && { color: colors.danger, fontWeight: "500" }]}
             >
-              {error || "Search a city, area, or pin code to find nearby doctors and nurses."}
+              {error || "Search any address, area, landmark or pincode to find doctors and nurses."}
             </Text>
-            <Searchbar
-              placeholder="City, area, or pin code"
-              value={placeQuery}
-              onChangeText={setPlaceQuery}
-              onSubmitEditing={onSubmitManualQuery}
+            <GoogleLocationSearch
+              onPick={onSelectPlace}
+              onQueryChange={() => error && setError("")}
+              disabled={loading}
               style={styles.search}
             />
-            {placeQuery.trim().length > 0 && (
-              <Button
-                mode="contained"
-                onPress={onSubmitManualQuery}
-                loading={loading}
-                disabled={loading}
-                style={{ marginBottom: 12 }}
-              >
-                Use this location
-              </Button>
-            )}
             <Button
               mode="outlined"
+              icon="crosshairs-gps"
               onPress={startWithLocation}
               disabled={loading}
               style={{ marginBottom: 12 }}
             >
               Use my current location
             </Button>
-            <FlatList
-              data={placeOptions}
-              keyExtractor={(item) => item.label}
-              renderItem={({ item }) => (
-                <Pressable style={styles.placeRow} onPress={() => onSelectPlace(item)}>
-                  <MaterialCommunityIcons name="map-marker" size={18} color={colors.primary} />
-                  <Text style={styles.placeLabel}>{item.label}</Text>
-                </Pressable>
-              )}
-              ListEmptyComponent={
-                <Text style={[styles.muted, { paddingVertical: 12 }]}>
-                  No suggested areas match. You can still type a full address above and tap “Use this
-                  location”.
-                </Text>
-              }
-            />
+            {loading && (
+              <View style={styles.checkingRow}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.muted}>Checking if we serve this area…</Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -621,19 +595,10 @@ const styles = StyleSheet.create({
   changeLocText: { color: colors.primary, fontWeight: "600", fontSize: 13 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   muted: { color: colors.textMuted },
-  manualWrap: { flex: 1, paddingTop: 8 },
+  manualWrap: { flex: 1, paddingTop: 8, width: "100%", maxWidth: 560 },
+  checkingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   manualTitle: { fontWeight: "700", marginBottom: 4 },
-  search: { marginVertical: 12, borderRadius: radii.md, backgroundColor: colors.white },
-  placeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 48,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  placeLabel: { color: colors.text, fontSize: 15, flex: 1 },
+  search: { marginVertical: 12 },
   filters: {
     flexDirection: "row",
     alignItems: "center",
