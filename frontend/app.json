@@ -44,7 +44,8 @@
         {
           "locationWhenInUsePermission": "Cuure uses your location to check if we serve your area and to find care near you."
         }
-      ]
+      ],
+      "@react-native-google-signin/google-signin"
     ],
     "extra": {
       "eas": {

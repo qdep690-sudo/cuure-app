@@ -268,6 +268,31 @@ export const googleCallback = async (data: {
   return body as GoogleAuthenticatedIdentity;
 };
 
+export const googleNativeSignIn = async (data: {
+  id_token: string;
+  role: "patient" | ProviderRole;
+  specialization?: string;
+  care_role?: string;
+}): Promise<GoogleAuthenticatedIdentity> => {
+  const url = `${API_BASE_URL}/auth/google/native`;
+  logger.info("identity", `→ POST ${url} (native Google sign-in)`);
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+
+  const body = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    throw new Error(errorMessage(body, "Google authentication failed"));
+  }
+
+  return body as GoogleAuthenticatedIdentity;
+};
+
+
 export type DoctorRegistrationData = {
   name: string;
   email: string;

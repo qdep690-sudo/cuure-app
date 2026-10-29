@@ -28,6 +28,7 @@ from app.core.google_oauth import (
     GoogleOAuthClient,
     GoogleOAuthError,
     exchange_and_verify_authorization_code,
+    verify_id_token,
 )
 from app.core.logging_config import get_logger
 from app.core.security import create_access_token, hash_password, verify_password
@@ -88,6 +89,13 @@ class GoogleCallbackRequest(BaseModel):
     redirect_uri: Optional[str] = Field(default=None, alias="redirectUri", max_length=300)
     specialization: Optional[str] = Field(default=None, max_length=100)
     care_role: Optional[str] = Field(default=None, alias="careRole", max_length=100)
+
+
+class GoogleNativeSignInRequest(BaseModel):
+    id_token: str = Field(min_length=1, max_length=8192)
+    role: Literal["patient", "doctor", "care"]
+    specialization: Optional[str] = Field(default=None, max_length=100)
+    care_role: Optional[str] = Field(default=None, max_length=100)
 
 
 class DoctorRegisterRequest(BaseModel):
@@ -422,6 +430,7 @@ def _google_id_is_claimed_by_different_role(db: Session, role: str, google_id: s
     )
 
 
+
 @router.post("/auth/google/callback", response_model=AuthenticatedIdentityOut)
 def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db)):
     """Exchange a Google authorization code, verify its identity, then issue a Cuure JWT.
@@ -553,6 +562,135 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
     db.refresh(account)
     return _authenticated(account_identity(account))
 
+
+@router.post("/auth/google/native", response_model=AuthenticatedIdentityOut)
+def google_native_sign_in(
+    payload: GoogleNativeSignInRequest,
+    db: Session = Depends(get_db),
+):
+    """Verify a native Google ID token and issue a Cuure JWT."""
+    try:
+        identity = verify_id_token(
+            payload.id_token,
+            settings.GOOGLE_WEB_CLIENT_ID,
+        )
+    except GoogleOAuthError as error:
+        status_code = (
+            status.HTTP_503_SERVICE_UNAVAILABLE
+            if error.error_code in {"provider_unavailable", "server_configuration"}
+            else status.HTTP_401_UNAUTHORIZED
+        )
+        logger.warning(
+            "Native Google sign-in failed (reason=%s)", error.error_code
+        )
+        raise HTTPException(
+            status_code=status_code,
+            detail="Google authentication failed",
+        ) from error
+
+    identity_email = _normalized_email(identity.email)
+
+    # Authenticate an account already linked to this Google identity.
+    existing = _account_for_google_id(db, payload.role, identity.google_id)
+    if existing:
+        if payload.role == "patient":
+            return _authenticated(_patient_identity(existing))
+        if payload.role == "doctor":
+            return _authenticated(_doctor_identity(existing))
+        return _authenticated(_nurse_identity(existing))
+
+    # Never allow the same Google identity to belong to different roles.
+    if _google_id_is_claimed_by_different_role(
+        db, payload.role, identity.google_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This Google account is already linked to a different account role.",
+        )
+
+    # Link an existing account with the same role and email.
+    account = _account_for_email_in_role(db, payload.role, identity_email)
+    if account:
+        account.google_id = identity.google_id
+        account.google_email_verified = 1
+        account.auth_provider = "google"
+        account.oauth_verified_at = datetime.now(timezone.utc).isoformat()
+        db.commit()
+        db.refresh(account)
+
+        if payload.role == "patient":
+            return _authenticated(_patient_identity(account))
+        if payload.role == "doctor":
+            return _authenticated(_doctor_identity(account))
+        return _authenticated(_nurse_identity(account))
+
+    # Avoid silently creating another role for an existing email.
+    if _email_is_claimed_by_different_role(
+        db, payload.role, identity_email
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account already exists for this email. Sign in using its existing method.",
+        )
+
+    verified_at = datetime.now(timezone.utc).isoformat()
+
+    if payload.role == "patient":
+        account = Patient(
+            name=identity.name or "Cuure Member",
+            email=identity_email,
+            age=0,
+            phone_no="",
+            auth_provider="google",
+            google_id=identity.google_id,
+            google_email_verified=1,
+            oauth_verified_at=verified_at,
+        )
+        identity_builder = _patient_identity
+
+    elif payload.role == "doctor":
+        account = Doctor(
+            id=_next_doctor_id(db),
+            name=identity.name or "Doctor",
+            email=identity_email,
+            specialization=(payload.specialization or "").strip(),
+            auth_provider="google",
+            google_id=identity.google_id,
+            google_email_verified=1,
+            oauth_verified_at=verified_at,
+            verification_status=VERIFICATION_UNSUBMITTED,
+        )
+        identity_builder = _doctor_identity
+
+    else:
+        account = Nurse(
+            id=f"nurse-{str(uuid4())[:8]}",
+            name=identity.name or "Care staff",
+            email=identity_email,
+            role=(payload.care_role or "Caretaker").strip() or "Caretaker",
+            auth_provider="google",
+            google_id=identity.google_id,
+            google_email_verified=1,
+            oauth_verified_at=verified_at,
+        )
+        identity_builder = _nurse_identity
+
+    db.add(account)
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        logger.warning(
+            "Native Google account creation conflicted for role=%s",
+            payload.role,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account already exists for this Google identity or email.",
+        ) from error
+
+    db.refresh(account)
+    return _authenticated(identity_builder(account))
 
 def _patient_by_login(db: Session, email: str, phone: str) -> Optional[Patient]:
     normalized_email = _normalized_email(email)
