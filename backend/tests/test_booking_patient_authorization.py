@@ -163,6 +163,7 @@ def _create_doctor_booking(
     slot: str = "10:00 AM",
 ) -> dict:
     """Create a doctor booking for a patient."""
+    
     res = client.post(
         "/api/bookings",
         json={
@@ -174,13 +175,16 @@ def _create_doctor_booking(
             "slot": slot,
             "mode": "In-Clinic",
         },
+        headers={"Authorization": f"Bearer {_patient_token(patient_id)}"},
     )
+
     assert res.status_code == 201, f"Failed to create booking: {res.text}"
     return res.json()
 
 
 def _create_nurse_booking(client: TestClient, patient_id: int, patient_name: str, patient_phone: str, patient_email: str, nurse_id: str = "nurse-1", date: str = "2030-01-15", slot: str = "10:00 AM") -> dict:
     """Create a nurse booking for a patient."""
+    
     res = client.post(
         "/api/nurse-bookings",
         json={
@@ -193,7 +197,9 @@ def _create_nurse_booking(client: TestClient, patient_id: int, patient_name: str
             "mode": "At-Home",
             "care_package": "Single visit",
         },
+        headers={"Authorization": f"Bearer {_patient_token(patient_id)}"},
     )
+
     assert res.status_code == 201, f"Failed to create nurse booking: {res.text}"
     return res.json()
 

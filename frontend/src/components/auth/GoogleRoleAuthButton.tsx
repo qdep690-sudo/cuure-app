@@ -4,6 +4,7 @@ import Svg, { Path } from "react-native-svg";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
 import * as Google from "expo-auth-session/providers/google";
+import { GoogleSignin, isSuccessResponse } from "@react-native-google-signin/google-signin";
 import { colors, radii } from "../../styles/colors";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -19,13 +20,18 @@ type Props = {
   onError: (message: string) => void;
 };
 
-export type GoogleAuthPayload = {
-  code: string;
-  codeVerifier: string;
-  platform: "web" | "android" | "ios";
-  /** Exactly the redirect URI used for the authorization request (the token exchange must repeat it). */
-  redirectUri: string;
-};
+export type GoogleAuthPayload =
+  | {
+      type: "oauth";
+      code: string;
+      codeVerifier: string;
+      platform: "web" | "android" | "ios";
+      redirectUri: string;
+    }
+  | {
+      type: "native";
+      idToken: string;
+    };
 
 export default function GoogleRoleAuthButton({
   roleLabel,
@@ -97,6 +103,7 @@ function ConfiguredGoogleButton({
   clientIds: { web: string; android: string; ios: string };
 }) {
   const exchangedCodeRef = useRef<string | null>(null);
+  const nativeSignInInProgressRef = useRef(false);
   const redirectUri = AuthSession.makeRedirectUri({
     scheme: "cuureapp",
     path: "oauthredirect",
@@ -144,7 +151,13 @@ function ConfiguredGoogleButton({
         if (exchangedCodeRef.current === code) return;
         exchangedCodeRef.current = code;
 
-        await onSuccessRef.current({ code, codeVerifier, platform, redirectUri });
+        await onSuccessRef.current({
+  type: "oauth",
+  code,
+  codeVerifier,
+  platform,
+  redirectUri,
+});
       } catch (e: any) {
         onErrorRef.current(e?.message || "Google authentication failed");
       } finally {
@@ -162,19 +175,62 @@ function ConfiguredGoogleButton({
     <Pressable
       disabled={isDisabled}
       style={[styles.button, isDisabled && styles.disabled]}
-      onPress={async () => {
-        if (requireDoctorLicense && !hasDoctorLicense) {
-          onError("License number is required for doctor Google auth");
-          return;
-        }
-        setLoading(true);
-        try {
-          await promptAsync();
-        } catch (e: any) {
-          setLoading(false);
-          onError(e?.message || "Could not open Google sign-in");
-        }
-      }}
+
+onPress={async () => {
+  if (requireDoctorLicense && !hasDoctorLicense) {
+    onError("License number is required for doctor Google auth");
+    return;
+  }
+
+  if (nativeSignInInProgressRef.current) return;
+
+  setLoading(true);
+
+  try {
+    if (Platform.OS === "android") {
+      nativeSignInInProgressRef.current = true;
+
+      await GoogleSignin.hasPlayServices({
+        showPlayServicesUpdateDialog: true,
+      });
+
+      GoogleSignin.configure({
+        webClientId: clientIds.web,
+        scopes: ["openid", "profile", "email"],
+      });
+
+      const result = await GoogleSignin.signIn();
+
+      if (!isSuccessResponse(result)) {
+        return;
+      }
+
+      const idToken = result.data.idToken;
+
+      if (!idToken) {
+        throw new Error(
+          "Google did not return an ID token. Check your Web OAuth client ID configuration."
+        );
+      }
+
+      await onSuccessRef.current({
+        type: "native",
+        idToken,
+      });
+    } else {
+      // Keep the existing web and iOS OAuth flow.
+      await promptAsync();
+    }
+  } catch (e: any) {
+    onErrorRef.current(
+      e?.message || "Could not open Google sign-in"
+    );
+  } finally {
+    nativeSignInInProgressRef.current = false;
+    setLoading(false);
+  }
+}}
+
     >
       {loading ? (
         <ActivityIndicator color={colors.text} />

@@ -22,6 +22,7 @@ import {
   loginPatient,
   registerPatient,
   googleCallback,
+  googleNativeSignIn,
   DoctorPasswordUnsupportedError,
   CarePasswordUnsupportedError,
   type ProviderRole,
@@ -35,7 +36,9 @@ import {
 } from "../services/localAuthStorage";
 import { colors, radii } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
-import GoogleRoleAuthButton from "../components/auth/GoogleRoleAuthButton";
+import GoogleRoleAuthButton, {
+  type GoogleAuthPayload,
+} from "../components/auth/GoogleRoleAuthButton";
 import AppleRoleAuthButton from "../components/auth/AppleRoleAuthButton";
 
 type AuthMode = "login" | "signup";
@@ -319,7 +322,7 @@ const ContinueAsScreen = () => {
         throw new Error("Incorrect password");
       }
 
-      if (role !== "patient") {
+      if (role === "doctor" || role === "care") {
         // For login as doctor/nurse: look them up by provided ID/email
         const providerRole = roleToProviderRole(role);
         if (!providerRole) throw new Error("Invalid provider role");
@@ -377,10 +380,12 @@ const ContinueAsScreen = () => {
           password: `${authProvider}-oauth-${emailKey}`,
         });
       } else {
-        registeredProvider = await registerNurse({
-          name: socialName.trim(),
-          email: emailKey,
-        });
+       registeredProvider = await registerNurse({
+  name: socialName.trim(),
+  email: emailKey,
+  password: `${authProvider}-oauth-${emailKey}`,
+  role: "Nurse",
+});
       }
 
       const next: LocalAuthAccount = {
@@ -420,31 +425,44 @@ const ContinueAsScreen = () => {
     enterAsProvider(match);
   };
 
-  const onGoogleSuccess = async (payload: {
-    code: string;
-    codeVerifier: string;
-    platform: "web" | "android" | "ios";
-    redirectUri: string;
-  }) => {
-    const identity = await googleCallback({
-      ...payload,
-      role,
-      careRole: role === "care" ? "Caretaker" : undefined,
+const onGoogleSuccess = async (payload: GoogleAuthPayload) => {
+  const identity =
+    payload.type === "native"
+      ? await googleNativeSignIn({
+          id_token: payload.idToken,
+          role,
+          care_role: role === "care" ? "Caretaker" : undefined,
+        })
+      : await googleCallback({
+          code: payload.code,
+          codeVerifier: payload.codeVerifier,
+          platform: payload.platform,
+          redirectUri: payload.redirectUri,
+          role,
+          careRole: role === "care" ? "Caretaker" : undefined,
+        });
+
+  if (identity.role === "patient") {
+    enterAsPatient({
+      id: identity.id,
+      name: identity.name,
+      email: identity.email,
+      phone: identity.phone || phone.trim(),
+      accessToken: identity.access_token,
     });
+    return;
+  }
 
-    if (identity.role === "patient") {
-      enterAsPatient({
-        id: identity.id,
-        name: identity.name,
-        email: identity.email,
-        phone: identity.phone || phone.trim(),
-        accessToken: identity.access_token,
-      });
-      return;
-    }
+  if (identity.role === "doctor" || identity.role === "care") {
+    enterAsProvider({
+      ...identity,
+      role: identity.role as ProviderRole,
+    });
+    return;
+  }
 
-    enterAsProvider(identity);
-  };
+  throw new Error("Unsupported account role returned by Google sign-in");
+};
 
   const onAppleSuccess = async (payload: {
     email: string;

@@ -307,3 +307,155 @@ def test_google_callback_uses_allow_listed_redirect_uri(exchange, client, monkey
     payload["redirectUri"] = "https://evil.example/steal"
     assert client.post("/api/auth/google/callback", json=payload).status_code == 200
     assert exchange.call_args.args[2].redirect_uri == "https://cuurehealth.co.in/oauthredirect"
+
+@patch("app.controllers.identity_controller.verify_id_token")
+def test_google_native_sign_in_creates_patient(verify_token, client):
+    verify_token.return_value = GoogleIdentity(
+        google_id="native-google-patient-1",
+        email="native.patient@example.com",
+        name="Native Patient",
+        email_verified=True,
+    )
+
+    response = client.post(
+        "/api/auth/google/native",
+        json={"id_token": "mock-google-id-token", "role": "patient"},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["role"] == "patient"
+    assert body["email"] == "native.patient@example.com"
+    assert body["access_token"]
+    verify_token.assert_called_once()
+
+
+@patch("app.controllers.identity_controller.verify_id_token")
+def test_google_native_sign_in_rejects_invalid_token(verify_token, client):
+    verify_token.side_effect = GoogleOAuthError(
+        "Google identity token is invalid or expired",
+        "invalid_token",
+    )
+
+    response = client.post(
+        "/api/auth/google/native",
+        json={"id_token": "invalid-token", "role": "patient"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Google authentication failed"
+
+@patch("app.controllers.identity_controller.verify_id_token")
+def test_google_native_sign_in_rejects_identity_linked_to_different_role(
+    verify_token, client
+):
+    db = client.app.state.testing_session()
+    doctor = Doctor(
+        id="native-google-doctor",
+        name="Dr Native",
+        email="native.doctor@example.com",
+        specialization="General Physician",
+        google_id="native-google-shared-id",
+    )
+    db.add(doctor)
+    db.commit()
+    db.close()
+
+    verify_token.return_value = GoogleIdentity(
+        google_id="native-google-shared-id",
+        email="another.patient@example.com",
+        name="Native User",
+        email_verified=True,
+    )
+
+    response = client.post(
+        "/api/auth/google/native",
+        json={"id_token": "mock-google-id-token", "role": "patient"},
+    )
+
+    assert response.status_code == 409
+    assert "different account role" in response.json()["detail"]
+
+@patch("app.controllers.identity_controller.verify_id_token")
+def test_google_native_sign_in_creates_doctor(verify_token, client):
+    verify_token.return_value = GoogleIdentity(
+        google_id="native-google-doctor-new",
+        email="native.doctor.new@example.com",
+        name="Dr Native",
+        email_verified=True,
+    )
+
+    response = client.post(
+        "/api/auth/google/native",
+        json={
+            "id_token": "mock-google-id-token",
+            "role": "doctor",
+            "specialization": "Dermatology",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["role"] == "doctor"
+    assert body["title"] == "Dermatology"
+    assert body["verification_status"] == "unsubmitted"
+
+
+@patch("app.controllers.identity_controller.verify_id_token")
+def test_google_native_sign_in_creates_care_staff(verify_token, client):
+    verify_token.return_value = GoogleIdentity(
+        google_id="native-google-care-new",
+        email="native.care.new@example.com",
+        name="Native Care Staff",
+        email_verified=True,
+    )
+
+    response = client.post(
+        "/api/auth/google/native",
+        json={
+            "id_token": "mock-google-id-token",
+            "role": "care",
+            "care_role": "Nurse",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["role"] == "care"
+    assert body["title"] == "Nurse"
+
+@patch("app.controllers.identity_controller.verify_id_token")
+def test_google_native_sign_in_links_existing_patient(verify_token, client):
+    db = client.app.state.testing_session()
+    patient = Patient(
+        name="Existing Native Patient",
+        email="existing.native@example.com",
+        age=30,
+        phone_no="9000000000",
+        auth_provider="password",
+    )
+    db.add(patient)
+    db.commit()
+    patient_id = patient.id
+    db.close()
+
+    verify_token.return_value = GoogleIdentity(
+        google_id="native-google-existing-patient",
+        email="existing.native@example.com",
+        name="Existing Native Patient",
+        email_verified=True,
+    )
+
+    response = client.post(
+        "/api/auth/google/native",
+        json={"id_token": "mock-google-id-token", "role": "patient"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["id"] == str(patient_id)
+
+    db = client.app.state.testing_session()
+    linked_patient = db.get(Patient, patient_id)
+    assert linked_patient.google_id == "native-google-existing-patient"
+    assert linked_patient.auth_provider == "google"
+    db.close()

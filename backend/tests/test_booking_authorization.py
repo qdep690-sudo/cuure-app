@@ -14,6 +14,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from app.controllers import bookings_controller  # noqa: E402
@@ -25,6 +26,8 @@ from app.models import AppointmentRequest as _appointment_request_model  # noqa:
 from app.models import nurse as _nurse_model  # noqa: E402,F401
 from app.models import nurse_booking as _nurse_booking_model  # noqa: E402,F401
 from tests.db_helpers import approve_doctor_row  # noqa: E402
+from app.core.security import create_access_token
+from app.models.patient import Patient
 
 
 @pytest.fixture(autouse=True)
@@ -69,6 +72,16 @@ def client():
             available_to=time(18, 0),
         )
     )
+    db.add(
+    Patient(
+        id=1,
+        name="Asha",
+        email="asha@example.com",
+        age=30,
+        phone_no="8904613730",
+        symptoms="Fever",
+    )
+)
     db.commit()
     db.close()
 
@@ -100,7 +113,10 @@ def _register_doctor(client: TestClient):
     return body
 
 
+
 def _create_booking(client: TestClient, doctor_id: str = "doc-1") -> dict:
+    token = create_access_token(subject_id="1", role="patient")
+
     res = client.post(
         "/api/bookings",
         json={
@@ -112,9 +128,11 @@ def _create_booking(client: TestClient, doctor_id: str = "doc-1") -> dict:
             "slot": "10:00 AM",
             "mode": "In-Clinic",
         },
+        headers={"Authorization": f"Bearer {token}"},
     )
     assert res.status_code == 201, res.text
     return res.json()
+
 
 
 def test_doctor_outcome_update_requires_assigned_doctor_token(client: TestClient):

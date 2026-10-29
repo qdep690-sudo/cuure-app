@@ -23,6 +23,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
+from app.core.security import create_access_token
+from app.models.patient import Patient
 
 
 @pytest.mark.parametrize("schema, payload", [
@@ -112,6 +114,16 @@ def booking_client():
                 available_to=time(18, 0),
             )
         )
+        db.add(
+            Patient(
+                id=1,
+                name="Patient",
+                email="",
+                age=30,
+                phone_no="1234567890",
+                symptoms="",
+            )
+        )
         db.commit()
 
     app = FastAPI()
@@ -133,6 +145,8 @@ def booking_client():
 
 def test_booking_endpoints_accept_omitted_email(booking_client):
     future_date = (date.today() + timedelta(days=14)).isoformat()
+    token = create_access_token(subject_id="1", role="patient")
+    headers = {"Authorization": f"Bearer {token}"}
     doctor_booking = booking_client.post(
         "/api/bookings",
         json={
@@ -143,6 +157,7 @@ def test_booking_endpoints_accept_omitted_email(booking_client):
             "slot": "10:00 AM",
             "mode": "Video",
         },
+                headers=headers,
     )
     assert doctor_booking.status_code == 201, doctor_booking.text
     assert doctor_booking.json()["patient_email"] == ""
@@ -157,6 +172,7 @@ def test_booking_endpoints_accept_omitted_email(booking_client):
             "slot": "11:00 AM",
             "mode": "Home Care",
         },
+                headers=headers,
     )
     assert nurse_booking.status_code == 201, nurse_booking.text
     assert nurse_booking.json()["patient_email"] == ""
