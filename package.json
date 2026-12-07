@@ -6,10 +6,8 @@
     "start:mac": "node scripts/start.js mac",
     "start:win": "node scripts/start.js win",
     "start:check": "node scripts/start.js --check",
-    "start:local": "node scripts/start-local.js",
-    "start:local:check": "node scripts/start-local.js --check",
     "frontend": "npm start --prefix ./frontend",
-    "admin": "npm start --prefix ./admin-web",
+    "admin": "npm run dev --prefix ./admin-web",
     "backend": "cd backend && .venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000 --log-level info",
     "test:e2e": "cd backend && .venv/bin/python -m pytest -m e2e",
     "build-frontend": "cd frontend && npx expo export --platform web && cd .. && cp -r frontend/dist backend/",
@@ -19,9 +17,5 @@
     "@types/react": "~19.2.4",
     "concurrently": "^9.1.2",
     "typescript": "~6.0.3"
-  },
-  "dependencies": {
-    "expo": "^57.0.14",
-    "react-do": "^1.1.6"
   }
 }

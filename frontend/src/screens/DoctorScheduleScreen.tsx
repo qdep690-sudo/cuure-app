@@ -825,5 +825,18 @@ const styles = StyleSheet.create({
   slotTxtBusy: { color: colors.gray, textDecorationLine: "line-through" },
   slotTxtBooked: { color: colors.primary },
   slotDeleteBtn: { paddingHorizontal: 6, paddingVertical: 6 },
+  applyBtn: {
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: colors.primary,
+  },
+  applyBtnDisabled: { opacity: 0.6 },
+  applyBtnText: { color: colors.onDark, fontWeight: "700", fontSize: 14 },
 
 });

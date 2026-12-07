@@ -91,7 +91,7 @@ const UpcomingBookingCard: React.FC<UpcomingBookingProps> = ({ booking, onViewAp
         <View style={[styles.locationBadge, { backgroundColor: colors.success + "20" }]}>
           <MaterialCommunityIcons name="map-marker-outline" size={16} color={colors.success} />
           <Text variant="labelSmall" style={{ color: colors.success, fontWeight: "600", marginLeft: 4 }}>
-            {booking.location || "Home"}
+            {booking.patient_address || "Home"}
           </Text>
         </View>
       </View>
