@@ -120,6 +120,8 @@ function ConfiguredGoogleButton({
     responseType: AuthSession.ResponseType.Code,
     scopes: ["openid", "profile", "email"],
     shouldAutoExchangeCode: false,
+    // Always show Google's account chooser so users can switch accounts.
+    prompt: AuthSession.Prompt.SelectAccount,
   });
 
   // Parent callbacks are usually inline lambdas (new identity every render). Keep the latest in
@@ -225,7 +227,7 @@ onPress={async () => {
       });
     } else {
       // Keep the existing web and iOS OAuth flow.
-      await promptAsync({ prompt: "select_account" });
+      await promptAsync();
     }
   } catch (e: any) {
     onErrorRef.current(
