@@ -16,6 +16,7 @@ import ReviewsPage from "./pages/ReviewsPage";
 import ReportsPage from "./pages/ReportsPage";
 import AdminPage from "./pages/AdminPage";
 import LoginPage from "./pages/LoginPage";
+import PrivacyManagementPage from "./pages/PrivacyManagementPage";
 
 export default function App() {
   const { mode } = useAuth();
@@ -43,6 +44,9 @@ export default function App() {
             </Route>
             <Route element={<ProtectedRoute allowedRoles={["super_admin"]} />}>
               <Route path="/admin" element={<AdminPage />} />
+            </Route>
+            <Route element={<ProtectedRoute allowedRoles={["super_admin", "clinical_admin", "support_admin"]} />}>
+              <Route path="/privacy" element={<PrivacyManagementPage />} />
             </Route>
           </Route>
         </Route>

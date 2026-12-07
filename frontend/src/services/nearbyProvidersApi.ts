@@ -63,6 +63,20 @@ export type ServiceabilityCheckResult = {
   zoneLabel: string | null;
 };
 
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  timeoutMs = 10000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function checkServiceability(params: {
   lat: number;
   lng: number;
@@ -79,7 +93,7 @@ export async function checkServiceability(params: {
     lat: params.lat,
     lng: params.lng,
   });
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -140,7 +154,7 @@ export async function fetchNearbyProviders(params: {
   });
   const url = `${API_BASE_URL}/providers/nearby?${qs.toString()}`;
   logger.info("nearby", `→ GET ${url}`);
-  const res = await fetch(url);
+  const res = await fetchWithTimeout(url);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = typeof body?.detail === "string" ? body.detail : "Failed to find nearby providers";
@@ -152,7 +166,7 @@ export async function fetchNearbyProviders(params: {
 export async function fetchServiceAreas(): Promise<ServiceArea[]> {
   const url = `${API_BASE_URL}/providers/service-areas`;
   logger.info("nearby", `→ GET service areas`);
-  const res = await fetch(url);
+  const res = await fetchWithTimeout(url);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = typeof body?.detail === "string" ? body.detail : "Failed to fetch service areas";
@@ -172,7 +186,7 @@ export async function fetchProvidersByArea(params: {
 
   const url = `${API_BASE_URL}/providers/by-area?${qs.toString()}`;
   logger.info("nearby", `→ GET ${url}`);
-  const res = await fetch(url);
+  const res = await fetchWithTimeout(url);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = typeof body?.detail === "string" ? body.detail : "Failed to find providers by area";

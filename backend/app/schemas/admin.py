@@ -72,6 +72,15 @@ class AdminNurseOut(BaseModel):
     available_to: Optional[time] = None
     bookings_completed: int = 0
     bookings_total: int = 0
+    qualification: str = ""
+    certificate_image: str = ""
+    about: str = ""
+
+    # Nurse/caretaker verification
+    verification_status: str = "pending"
+    verification_submitted_at: str = ""
+    verification_reviewed_at: str = ""
+    verification_rejection_reason: str = ""
 
     model_config = ConfigDict(from_attributes=True)
 

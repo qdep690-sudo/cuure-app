@@ -48,8 +48,6 @@ def list_doctors(
             "available_to": d.available_to,
             "recommendation": d.recommendation,
             "photo": d.photo,
-            "resume_image": d.resume_image,
-            "certificate_image": d.certificate_image,
             "about": d.about,
             "service_areas": deserialize_service_areas(getattr(d, "service_areas", None)),
             "experience": {

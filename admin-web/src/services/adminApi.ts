@@ -55,6 +55,13 @@ export type AdminNurse = {
   available_to: string | null;
   bookings_completed: number;
   bookings_total: number;
+  qualification: string;
+certificate_image: string;
+about: string;
+verification_status: "pending" | "approved" | "rejected";
+verification_submitted_at: string;
+verification_reviewed_at: string;
+verification_rejection_reason: string;
 };
 
 export type AdminPatient = {
@@ -86,6 +93,37 @@ export type AdminAppointment = {
   created_at: string;
 };
 
+export type AdminPrivacyRequest = {
+  id: number;
+  patient_id?: number;
+  request_type: "access" | "correction" | "deletion";
+  status: string;
+  description: string;
+  requested_changes: string;
+  retention_summary: string;
+  admin_note: string;
+  created_at: string;
+  updated_at: string;
+  completed_at?: string;
+};
+
+export type AdminIncident = {
+  id: number;
+  reference: string;
+  severity: string;
+  status: string;
+  data_categories: string;
+  affected_patient_ids: string;
+  description: string;
+  remedial_actions: string;
+  notification_status: string;
+  resolution_summary: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  resolved_at?: string;
+};
+
 export type AdminLoginResponse = {
   access_token: string;
   token_type: string;
@@ -113,6 +151,28 @@ export const adminApi = {
 
   doctorLicenseDocumentUrl: (doctorId: string) =>
     `${API_BASE_URL}/admin/doctors/${encodeURIComponent(doctorId)}/license-document`,
+  nurseCertificateUrl: (nurseId: string) =>
+  `${API_BASE_URL}/admin/nurses/${encodeURIComponent(nurseId)}/certificate`,
+
+openNurseCertificate: async (nurseId: string) => {
+  const token = getAdminToken();
+
+  const res = await fetch(
+    `${API_BASE_URL}/admin/nurses/${encodeURIComponent(nurseId)}/certificate`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    },
+  );
+
+  if (!res.ok) {
+    throw new Error("Could not open the Nurse certificate");
+  }
+
+  const blob = await res.blob();
+  const href = URL.createObjectURL(blob);
+
+  window.open(href, "_blank", "noopener,noreferrer");
+},
 
   openDoctorLicense: async (doctorId: string, fallbackName = "license") => {
     const token = getAdminToken();
@@ -131,7 +191,29 @@ export const adminApi = {
     window.open(href, "_blank", "noopener,noreferrer");
   },
 
+  getDoctorLicensePreview: async (doctorId: string) => {
+    const token = getAdminToken();
+    const res = await fetch(`${API_BASE_URL}/admin/doctors/${encodeURIComponent(doctorId)}/license-document`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) throw new Error("Could not load the license document");
+    const blob = await res.blob();
+    return { url: URL.createObjectURL(blob), contentType: blob.type };
+  },
+
   getNurses: () => apiRequest<AdminNurse[]>("/admin/nurses"),
+  reviewNurseVerification: (
+  nurseId: string,
+  action: "approve" | "reject",
+  reason = "",
+) =>
+  apiRequest<AdminNurse>(
+    `/admin/nurses/${encodeURIComponent(nurseId)}/verification`,
+    {
+      method: "POST",
+      body: JSON.stringify({ action, reason }),
+    },
+  ),
 
   getAppointments: (filters?: { type?: "doctor" | "nurse"; status?: string }) => {
     const params = new URLSearchParams();
@@ -148,5 +230,25 @@ export const adminApi = {
     apiRequest(`/bookings/${id}`, {
       method: "PATCH",
       body: JSON.stringify({ status: "cancelled" }),
+    }),
+
+  getPrivacyRequests: () => apiRequest<AdminPrivacyRequest[]>("/admin/privacy/requests"),
+  reviewPrivacyRequest: (id: number, status: string, admin_note = "", retention_summary = "") =>
+    apiRequest<AdminPrivacyRequest>(`/admin/privacy/requests/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status, admin_note, retention_summary }),
+    }),
+  getPrivacyConsents: () => apiRequest("/admin/privacy/consents"),
+  getPrivacyAuditHistory: () => apiRequest("/admin/privacy/audit-history"),
+  getIncidents: () => apiRequest<AdminIncident[]>("/admin/privacy/incidents"),
+  createIncident: (payload: Partial<AdminIncident> & { description: string }) =>
+    apiRequest<AdminIncident>("/admin/privacy/incidents", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  reviewIncident: (id: number, payload: Partial<AdminIncident>) =>
+    apiRequest<AdminIncident>(`/admin/privacy/incidents/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
     }),
 };

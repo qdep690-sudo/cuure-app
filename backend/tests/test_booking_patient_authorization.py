@@ -133,6 +133,7 @@ def client():
         email="nurse@example.com",
         available_from=time(9, 0),
         available_to=time(18, 0),
+        verification_status="approved",
     )
     db.add(nurse)
 

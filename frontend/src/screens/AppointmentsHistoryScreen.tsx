@@ -95,7 +95,7 @@ export default function AppointmentsHistoryScreen() {
       const settled = await Promise.allSettled([
         getPatientBookings(accessToken),
         getNurseBookings(accessToken),
-        prescriptionApi.getAll(phone ? { phone } : undefined).catch(() => [] as Prescription[]),
+        prescriptionApi.getAll(session?.role === "patient" ? session.accessToken : undefined).catch(() => [] as Prescription[]),
       ]);
 
       const doctorResult = settled[0];

@@ -5,6 +5,7 @@ import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
 import * as Google from "expo-auth-session/providers/google";
 import { GoogleSignin, isSuccessResponse } from "@react-native-google-signin/google-signin";
+import { clearNativeGoogleSession } from "../../services/googleSession";
 import { colors, radii } from "../../styles/colors";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -103,11 +104,14 @@ function ConfiguredGoogleButton({
   clientIds: { web: string; android: string; ios: string };
 }) {
   const exchangedCodeRef = useRef<string | null>(null);
-  const nativeSignInInProgressRef = useRef(false);
-  const redirectUri = AuthSession.makeRedirectUri({
-    scheme: "cuureapp",
-    path: "oauthredirect",
-  });
+  const signInInProgressRef = useRef(false);
+  const redirectUri =
+    Platform.OS === "web" && process.env.EXPO_PUBLIC_GOOGLE_WEB_REDIRECT_URI
+      ? process.env.EXPO_PUBLIC_GOOGLE_WEB_REDIRECT_URI
+      : AuthSession.makeRedirectUri({
+          scheme: "cuureapp",
+          path: "oauthredirect",
+        });
   const [request, response, promptAsync] = Google.useAuthRequest({
     webClientId: clientIds.web || undefined,
     androidClientId: clientIds.android || undefined,
@@ -182,18 +186,20 @@ onPress={async () => {
     return;
   }
 
-  if (nativeSignInInProgressRef.current) return;
+  if (signInInProgressRef.current) return;
 
+  signInInProgressRef.current = true;
   setLoading(true);
 
   try {
     if (Platform.OS === "android") {
-      nativeSignInInProgressRef.current = true;
-
       await GoogleSignin.hasPlayServices({
         showPlayServicesUpdateDialog: true,
       });
 
+      // Sign out only from the app's native SDK session. This does not remove
+      // the Google account from the device and prevents stale account reuse.
+      await clearNativeGoogleSession();
       GoogleSignin.configure({
         webClientId: clientIds.web,
         scopes: ["openid", "profile", "email"],
@@ -219,14 +225,14 @@ onPress={async () => {
       });
     } else {
       // Keep the existing web and iOS OAuth flow.
-      await promptAsync();
+      await promptAsync({ prompt: "select_account" });
     }
   } catch (e: any) {
     onErrorRef.current(
       e?.message || "Could not open Google sign-in"
     );
   } finally {
-    nativeSignInInProgressRef.current = false;
+    signInInProgressRef.current = false;
     setLoading(false);
   }
 }}

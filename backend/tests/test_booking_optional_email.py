@@ -102,6 +102,7 @@ def booking_client():
                 email="",
                 available_from=time(9, 0),
                 available_to=time(18, 0),
+                verification_status="approved",
             )
         )
         db.add(
@@ -112,6 +113,7 @@ def booking_client():
                 email="",
                 available_from=time(9, 0),
                 available_to=time(18, 0),
+                verification_status="approved",
             )
         )
         db.add(

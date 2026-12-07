@@ -40,6 +40,12 @@ class AppointmentRequest(Base):
     doctor_note = Column(Text, nullable=False, default="")
     doctor_media_url = Column(String, nullable=False, default="")
     doctor_media_name = Column(String, nullable=False, default="")
+    doctor_media_storage_key = Column(String, nullable=False, default="")
+    doctor_media_scan_status = Column(String, nullable=False, default="pending")
+    doctor_media_scanned_at = Column(DateTime, nullable=True)
+    doctor_media_scan_result = Column(Text, nullable=False, default="")
+    doctor_media_scanner_version = Column(String, nullable=False, default="")
+    doctor_media_encrypted_at_rest = Column(Integer, nullable=False, default=0)
     # Shown on doctor inbox when patient reschedules
     reschedule_notice = Column(String, nullable=False, default="")
     created_at = Column(DateTime, default=datetime.utcnow)

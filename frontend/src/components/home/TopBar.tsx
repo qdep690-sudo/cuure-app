@@ -18,6 +18,7 @@ export type MainTabParamList = {
   Home: undefined;
   Doctor: undefined;
   Care: undefined;
+  Services: undefined;
   Profile: undefined;
 };
 
@@ -55,6 +56,9 @@ const TopBar: React.FC<TopBarProps> = ({ scrolled = false }) => {
           break;
         case "doctor":
           tabNavigation?.navigate("Doctor");
+          break;
+        case "services":
+          tabNavigation?.navigate("Services");
           break;
         case "payment":
           setPaymentInfoOpen(true);

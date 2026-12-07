@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Time, Text
+from sqlalchemy import Column, DateTime, Integer, String, Float, Time, Text
 from sqlalchemy.orm import relationship
 from app.db.database import Base
 
@@ -33,6 +33,11 @@ class Doctor(Base):
     license_number = Column(String, default="")
     license_document_url = Column(String, nullable=True)
     license_document_name = Column(String, default="")
+    license_document_storage_key = Column(String, default="")
+    license_document_scan_status = Column(String, nullable=False, default="pending")
+    license_document_scanned_at = Column(DateTime, nullable=True)
+    license_document_scan_result = Column(String, nullable=False, default="")
+    license_document_scanner_version = Column(String, nullable=False, default="")
     verification_status = Column(String, default="approved", index=True)
     verification_submitted_at = Column(String, nullable=True)
     verification_reviewed_at = Column(String, nullable=True)

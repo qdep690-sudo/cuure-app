@@ -29,9 +29,9 @@ export default function PrescriptionsReportsScreen() {
     setLoading(true);
     setError(null);
     try {
-      const patientClaim =
-        session?.role === "patient" && session.phone ? { phone: session.phone } : undefined;
-      const data = await prescriptionApi.getAll(patientClaim);
+      const data = await prescriptionApi.getAll(
+        session?.role === "patient" ? session.accessToken : undefined
+      );
       setEntries(data.map(toTimelineEntry));
     } catch (err: any) {
       setError(err.message ?? "Failed to fetch prescriptions");

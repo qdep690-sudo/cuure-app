@@ -14,11 +14,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSession } from "../context/SessionContext";
 import {
-  // TODO: Add backend APIs when ready
-  // getCareVerification,
-  // submitCareVerification,
+  getCareVerification,
+  submitCareVerification,
+  type CareVerificationProfile,
   type ProviderIdentity,
 } from "../services/providerApi";
+import ServiceAreaSelect from "../components/common/ServiceAreaSelect";
 import { colors, radii } from "../styles/colors";
 import { useResponsive } from "../styles/responsive";
 
@@ -29,18 +30,6 @@ const PENDING_MESSAGE =
 
 type CareRole = "nurse" | "caretaker";
 type PickedFile = { uri: string; name: string; type: string; size?: number };
-type CareVerificationProfile = {
-  id: string;
-  name: string;
-  email: string;
-  role: CareRole;
-  qualification: string;
-  experience: string;
-  certificate_url?: string;
-  verification_status: "unsubmitted" | "pending" | "approved" | "rejected";
-  verification_rejection_reason?: string;
-};
-
 const pickCertificateFile = async (): Promise<PickedFile | null> => {
   if (Platform.OS === "web" && typeof document !== "undefined") {
     return new Promise((resolve) => {
@@ -100,25 +89,53 @@ export default function NurseVerificationScreen() {
   const [experience, setExperience] = useState("");
   const [trainingDetails, setTrainingDetails] = useState("");
   const [file, setFile] = useState<PickedFile | null>(null);
+  const [selectedAreas, setSelectedAreas] = useState<string[]>([]);
   const [showSuccessMessage, setShowSuccessMessage] = useState(false);
   const [showRoleSelector, setShowRoleSelector] = useState(!profile);
 
   const accessToken = session && session.role === "care" ? session.accessToken : "";
 
   const loadStatus = async () => {
-    if (!accessToken) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError("");
-    try {
-      // TODO: Call getCareVerification(accessToken) when backend API is ready
-      // For now, set loading to false to show the form
-      setLoading(false);
-    } catch (e: any) {
-      setError(e?.message ?? "Could not load verification status");
-      setLoading(false);
+  if (!accessToken) {
+    setLoading(false);
+    return;
+  }
+
+  setLoading(true);
+  setError("");
+
+  try {
+    const result = await getCareVerification(accessToken);
+    applyProfile(result);
+  } catch (e: any) {
+    setError(e?.message ?? "Could not load verification status");
+  } finally {
+    setLoading(false);
+  }
+};
+
+  const applyProfile = (next: CareVerificationProfile) => {
+    setProfile(next);
+    setCareRole(
+  next.role?.toLowerCase() === "caretaker" ? "caretaker" : "nurse"
+);
+    setName(next.name || name);
+    setEmail(next.email || email);
+    setQualification(next.qualification || "");
+    setExperience(next.experience || "");
+    setSelectedAreas(next.service_areas || []);
+    if (session && session.role === "care") {
+      const identity: ProviderIdentity = {
+        role: "care",
+        id: session.id,
+        name: next.name || session.name,
+        email: next.email || session.email,
+        title: next.role || session.title,
+        access_token: session.accessToken,
+        verification_status: next.verification_status,
+        verification_rejection_reason: next.verification_rejection_reason,
+      };
+      enterAsProvider(identity);
     }
   };
 
@@ -159,12 +176,23 @@ export default function NurseVerificationScreen() {
       setError("Please enter your experience.");
       return;
     }
+    if (selectedAreas.length === 0) {
+      setError("Please select at least one service area.");
+      return;
+    }
 
     setSubmitting(true);
     setError("");
     try {
-      // TODO: Call submitCareVerification(accessToken, {...}) when backend API is ready
-      // For now, simulate success
+      applyProfile(await submitCareVerification(accessToken, {
+        name: name.trim(),
+        email: email.trim(),
+        role: careRole === "caretaker" ? "Caretaker" : "Nurse",
+        qualification: qualification.trim(),
+        experience: `${experience.trim()}${trainingDetails.trim() ? `\n${trainingDetails.trim()}` : ""}`,
+        service_areas: selectedAreas,
+        file,
+      }));
       setFile(null);
       setShowSuccessMessage(true);
     } catch (e: any) {
@@ -210,31 +238,64 @@ export default function NurseVerificationScreen() {
               </Pressable>
             </View>
           ) : status === "pending" ? (
-            <View style={styles.statusCard}>
-              <MaterialCommunityIcons name="clock-outline" size={48} color={colors.primary} />
-              <Text style={styles.statusTitle}>Verification pending</Text>
-              <Text style={styles.statusBody}>{PENDING_MESSAGE}</Text>
-              <Pressable style={styles.statusButton} onPress={() => switchAccount()}>
-                <Text style={styles.statusButtonText}>Return to Login</Text>
-              </Pressable>
-            </View>
-          ) : status === "rejected" && profile?.verification_rejection_reason ? (
-            <>
-              <View style={[styles.statusCard, { backgroundColor: "#FEF2F2" }]}>
-                <MaterialCommunityIcons name="alert-circle-outline" size={48} color="#B91C1C" />
-                <Text style={[styles.statusTitle, { color: "#B91C1C" }]}>Verification rejected</Text>
-                <Text style={styles.statusBody}>{profile.verification_rejection_reason}</Text>
-                <Text style={styles.statusSubtitle}>Please correct the issues and resubmit your verification.</Text>
-              </View>
-              {showForm && (
-                <View style={styles.formContainer}>
-                  <Text style={styles.formTitle}>Resubmit Your Verification</Text>
-                  {/* Form fields below */}
-                </View>
-              )}
-            </>
-          ) : showForm ? (
+  <View style={styles.statusCard}>
+    <MaterialCommunityIcons
+      name="clock-outline"
+      size={48}
+      color={colors.primary}
+    />
+
+    <Text style={styles.statusTitle}>Verification Pending</Text>
+
+    <Text style={styles.statusBody}>
+      {PENDING_MESSAGE}
+    </Text>
+
+    <Pressable
+      style={styles.statusButton}
+      onPress={loadStatus}
+      disabled={loading}
+    >
+      {loading ? (
+        <ActivityIndicator color="#FFFFFF" />
+      ) : (
+        <Text style={styles.statusButtonText}>Check Status</Text>
+      )}
+    </Pressable>
+
+    <Pressable
+      style={[styles.statusButton, { backgroundColor: colors.gray }]}
+      onPress={() => switchAccount()}
+    >
+      <Text style={styles.statusButtonText}>Return to Login</Text>
+    </Pressable>
+
+    {error ? <Text style={styles.error}>{error}</Text> : null}
+  </View>
+) : showForm ? (
             <View style={styles.formContainer}>
+              {status === "rejected" && (
+  <View style={[styles.statusCard, { backgroundColor: "#FEF2F2" }]}>
+    <MaterialCommunityIcons
+      name="alert-circle-outline"
+      size={48}
+      color="#B91C1C"
+    />
+
+    <Text style={[styles.statusTitle, { color: "#B91C1C" }]}>
+      Verification Rejected
+    </Text>
+
+    <Text style={styles.statusBody}>
+      {profile?.verification_rejection_reason?.trim() ||
+        "Your verification was not approved. Please review and correct your details."}
+    </Text>
+
+    <Text style={styles.statusSubtitle}>
+      Please correct the issues mentioned above and upload the required documents again.
+    </Text>
+  </View>
+)}
               {showRoleSelector && !profile ? (
                 <>
                   <Text style={styles.sectionTitle}>Select Your Role</Text>
@@ -338,6 +399,10 @@ export default function NurseVerificationScreen() {
                     multiline
                     numberOfLines={4}
                   />
+
+                  <Text style={[styles.sectionTitle, { marginTop: 20 }]}>Service Areas</Text>
+                  <Text style={styles.sectionHint}>Select every locality where you provide care.</Text>
+                  <ServiceAreaSelect selected={selectedAreas} onSelect={setSelectedAreas} />
 
                   {!isNurse && (
                     <>

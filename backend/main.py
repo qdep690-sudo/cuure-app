@@ -7,8 +7,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 
@@ -36,6 +37,7 @@ from app.controllers import (
     prescription_controller,
     document_controller,
     health_story_controller,
+    privacy_controller,
 )
 
 # Import models so Base.metadata.create_all registers tables
@@ -49,6 +51,7 @@ from app.models import patient as _patient_model  # noqa: F401
 from app.models import prescription as _prescription_model  # noqa: F401
 from app.models import document as _document_model  # noqa: F401
 from app.models import AppointmentRequest as _appointment_request_model  # noqa: F401
+from app.models import privacy as _privacy_model  # noqa: F401
 
 def _ensure_required_columns():
     """Backfill new columns for existing DBs."""
@@ -157,6 +160,26 @@ def _ensure_required_columns():
             if "password_hash" not in patient_cols:
                 conn.execute(text("ALTER TABLE patients ADD COLUMN password_hash VARCHAR"))
                 added.append("patients.password_hash")
+            if "privacy_onboarding_required" not in patient_cols:
+                conn.execute(text(
+                    "ALTER TABLE patients ADD COLUMN privacy_onboarding_required INTEGER NOT NULL DEFAULT 0"
+                ))
+                added.append("patients.privacy_onboarding_required")
+
+        if "documents" in tables:
+            document_cols = {col["name"] for col in inspector.get_columns("documents")}
+            for col_name, col_sql in (
+                ("storage_key", "ALTER TABLE documents ADD COLUMN storage_key VARCHAR NOT NULL DEFAULT ''"),
+                ("scan_status", "ALTER TABLE documents ADD COLUMN scan_status VARCHAR NOT NULL DEFAULT 'pending'"),
+                ("scan_started_at", "ALTER TABLE documents ADD COLUMN scan_started_at TIMESTAMP"),
+                ("scanned_at", "ALTER TABLE documents ADD COLUMN scanned_at TIMESTAMP"),
+                ("scan_result", "ALTER TABLE documents ADD COLUMN scan_result VARCHAR NOT NULL DEFAULT ''"),
+                ("scanner_version", "ALTER TABLE documents ADD COLUMN scanner_version VARCHAR NOT NULL DEFAULT ''"),
+                ("encrypted_at_rest", "ALTER TABLE documents ADD COLUMN encrypted_at_rest INTEGER NOT NULL DEFAULT 0"),
+            ):
+                if col_name not in document_cols:
+                    conn.execute(text(col_sql))
+                    added.append(f"documents.{col_name}")
 
         if "appointment_requests" in tables:
             appt_columns = {col["name"] for col in inspector.get_columns("appointment_requests")}
@@ -177,6 +200,12 @@ def _ensure_required_columns():
                 ("doctor_note", "ALTER TABLE appointment_requests ADD COLUMN doctor_note TEXT NOT NULL DEFAULT ''"),
                 ("doctor_media_url", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_url VARCHAR NOT NULL DEFAULT ''"),
                 ("doctor_media_name", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_name VARCHAR NOT NULL DEFAULT ''"),
+                ("doctor_media_storage_key", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_storage_key VARCHAR NOT NULL DEFAULT ''"),
+                ("doctor_media_scan_status", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_scan_status VARCHAR NOT NULL DEFAULT 'pending'"),
+                ("doctor_media_scanned_at", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_scanned_at TIMESTAMP"),
+                ("doctor_media_scan_result", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_scan_result TEXT NOT NULL DEFAULT ''"),
+                ("doctor_media_scanner_version", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_scanner_version VARCHAR NOT NULL DEFAULT ''"),
+                ("doctor_media_encrypted_at_rest", "ALTER TABLE appointment_requests ADD COLUMN doctor_media_encrypted_at_rest INTEGER NOT NULL DEFAULT 0"),
                 ("reschedule_notice", "ALTER TABLE appointment_requests ADD COLUMN reschedule_notice VARCHAR NOT NULL DEFAULT ''"),
                 ("location_lat", "ALTER TABLE appointment_requests ADD COLUMN location_lat VARCHAR NOT NULL DEFAULT ''"),
                 ("location_lng", "ALTER TABLE appointment_requests ADD COLUMN location_lng VARCHAR NOT NULL DEFAULT ''"),
@@ -246,19 +275,72 @@ def _ensure_required_columns():
                     ("license_number", "ALTER TABLE doctors ADD COLUMN license_number VARCHAR NOT NULL DEFAULT ''"),
                     ("license_document_url", "ALTER TABLE doctors ADD COLUMN license_document_url VARCHAR"),
                     ("license_document_name", "ALTER TABLE doctors ADD COLUMN license_document_name VARCHAR NOT NULL DEFAULT ''"),
+                    ("license_document_storage_key", "ALTER TABLE doctors ADD COLUMN license_document_storage_key VARCHAR"),
+                    ("license_document_scan_status", "ALTER TABLE doctors ADD COLUMN license_document_scan_status VARCHAR NOT NULL DEFAULT 'pending'"),
+                    ("license_document_scanned_at", "ALTER TABLE doctors ADD COLUMN license_document_scanned_at TIMESTAMP"),
+                    ("license_document_scan_result", "ALTER TABLE doctors ADD COLUMN license_document_scan_result VARCHAR NOT NULL DEFAULT ''"),
+                    ("license_document_scanner_version", "ALTER TABLE doctors ADD COLUMN license_document_scanner_version VARCHAR NOT NULL DEFAULT ''"),
                     ("verification_status", "ALTER TABLE doctors ADD COLUMN verification_status VARCHAR NOT NULL DEFAULT 'approved'"),
                     ("verification_submitted_at", "ALTER TABLE doctors ADD COLUMN verification_submitted_at VARCHAR"),
                     ("verification_reviewed_at", "ALTER TABLE doctors ADD COLUMN verification_reviewed_at VARCHAR"),
                     ("verification_rejection_reason", "ALTER TABLE doctors ADD COLUMN verification_rejection_reason VARCHAR NOT NULL DEFAULT ''"),
                 )
+
                 for col_name, ddl in doctor_verify_cols:
                     if col_name not in table_columns:
                         conn.execute(text(ddl))
                         added.append(f"doctors.{col_name}")
                         table_columns.add(col_name)
 
+            if table_name == "nurses":
+                nurse_verify_cols = (
+                    (
+                        "verification_status",
+                        "ALTER TABLE nurses ADD COLUMN verification_status VARCHAR NOT NULL DEFAULT 'pending'",
+                    ),
+                    (
+                        "verification_submitted_at",
+                        "ALTER TABLE nurses ADD COLUMN verification_submitted_at VARCHAR",
+                    ),
+                    (
+                        "verification_reviewed_at",
+                        "ALTER TABLE nurses ADD COLUMN verification_reviewed_at VARCHAR",
+                    ),
+                    (
+                        "verification_rejection_reason",
+                        "ALTER TABLE nurses ADD COLUMN verification_rejection_reason VARCHAR NOT NULL DEFAULT ''",
+                    ),
+                    (
+                        "certificate_storage_key",
+                        "ALTER TABLE nurses ADD COLUMN certificate_storage_key VARCHAR",
+                    ),
+                    (
+                        "certificate_scan_status",
+                        "ALTER TABLE nurses ADD COLUMN certificate_scan_status VARCHAR NOT NULL DEFAULT 'pending'",
+                    ),
+                    (
+                        "certificate_scanned_at",
+                        "ALTER TABLE nurses ADD COLUMN certificate_scanned_at TIMESTAMP",
+                    ),
+                    (
+                        "certificate_scan_result",
+                        "ALTER TABLE nurses ADD COLUMN certificate_scan_result VARCHAR NOT NULL DEFAULT ''",
+                    ),
+                    (
+                        "certificate_scanner_version",
+                        "ALTER TABLE nurses ADD COLUMN certificate_scanner_version VARCHAR NOT NULL DEFAULT ''",
+                    ),
+                )
+
+                for col_name, ddl in nurse_verify_cols:
+                    if col_name not in table_columns:
+                        conn.execute(text(ddl))
+                        added.append(f"nurses.{col_name}")
+                        table_columns.add(col_name)
+
             index_names = {index["name"] for index in inspector.get_indexes(table_name)}
             google_index = f"ux_{table_name}_google_id"
+
             if google_index not in index_names:
                 conn.execute(text(
                     f"CREATE UNIQUE INDEX {google_index} ON {table_name} (google_id)"
@@ -328,8 +410,17 @@ async def lifespan(_app: FastAPI):
     logger.info("Shutting down %s", settings.APP_NAME)
 
 
-Base.metadata.create_all(bind=engine)
-_ensure_required_columns()
+# Debug/dev environments bootstrapped their schema on every startup before this
+# was gated behind RUN_SCHEMA_BOOTSTRAP; without it a pre-existing database is
+# never migrated and the first ORM query crashes the process. Production keeps
+# the opt-in gate and migrates via `alembic upgrade head` (see staging runbook).
+if settings.RUN_SCHEMA_BOOTSTRAP or settings.DEBUG:
+    if not settings.RUN_SCHEMA_BOOTSTRAP:
+        logger.info("DEBUG mode: applying schema bootstrap (create tables + backfill columns)")
+    else:
+        logger.warning("RUN_SCHEMA_BOOTSTRAP is enabled; use versioned migrations for production")
+    Base.metadata.create_all(bind=engine)
+    _ensure_required_columns()
 
 
 def _seed_weekly_schedules_on_startup():
@@ -355,8 +446,15 @@ def _cors_allowed_origins() -> list[str]:
         for origin in settings.CORS_ALLOWED_ORIGINS.split(",")
         if origin.strip()
     }
+
     if settings.DEBUG:
-        origins.update({"http://localhost:8081", "http://127.0.0.1:8081"})
+        origins.update({
+            "http://localhost:8081",
+            "http://127.0.0.1:8081",
+            "http://localhost:4173",
+            "http://127.0.0.1:4173",
+        })
+
     return sorted(origins)
 
 
@@ -365,6 +463,17 @@ app = FastAPI(
     debug=settings.DEBUG,
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def protect_verification_uploads(request: Request, call_next):
+    """Verification documents are served only through authenticated admin routes."""
+    path = request.url.path
+    if path.startswith("/uploads/"):
+        return PlainTextResponse("Not found", status_code=404)
+    return await call_next(request)
+
+
 app.add_middleware(
     RateLimitMiddleware,
     rules=[
@@ -399,6 +508,8 @@ app.include_router(patient_controller.router, prefix="/api")
 app.include_router(prescription_controller.router, prefix="/api")
 app.include_router(document_controller.router, prefix="/api")
 app.include_router(health_story_controller.router)
+app.include_router(privacy_controller.router)
+app.include_router(privacy_controller.admin_router)
 
 
 @app.get("/health")
@@ -406,11 +517,6 @@ def health_check():
     logger.debug("Health check")
     return {"status": "ok", "app": settings.APP_NAME}
 
-
-uploads_dir = Path(__file__).resolve().parent / "uploads"
-uploads_dir.mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
-logger.info("Serving booking uploads from %s", uploads_dir)
 
 dist_dir = Path(__file__).resolve().parent / "dist"
 if dist_dir.is_dir():

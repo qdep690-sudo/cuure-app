@@ -237,8 +237,14 @@ export default function DoctorVerificationScreen() {
               )}
 
               {showForm && (
-                <View style={styles.formCard}>
-                  <Text style={styles.fieldLabel}>Full Name</Text>
+  <View style={styles.formCard}>
+    {status === "rejected" && (
+      <Text style={styles.statusTitle}>
+        Resubmit Your Verification
+      </Text>
+    )}
+
+    <Text style={styles.fieldLabel}>Full Name</Text>
                   <TextInput
                     value={name}
                     onChangeText={setName}
@@ -290,7 +296,9 @@ export default function DoctorVerificationScreen() {
                     {submitting ? (
                       <ActivityIndicator color={colors.onDark} />
                     ) : (
-                      <Text style={styles.submitText}>Submit for verification</Text>
+                      <Text style={styles.submitText}>{status === "rejected"
+  ? "Resubmit Verification"
+  : "Submit for Verification"}</Text>
                     )}
                   </Pressable>
                 </View>

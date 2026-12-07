@@ -1,12 +1,14 @@
 """Server-side Gemini health-story analysis endpoint."""
 
 from typing import Any
+import re
 
 import requests
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
+from app.core.auth import CurrentProvider, get_current_patient
 from app.core.logging_config import get_logger
 
 router = APIRouter(prefix="/api", tags=["health-story"])
@@ -17,6 +19,18 @@ GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemin
 
 class HealthStoryAnalysisRequest(BaseModel):
     story: str = Field(min_length=1, max_length=4000)
+
+
+def _minimize_story(story: str) -> str:
+    """Remove common direct identifiers before sending the free-text story."""
+    minimized = re.sub(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b", "[email removed]", story)
+    minimized = re.sub(
+        r"(?<!\d)(?:\+?91[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)",
+        "[phone removed]",
+        minimized,
+    )
+    minimized = re.sub(r"\b\d{12}\b", "[identifier removed]", minimized)
+    return minimized
 
 
 def _analysis_prompt(story: str) -> str:
@@ -41,7 +55,10 @@ Rules:
 
 
 @router.post("/health-story/analyze")
-def analyze_health_story(payload: HealthStoryAnalysisRequest) -> dict[str, Any]:
+def analyze_health_story(
+    payload: HealthStoryAnalysisRequest,
+    _patient: CurrentProvider = Depends(get_current_patient),
+) -> dict[str, Any]:
     """Call Gemini using a server-only API key and return its existing response shape."""
     api_key = settings.GEMINI_API_KEY.strip()
     if not api_key:
@@ -50,12 +67,13 @@ def analyze_health_story(payload: HealthStoryAnalysisRequest) -> dict[str, Any]:
             detail="Health-story analysis is not configured",
         )
 
+    minimized_story = _minimize_story(payload.story)
     try:
         response = requests.post(
             GEMINI_ENDPOINT,
             params={"key": api_key},
             json={
-                "contents": [{"parts": [{"text": _analysis_prompt(payload.story)}]}],
+                "contents": [{"parts": [{"text": _analysis_prompt(minimized_story)}]}],
                 "generationConfig": {"temperature": 0.2, "maxOutputTokens": 512},
             },
             timeout=20,

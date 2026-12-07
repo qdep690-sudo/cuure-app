@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 import PageHeader from "../components/PageHeader";
@@ -49,6 +49,8 @@ export default function DoctorsPage() {
   const [customReason, setCustomReason] = useState("");
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [documentPreview, setDocumentPreview] = useState<{ url: string; contentType: string; name: string } | null>(null);
+  const [documentLoading, setDocumentLoading] = useState(false);
   const activeViewMode = isCompact && viewMode === "table" ? "grid" : viewMode;
 
   const { data, loading, error, reload } = useAdminQuery(() => adminApi.getDoctors(), []);
@@ -76,16 +78,16 @@ export default function DoctorsPage() {
   const selected = doctors.find((doctor) => doctor.id === selectedId) ?? null;
   const pendingCount = doctors.filter((doctor) => doctor.verification_status === "pending").length;
 
-  const review = async (action: "approve" | "reject") => {
+  const review = async (action: "approve" | "reject", reason = rejectReason) => {
     if (!selected) return;
-    if (action === "reject" && !rejectReason.trim()) {
+    if (action === "reject" && !reason.trim()) {
       setActionError("Please provide a rejection reason");
       return;
     }
     setBusy(true);
     setActionError("");
     try {
-      await adminApi.reviewDoctorVerification(selected.id, action, rejectReason);
+      await adminApi.reviewDoctorVerification(selected.id, action, reason);
       setRejectReason("");
       setShowRejectDialog(false);
       reload();
@@ -111,12 +113,23 @@ export default function DoctorsPage() {
   const openDocument = async () => {
     if (!selected?.license_document_url) return;
     setActionError("");
+    setDocumentLoading(true);
     try {
-      await adminApi.openDoctorLicense(selected.id, selected.license_document_name || "license");
+      const preview = await adminApi.getDoctorLicensePreview(selected.id);
+      setDocumentPreview({
+        ...preview,
+        name: selected.license_document_name || "License document",
+      });
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : "Could not open document");
+    } finally {
+      setDocumentLoading(false);
     }
   };
+
+  useEffect(() => () => {
+    if (documentPreview) URL.revokeObjectURL(documentPreview.url);
+  }, [documentPreview]);
 
   const columns: GridColDef<AdminDoctor>[] = [
     { field: "name", headerName: "Doctor", minWidth: 170, flex: 1 },
@@ -253,7 +266,7 @@ export default function DoctorsPage() {
             onClick={() => {
               const finalReason = showMoreReasons && customReason.trim() ? customReason.trim() : rejectReason;
               setRejectReason(finalReason);
-              review("reject").then(() => setShowRejectDialog(false));
+              review("reject", finalReason).then(() => setShowRejectDialog(false));
             }}
           >
             Confirm rejection
@@ -279,10 +292,10 @@ export default function DoctorsPage() {
                     ) : null}
                     <Button
                       variant="outlined"
-                      disabled={!selected.license_document_url}
+                      disabled={!selected.license_document_url || documentLoading}
                       onClick={openDocument}
                     >
-                      View / download {selected.license_document_name || "certificate"}
+                      {documentLoading ? "Loading document..." : `View ${selected.license_document_name || "certificate"}`}
                     </Button>
                     {actionError ? <Typography color="error">{actionError}</Typography> : null}
                   </Stack>
@@ -311,6 +324,24 @@ export default function DoctorsPage() {
             </DialogActions>
           </>
         )}
+      </Dialog>
+      <Dialog
+        open={Boolean(documentPreview)}
+        onClose={() => setDocumentPreview(null)}
+        maxWidth="lg"
+        fullWidth
+      >
+        <DialogTitle>{documentPreview?.name}</DialogTitle>
+        <DialogContent dividers sx={{ height: "75vh", p: 1 }}>
+          {documentPreview?.contentType === "application/pdf" ? (
+            <Box component="iframe" src={documentPreview.url} title={documentPreview.name} sx={{ width: "100%", height: "100%", border: 0 }} />
+          ) : (
+            <Box component="img" src={documentPreview?.url} alt={documentPreview?.name} sx={{ display: "block", maxWidth: "100%", maxHeight: "100%", mx: "auto", objectFit: "contain" }} />
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDocumentPreview(null)}>Close</Button>
+        </DialogActions>
       </Dialog>
     </Stack>
   );

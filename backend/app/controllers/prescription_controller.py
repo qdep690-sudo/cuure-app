@@ -1,7 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.auth import CurrentProvider, get_current_admin, get_optional_current_admin
+from app.core.auth import (
+    CurrentProvider,
+    PATIENT_ROLE,
+    get_current_admin,
+    get_optional_current_admin,
+    get_optional_current_provider,
+)
 from app.core.logging_config import get_logger
 from app.db.database import get_db
 from app.models.patient import Patient
@@ -43,39 +49,33 @@ def list_prescriptions(
     email: str | None = Query(None),
     db: Session = Depends(get_db),
     admin: CurrentProvider | None = Depends(get_optional_current_admin),
+    current: CurrentProvider | None = Depends(get_optional_current_provider),
 ):
-    logger.info("Listing prescriptions phone=%s email=%s admin=%s", phone, email, bool(admin))
     if admin:
         rows = prescription_service.get_all_prescriptions(db)
-        logger.info("Returning %s prescriptions (admin)", len(rows))
         return rows
 
-    if not (phone and phone.strip()) and not (email and email.strip()):
-        logger.warning("Prescription list denied: missing phone/email claim")
-        return []
-
-    rows = (
-        db.query(Prescription)
-        .join(Patient, Patient.id == Prescription.patient_id)
-        .order_by(Prescription.id.desc())
-        .all()
-    )
-    filtered = [
-        row for row in rows if row.patient is not None and _patient_matches_claim(row.patient, phone, email)
-    ]
-    logger.info("Returning %s prescriptions after identity filter", len(filtered))
-    return filtered
+    # Legacy phone/email query claims are intentionally ignored. They are not
+    # authentication factors and must never authorize access to medical data.
+    if not current:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+    if current.role != PATIENT_ROLE:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Patient account required")
+    return prescription_service.get_prescriptions_by_patient(db, int(current.id))
 
 
 @router.get("/patient/{patient_id}", response_model=list[PrescriptionResponse])
 def list_by_patient(
     patient_id: int,
     db: Session = Depends(get_db),
-    _admin: CurrentProvider = Depends(get_current_admin),
+    admin: CurrentProvider | None = Depends(get_optional_current_admin),
+    current: CurrentProvider | None = Depends(get_optional_current_provider),
 ):
-    logger.info("Listing prescriptions for patient=%s", patient_id)
+    if not admin and current is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+    if not admin and (current.role != PATIENT_ROLE or str(patient_id) != current.id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorised")
     rows = prescription_service.get_prescriptions_by_patient(db, patient_id)
-    logger.info("Returning %s prescriptions for patient=%s", len(rows), patient_id)
     return rows
 
 

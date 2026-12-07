@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Time, Text
+from sqlalchemy import Column, DateTime, Integer, String, Float, Time, Text
 from sqlalchemy.orm import relationship
 from app.db.database import Base
 
@@ -30,6 +30,11 @@ class Nurse(Base):
     available_to = Column(Time, nullable=True)
     photo = Column(String, nullable=True)
     certificate_image = Column(String, nullable=True)
+    certificate_storage_key = Column(String, default="")
+    certificate_scan_status = Column(String, nullable=False, default="pending")
+    certificate_scanned_at = Column(DateTime, nullable=True)
+    certificate_scan_result = Column(String, nullable=False, default="")
+    certificate_scanner_version = Column(String, nullable=False, default="")
     about = Column(Text, nullable=True)
 
     # location (degrees) for nearby discovery
@@ -39,6 +44,15 @@ class Nurse(Base):
     qualification = Column(String, default="")
     review_count = Column(Integer, default=0)
 
+    verification_status = Column(
+        String, nullable=False, default="pending", index=True
+    )
+    verification_submitted_at = Column(String, nullable=True)
+    verification_reviewed_at = Column(String, nullable=True)
+    verification_rejection_reason = Column(
+        String, nullable=False, default=""
+    )
+
     # service areas (JSON array of area ids, e.g. '["mysuru-city-center", "vijayanagar"]')
     service_areas = Column(String, nullable=False, default="[]")
 
@@ -47,6 +61,7 @@ class Nurse(Base):
         back_populates="nurse",
         cascade="all, delete-orphan",
     )
+
 
 
 # Ensure NurseBooking is registered with mapper

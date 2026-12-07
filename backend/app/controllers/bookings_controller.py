@@ -1,5 +1,4 @@
 from datetime import datetime
-from pathlib import Path
 from typing import List, Optional
 from uuid import uuid4
 
@@ -8,11 +7,12 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.auth import ADMIN_ROLE, PATIENT_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_approved_doctor, get_current_provider, get_optional_current_provider, get_optional_current_admin, require_provider_self
+from app.core.auth import ADMIN_ROLE, PATIENT_ROLE, CurrentProvider, DOCTOR_ROLE, get_current_approved_doctor, get_current_provider, get_optional_current_admin, get_optional_current_provider, require_provider_self
 from app.core.config import settings
 from app.core.doctor_verification import is_approved, require_approved_doctor
 from app.core.logging_config import get_logger
 from app.core.timeutils import ensure_not_past_date
+from app.core.medical_storage import approved_response, quarantine, validate_upload
 from app.services import availability_matching, schedule_service, service_zones
 from ..db.database import get_db
 from ..models.doctor import Doctor
@@ -30,9 +30,6 @@ from ..services.mailer import send_booking_confirmation_emails
 
 router = APIRouter(prefix="/api", tags=["bookings"])
 logger = get_logger("bookings")
-
-UPLOADS_DIR = Path(__file__).resolve().parents[2] / "uploads"
-UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 MISSED_OUTCOMES = ("doctor_unavailable", "patient_no_show", "not_consulted")
 
@@ -608,36 +605,53 @@ async def upload_booking_media(
             status_code=400,
             detail="Cannot upload files after a cancelled visit",
         )
-    original = (file.filename or "attachment").replace("\\", "/").split("/")[-1]
-    safe_name = "".join(c if c.isalnum() or c in "._-" else "_" for c in original) or "attachment"
-    stored = f"{booking_id}_{uuid4().hex[:10]}_{safe_name}"
-    dest = UPLOADS_DIR / stored
-
     content = await file.read()
-    if not content:
-        raise HTTPException(status_code=400, detail="Empty file")
-    if len(content) > 8 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="File too large (max 8MB)")
-    allowed_types = {
-        "image/jpeg",
-        "image/jpg",
-        "image/png",
-        "application/pdf",
-    }
-    file_type = (file.content_type or "").lower().strip()
-    if file_type and file_type not in allowed_types:
-        raise HTTPException(
-            status_code=400,
-            detail="Unsupported file type. Allowed: JPG, PNG, PDF",
-        )
-
-    dest.write_bytes(content)
-    booking.doctor_media_url = f"/uploads/{stored}"
+    original, file_type = validate_upload(file, content)
+    quarantined = quarantine(content, original, file_type)
+    booking.doctor_media_storage_key = quarantined.storage_key
+    booking.doctor_media_scan_status = quarantined.scan_status
+    booking.doctor_media_scanned_at = quarantined.scanned_at
+    booking.doctor_media_scan_result = quarantined.scan_result
+    booking.doctor_media_scanner_version = quarantined.scanner_version
+    booking.doctor_media_encrypted_at_rest = 1 if settings.MEDICAL_STORAGE_ENCRYPTION_KEY else 0
+    booking.doctor_media_url = f"/api/bookings/{booking_id}/media?key={booking_id}"
     booking.doctor_media_name = original
     # Upload auto-marks visit as consulted for patient + doctor.
     booking.outcome = "completed"
     booking.outcome_marked_by = "doctor"
     db.commit()
     booking = _load_booking(db, booking_id)
-    logger.info("Media uploaded for booking=%s file=%s (marked completed)", booking_id, stored)
+    logger.info("Media quarantined for booking=%s scan_status=%s", booking_id, quarantined.scan_status)
     return _to_booking_out(booking)
+
+
+@router.get("/bookings/{booking_id}/media")
+def download_booking_media(
+    booking_id: int,
+    key: str = Query(..., min_length=1, max_length=32),
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_optional_current_provider),
+    admin: CurrentProvider | None = Depends(get_optional_current_admin),
+):
+    booking = _load_booking(db, booking_id)
+    if key != str(booking_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    if not current and not admin:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+    patient = db.query(Patient).filter(Patient.id == int(current.id)).first() if current and current.role == PATIENT_ROLE else None
+    allowed = bool(admin) or (
+        current is not None
+        and (
+            (current.role == DOCTOR_ROLE and current.id == booking.doctor_id)
+            or (current.role == PATIENT_ROLE and patient is not None and _same_patient_identity(booking, patient.phone_no, patient.email))
+        )
+    )
+    if not allowed:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorised")
+    if booking.doctor_media_scan_status != "approved" or not booking.doctor_media_storage_key.startswith("approved/"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not available")
+    return approved_response(
+        booking.doctor_media_storage_key,
+        booking.doctor_media_name,
+        "application/octet-stream",
+    )

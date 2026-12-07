@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button, IconButton, Text } from "react-native-paper";
 import type { NearbyProviderFilter } from "../../services/nearbyProvidersApi";
@@ -24,11 +24,14 @@ export default function LocationPickerModal({ visible, onClose, onConfirm }: Pro
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const [searchKey, setSearchKey] = useState(0);
+  const requestIdRef = useRef(0);
 
   const validateAndConfirm = async (point: GeoPoint) => {
+    const requestId = ++requestIdRef.current;
     setChecking(true);
     setError("");
     const outcome = await checkLocationServiceability(point);
+    if (requestId !== requestIdRef.current) return;
     setChecking(false);
     if (outcome.status !== "serviceable") {
       setError(outcome.message);
@@ -39,9 +42,11 @@ export default function LocationPickerModal({ visible, onClose, onConfirm }: Pro
   };
 
   const onUseCurrentLocation = async () => {
+    const requestId = ++requestIdRef.current;
     setChecking(true);
     setError("");
     const result = await requestCurrentLocation();
+    if (requestId !== requestIdRef.current) return;
     if (!result.ok) {
       setChecking(false);
       setError(result.message);
