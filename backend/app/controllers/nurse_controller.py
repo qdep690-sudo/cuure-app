@@ -44,7 +44,6 @@ def _map_nurse(n: Nurse) -> dict:
         "available_to": n.available_to,
         "recommendation": n.recommendation,
         "photo": n.photo,
-        "certificate_image": n.certificate_image,
         "about": n.about,
         "experience": {"years": years, "months": months},
     }
@@ -66,7 +65,11 @@ def list_nurses(
     db: Session = Depends(get_db),
 ):
     logger.info("Listing nurses (role=%s)", role)
-    q = db.query(Nurse).order_by(Nurse.name.asc())
+    q = (
+    db.query(Nurse)
+    .filter(Nurse.verification_status == "approved")
+    .order_by(Nurse.name.asc())
+)
     if role:
         q = q.filter(Nurse.role == role)
     rows = q.all()
@@ -84,6 +87,8 @@ def get_nurse_available_slots(
     logger.info("Fetching nurse slots nurse_id=%s date=%s", nurse_id, date)
     nurse = db.get(Nurse, nurse_id)
     if not nurse:
+        raise HTTPException(status_code=404, detail="Nurse not found")
+    if (nurse.verification_status or "pending").strip().lower() != "approved":
         raise HTTPException(status_code=404, detail="Nurse not found")
     if not nurse.available_from or not nurse.available_to:
         raise HTTPException(status_code=400, detail="Nurse availability not configured")
@@ -133,8 +138,16 @@ def create_nurse_booking(
     )
 
     nurse = db.get(Nurse, payload.nurse_id)
+
     if not nurse:
         raise HTTPException(status_code=404, detail="Nurse not found")
+
+    # Only approved nurses and caretakers can receive bookings
+    if (nurse.verification_status or "pending").strip().lower() != "approved":
+        raise HTTPException(
+            status_code=403,
+            detail="This nurse is not approved to receive bookings",
+        )
 
     ensure_not_past_date(payload.date)
 

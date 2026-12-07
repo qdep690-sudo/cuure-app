@@ -1,3 +1,4 @@
+
 import React, {
   createContext,
   useCallback,
@@ -9,7 +10,12 @@ import React, {
 } from "react";
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
-import type { ProviderIdentity, ProviderRole, DoctorVerificationStatus } from "../services/providerApi";
+import { clearNativeGoogleSession } from "../services/googleSession";
+import type {
+  ProviderIdentity,
+  ProviderRole,
+  DoctorVerificationStatus,
+} from "../services/providerApi";
 
 export type AppRole = "patient" | ProviderRole;
 
@@ -21,6 +27,7 @@ export type Session =
       email: string;
       phone: string;
       accessToken: string;
+      privacyOnboardingRequired?: boolean;
     }
   | {
       role: ProviderRole;
@@ -32,13 +39,20 @@ export type Session =
       verificationStatus?: DoctorVerificationStatus;
       licenseNumber?: string;
       verificationRejectionReason?: string;
+      approvalWelcomePending?: boolean;
     };
 
 const cleanText = (value: unknown, fallback: string) => {
   const text = String(value ?? "").trim();
-  if (!text || text.toLowerCase() === "undefined" || text.toLowerCase() === "null") {
+
+  if (
+    !text ||
+    text.toLowerCase() === "undefined" ||
+    text.toLowerCase() === "null"
+  ) {
     return fallback;
   }
+
   return text;
 };
 
@@ -55,11 +69,13 @@ const normalizeSession = (value: any): Session | null => {
       email: cleanText(value.email, ""),
       phone: cleanText(value.phone, ""),
       accessToken: cleanText(value.accessToken, ""),
+      privacyOnboardingRequired: value.privacyOnboardingRequired === true,
     };
   }
 
   if (value.role === "doctor" || value.role === "care") {
     const titleFallback = value.role === "doctor" ? "Doctor" : "Care staff";
+
     return {
       role: value.role,
       id: cleanText(value.id, ""),
@@ -67,11 +83,15 @@ const normalizeSession = (value: any): Session | null => {
       email: cleanText(value.email, ""),
       title: cleanText(value.title, titleFallback),
       accessToken: cleanText(value.accessToken, ""),
-      verificationStatus: (cleanText(value.verificationStatus, "") || undefined) as
-        | DoctorVerificationStatus
-        | undefined,
+      verificationStatus: (
+        cleanText(value.verificationStatus, "") || undefined
+      ) as DoctorVerificationStatus | undefined,
       licenseNumber: cleanText(value.licenseNumber, ""),
-      verificationRejectionReason: cleanText(value.verificationRejectionReason, ""),
+      verificationRejectionReason: cleanText(
+        value.verificationRejectionReason,
+        ""
+      ),
+      approvalWelcomePending: value.approvalWelcomePending === true,
     };
   }
 
@@ -81,15 +101,20 @@ const normalizeSession = (value: any): Session | null => {
 type SessionContextType = {
   session: Session | null;
   ready: boolean;
+
   enterAsPatient: (opts?: {
     id?: string;
     name?: string;
     email?: string;
     phone?: string;
     accessToken?: string;
+    privacyOnboardingRequired?: boolean;
   }) => void;
+
   enterAsProvider: (identity: ProviderIdentity) => void;
+  completePrivacyOnboarding: () => void;
   switchAccount: () => void;
+  dismissApprovalWelcome: () => void;
 };
 
 const STORAGE_KEY = "cuure_session_v1";
@@ -104,11 +129,14 @@ const readStored = async (): Promise<Session | null> => {
           ? localStorage.getItem(STORAGE_KEY)
           : null
         : await SecureStore.getItemAsync(STORAGE_KEY);
+
     if (!raw) return null;
+
     return normalizeSession(JSON.parse(raw));
   } catch {
     /* ignore */
   }
+
   return null;
 };
 
@@ -116,13 +144,21 @@ const writeStored = async (session: Session | null) => {
   try {
     if (Platform.OS === "web") {
       if (typeof localStorage === "undefined") return;
-      if (!session) localStorage.removeItem(STORAGE_KEY);
-      else localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+
+      if (!session) {
+        localStorage.removeItem(STORAGE_KEY);
+      } else {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+      }
+
       return;
     }
 
-    if (!session) await SecureStore.deleteItemAsync(STORAGE_KEY);
-    else await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(session));
+    if (!session) {
+      await SecureStore.deleteItemAsync(STORAGE_KEY);
+    } else {
+      await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(session));
+    }
   } catch {
     /* ignore */
   }
@@ -134,8 +170,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+
     readStored().then((stored) => {
       if (cancelled) return;
+
       // Bookings require a JWT; drop stale local-only patient sessions.
       if (stored && !stored.accessToken) {
         void writeStored(null);
@@ -143,47 +181,71 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else {
         setSession(stored);
       }
+
       setReady(true);
     });
+
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const enterAsPatient = useCallback((opts?: {
-    id?: string;
-    name?: string;
-    email?: string;
-    phone?: string;
-    accessToken?: string;
-  }) => {
-    const accessToken = cleanText(opts?.accessToken, "");
-    if (!accessToken) {
-      // Never enter patient mode without a backend token — upcoming bookings won't load.
-      void writeStored(null);
-      setSession(null);
-      return;
-    }
-    const next: Session = {
-      role: "patient",
-      id: cleanText(opts?.id, ""),
-      name: cleanText(opts?.name, "Cuure Member"),
-      email: cleanText(opts?.email, ""),
-      phone: cleanText(opts?.phone, ""),
-      accessToken,
-    };
-    void writeStored(next);
-    setSession(next);
-  }, []);
+  const enterAsPatient = useCallback(
+    (opts?: {
+      id?: string;
+      name?: string;
+      email?: string;
+      phone?: string;
+      accessToken?: string;
+      privacyOnboardingRequired?: boolean;
+    }) => {
+      const accessToken = cleanText(opts?.accessToken, "");
+
+      if (!accessToken) {
+        // Never enter patient mode without a backend token.
+        void writeStored(null);
+        setSession(null);
+        return;
+      }
+
+      const next: Session = {
+        role: "patient",
+        id: cleanText(opts?.id, ""),
+        name: cleanText(opts?.name, "Cuure Member"),
+        email: cleanText(opts?.email, ""),
+        phone: cleanText(opts?.phone, ""),
+        accessToken,
+        privacyOnboardingRequired: opts?.privacyOnboardingRequired === true,
+      };
+
+      void writeStored(next);
+      setSession(next);
+    },
+    []
+  );
 
   const enterAsProvider = useCallback((identity: ProviderIdentity) => {
     const titleFallback = identity.role === "doctor" ? "Doctor" : "Care staff";
+
     setSession((prev) => {
-      // Responses that don't carry a token (e.g. profile update) keep the current one.
-      const carriedToken =
-        prev && prev.role !== "patient" && prev.id === cleanText(identity.id, "")
-          ? prev.accessToken
-          : "";
+      const sameProvider =
+        prev &&
+        prev.role !== "patient" &&
+        prev.id === cleanText(identity.id, "");
+
+      // Preserve the existing token when the API response does not include one.
+      const carriedToken = sameProvider ? prev.accessToken : "";
+
+      const previousStatus = sameProvider
+        ? prev.verificationStatus
+        : undefined;
+
+      // Detect a transition from a known non-approved status to approved.
+      const justApproved =
+        previousStatus !== undefined &&
+        previousStatus !== "approved" &&
+        identity.verification_status === "approved";
+
       const next: Session = {
         role: identity.role,
         id: cleanText(identity.id, ""),
@@ -194,7 +256,41 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         verificationStatus: identity.verification_status,
         licenseNumber: identity.license_number,
         verificationRejectionReason: identity.verification_rejection_reason,
+        approvalWelcomePending: justApproved
+          ? true
+          : sameProvider
+            ? prev.approvalWelcomePending === true
+            : false,
       };
+
+      void writeStored(next);
+      return next;
+    });
+  }, []);
+
+  const dismissApprovalWelcome = useCallback(() => {
+    setSession((prev) => {
+      if (!prev || prev.role === "patient") return prev;
+
+      const next = {
+        ...prev,
+        approvalWelcomePending: false,
+      };
+
+      void writeStored(next);
+      return next;
+    });
+  }, []);
+
+  const completePrivacyOnboarding = useCallback(() => {
+    setSession((prev) => {
+      if (!prev || prev.role !== "patient") return prev;
+
+      const next: Session = {
+        ...prev,
+        privacyOnboardingRequired: false,
+      };
+
       void writeStored(next);
       return next;
     });
@@ -203,18 +299,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const switchAccount = useCallback(() => {
     void writeStored(null);
     setSession(null);
+    void clearNativeGoogleSession();
   }, []);
 
   const value = useMemo(
-    () => ({ session, ready, enterAsPatient, enterAsProvider, switchAccount }),
-    [session, ready, enterAsPatient, enterAsProvider, switchAccount]
+    () => ({
+      session,
+      ready,
+      enterAsPatient,
+      enterAsProvider,
+      completePrivacyOnboarding,
+      switchAccount,
+      dismissApprovalWelcome,
+    }),
+    [
+      session,
+      ready,
+      enterAsPatient,
+      enterAsProvider,
+      completePrivacyOnboarding,
+      switchAccount,
+      dismissApprovalWelcome,
+    ]
   );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>
+      {children}
+    </SessionContext.Provider>
+  );
 }
 
 export function useSession() {
   const ctx = useContext(SessionContext);
-  if (!ctx) throw new Error("useSession must be used within SessionProvider");
+
+  if (!ctx) {
+    throw new Error("useSession must be used within SessionProvider");
+  }
+
   return ctx;
 }

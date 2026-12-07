@@ -1,5 +1,20 @@
 import { useMemo, useState } from "react";
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography, useMediaQuery, useTheme } from "@mui/material";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+  useMediaQuery,
+  useTheme,
+} from "@mui/material";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
@@ -20,6 +35,11 @@ export default function CareTeamPage() {
   const [roleFilter, setRoleFilter] = useState("All");
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [rejectingNurseId, setRejectingNurseId] = useState<string | null>(null);
+const [rejectionReason, setRejectionReason] = useState("");
+const [reviewLoading, setReviewLoading] = useState(false);
+const [documentLoading, setDocumentLoading] = useState(false);
+const [actionError, setActionError] = useState("");
   const activeViewMode = isCompact && viewMode === "table" ? "grid" : viewMode;
 
   const { data, loading, error, reload } = useAdminQuery(() => adminApi.getNurses(), []);
@@ -36,7 +56,65 @@ export default function CareTeamPage() {
     });
   }, [nurses, query, roleFilter]);
 
+  const handleViewCertificate = async (nurseId: string) => {
+  try {
+    setDocumentLoading(true);
+    setActionError("");
+    await adminApi.openNurseCertificate(nurseId);
+  } catch (error) {
+    setActionError(
+      error instanceof Error
+        ? error.message
+        : "Unable to open certificate.",
+    );
+  } finally {
+    setDocumentLoading(false);
+  }
+};
   const selected = nurses.find((nurse) => nurse.id === selectedId) ?? null;
+  const handleApprove = async (nurseId: string) => {
+  try {
+    setReviewLoading(true);
+    setActionError("");
+
+    await adminApi.reviewNurseVerification(nurseId, "approve");
+    await reload();
+  } catch (error) {
+    setActionError(
+      error instanceof Error ? error.message : "Unable to approve provider."
+    );
+  } finally {
+    setReviewLoading(false);
+  }
+};
+
+const handleReject = async () => {
+  if (!rejectingNurseId || !rejectionReason.trim()) {
+    setActionError("Please enter a rejection reason.");
+    return;
+  }
+
+  try {
+    setReviewLoading(true);
+    setActionError("");
+
+    await adminApi.reviewNurseVerification(
+      rejectingNurseId,
+      "reject",
+      rejectionReason.trim()
+    );
+
+    setRejectingNurseId(null);
+    setRejectionReason("");
+    await reload();
+  } catch (error) {
+    setActionError(
+      error instanceof Error ? error.message : "Unable to reject provider."
+    );
+  } finally {
+    setReviewLoading(false);
+  }
+};
 
   const columns: GridColDef<AdminNurse>[] = [
     { field: "name", headerName: "Provider", minWidth: 170, flex: 1 },
@@ -45,6 +123,24 @@ export default function CareTeamPage() {
     { field: "clinic", headerName: "Clinic", minWidth: 150, flex: 0.8 },
     { field: "bookings_total", headerName: "Bookings", minWidth: 110 },
     { field: "bookings_completed", headerName: "Completed", minWidth: 110 },
+    {
+  field: "verification_status",
+  headerName: "Verification",
+  minWidth: 130,
+  renderCell: (params) => (
+    <Chip
+      size="small"
+      label={params.row.verification_status}
+      color={
+        params.row.verification_status === "approved"
+          ? "success"
+          : params.row.verification_status === "rejected"
+          ? "error"
+          : "warning"
+      }
+    />
+  ),
+},
     {
       field: "actions",
       headerName: "Actions",
@@ -60,6 +156,11 @@ export default function CareTeamPage() {
 
   return (
     <Stack spacing={3}>
+      {actionError && !rejectingNurseId && (
+  <Alert severity="error" onClose={() => setActionError("")}>
+    {actionError}
+  </Alert>
+)}
       <PageHeader
         title="Nurses & Caretakers"
         eyebrow="Care Operations"
@@ -140,6 +241,131 @@ export default function CareTeamPage() {
                     <Typography><strong>Fee:</strong> ₹{selected.fee}</Typography>
                   </Stack>
                 </SectionCard>
+                <SectionCard title="Verification review">
+  <Stack spacing={2}>
+    <Typography>
+      <strong>Status:</strong>{" "}
+      <Chip
+        size="small"
+        label={selected.verification_status}
+        color={
+          selected.verification_status === "approved"
+            ? "success"
+            : selected.verification_status === "rejected"
+            ? "error"
+            : "warning"
+        }
+      />
+    </Typography>
+
+    <Typography>
+      <strong>Qualification:</strong> {selected.qualification || "—"}
+    </Typography>
+    {selected.certificate_image && (
+  <Button
+    variant="outlined"
+    color="primary"
+    disabled={documentLoading}
+    onClick={() => handleViewCertificate(selected.id)}
+  >
+    {documentLoading ? "Opening..." : "View Certificate"}
+  </Button>
+)}
+
+    <Typography>
+      <strong>Submitted:</strong>{" "}
+      {selected.verification_submitted_at || "—"}
+    </Typography>
+
+    {selected.verification_rejection_reason && (
+      <Typography>
+        <strong>Rejection reason:</strong>{" "}
+        {selected.verification_rejection_reason}
+      </Typography>
+    )}
+
+    {selected.verification_status !== "approved" && (
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+        <Button
+          variant="contained"
+          color="success"
+          disabled={reviewLoading}
+          onClick={() => handleApprove(selected.id)}
+        >
+          Approve
+        </Button>
+
+        <Button
+          variant="outlined"
+          color="error"
+          disabled={reviewLoading}
+          onClick={() => {
+            setActionError("");
+            setRejectingNurseId(selected.id);
+          }}
+        >
+          Reject
+        </Button>
+        <Dialog
+  open={!!rejectingNurseId}
+  onClose={() => {
+    if (!reviewLoading) {
+      setRejectingNurseId(null);
+      setRejectionReason("");
+      setActionError("");
+    }
+  }}
+  fullWidth
+  maxWidth="sm"
+>
+  <DialogTitle>Reject Nurse / Caretaker</DialogTitle>
+
+  <DialogContent>
+    <Stack spacing={2} mt={1}>
+      <Typography variant="body2" color="text.secondary">
+        Please provide a reason for rejecting this provider's verification.
+      </Typography>
+
+      <TextField
+        label="Rejection reason"
+        multiline
+        rows={4}
+        fullWidth
+        required
+        value={rejectionReason}
+        onChange={(e) => setRejectionReason(e.target.value)}
+      />
+
+      {actionError && <Alert severity="error">{actionError}</Alert>}
+    </Stack>
+  </DialogContent>
+
+  <DialogActions sx={{ px: 3, pb: 2 }}>
+    <Button
+      disabled={reviewLoading}
+      onClick={() => {
+        setRejectingNurseId(null);
+        setRejectionReason("");
+        setActionError("");
+      }}
+    >
+      Cancel
+    </Button>
+
+    <Button
+      color="error"
+      variant="contained"
+      disabled={reviewLoading || !rejectionReason.trim()}
+      onClick={handleReject}
+    >
+      Confirm Rejection
+    </Button>
+  </DialogActions>
+</Dialog>
+      </Stack>
+    )}
+  </Stack>
+</SectionCard>
               </Box>
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 3 }}>

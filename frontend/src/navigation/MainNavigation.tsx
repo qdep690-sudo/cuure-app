@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import HomeStackNavigator from "./HomeStackNavigator";
 import DoctorStackNavigator from "./DoctorStackNavigator";
 import NurseStackNavigator from "./NurseStackNavigator";
+import ServicesScreen from "../screens/ServicesScreen";
 import ProfileScreen from "../screens/ProfileScreen";
 import { useResponsive } from "../styles/responsive";
 import { colors } from "../styles/colors";
@@ -21,6 +22,7 @@ const TAB_CONFIG: Record<string, { active: IconName; inactive: IconName; label: 
   Home: { active: "home", inactive: "home-outline", label: "Home" },
   Doctor: { active: "stethoscope", inactive: "stethoscope", label: "Doctors" },
   Care: { active: "hand-heart", inactive: "hand-heart-outline", label: "Care" },
+  Services: { active: "room-service", inactive: "room-service-outline", label: "Services" },
   Profile: { active: "account", inactive: "account-outline", label: "Profile" },
 };
 
@@ -127,7 +129,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   barDesktop: {
-    maxWidth: 560,
+    maxWidth: 620,
     alignSelf: "center",
   },
   item: {
@@ -163,6 +165,7 @@ const MainNavigation = () => {
       <Tab.Screen name="Home" component={HomeStackNavigator} />
       <Tab.Screen name="Doctor" component={DoctorStackNavigator} />
       <Tab.Screen name="Care" component={NurseStackNavigator} />
+      <Tab.Screen name="Services" component={ServicesScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );

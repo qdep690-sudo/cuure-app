@@ -18,6 +18,7 @@ import IconBubble from "./IconBubble";
 export type HamburgerMenuItemId =
   | "patient"
   | "doctor"
+  | "services"
   | "payment"
   | "nursing"
   | "records"
@@ -40,6 +41,7 @@ type MenuRow = {
 const PRIMARY_ROWS: MenuRow[] = [
   { id: "patient", label: "Patient home", hint: "Book care & browse", icon: "home-heart" },
   { id: "doctor", label: "Doctors", hint: "Find specialists", icon: "stethoscope" },
+  { id: "services", label: "Services", hint: "Explore healthcare services", icon: "room-service-outline" },
   { id: "payment", label: "Payments", hint: "Bills & receipts", icon: "credit-card-outline" },
   { id: "nursing", label: "Nursing", hint: "At-home support", icon: "hand-heart-outline" },
 ];

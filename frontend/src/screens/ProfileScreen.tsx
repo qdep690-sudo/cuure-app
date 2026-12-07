@@ -32,7 +32,7 @@ type MenuRow = {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
   label: string;
   hint: string;
-  action: "doctors" | "reports" | "home" | "alert" | "appointments" | "support" | "profile";
+  action: "doctors" | "reports" | "home" | "alert" | "appointments" | "support" | "profile" | "privacy";
   alertTitle?: string;
   alertBody?: string;
   alertIcon?: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -107,6 +107,13 @@ const ACCOUNT_ROWS: MenuRow[] = [
     hint: "FAQs and WhatsApp help",
     action: "support",
   },
+  {
+    id: "privacy",
+    icon: "shield-lock-outline",
+    label: "Privacy & data",
+    hint: "Consent, access, correction & deletion",
+    action: "privacy",
+  },
 ];
 
 const ProfileScreen = () => {
@@ -153,7 +160,7 @@ const ProfileScreen = () => {
           const [doctorRows, nurseRows, reportRows] = await Promise.all([
             getPatientBookings(patientToken),
             getNurseBookings(patientToken).catch(() => []),
-            prescriptionApi.getAll(patientPhoneId ? { phone: patientPhoneId } : undefined).catch(() => []),
+            prescriptionApi.getAll(patientToken || undefined).catch(() => []),
           ]);
           if (cancelled) return;
           const today = todayKey();
@@ -201,6 +208,9 @@ const ProfileScreen = () => {
         break;
       case "support":
         setSupportVisible(true);
+        break;
+      case "privacy":
+        navigation.navigate("Home", { screen: "PrivacySettings" });
         break;
       case "alert":
         setInfo({

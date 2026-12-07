@@ -125,6 +125,34 @@ def get_current_admin(request: Request) -> CurrentProvider:
     return CurrentProvider(id=str(payload["sub"]), role=ADMIN_ROLE)
 
 
+def get_current_patient(
+    current: CurrentProvider = Depends(get_current_provider),
+    db: Session = Depends(get_db),
+) -> CurrentProvider:
+    """Require an authenticated patient account."""
+    if current.role != PATIENT_ROLE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Patient account required",
+        )
+    patient = db.query(Patient).filter(Patient.id == int(current.id)).first()
+    if patient and patient.privacy_onboarding_required:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Complete the privacy notice and consent setup before using patient services",
+        )
+    return current
+
+
+def get_current_patient_for_privacy(
+    current: CurrentProvider = Depends(get_current_provider),
+) -> CurrentProvider:
+    """Authenticated patient dependency used only for privacy onboarding."""
+    if current.role != PATIENT_ROLE:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Patient account required")
+    return current
+
+
 def get_optional_current_admin(request: Request) -> Optional[CurrentProvider]:
     """Best-effort admin auth for endpoints that also support non-admin access flows."""
     token = _bearer_token(request)

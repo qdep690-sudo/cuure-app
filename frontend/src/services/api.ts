@@ -122,10 +122,7 @@ export interface Prescription {
   documents: ApiDocument[];
 }
 
-type PatientIdentityClaim = {
-  phone?: string;
-  email?: string;
-};
+type AuthConfig = { headers: { Authorization: string } };
 
 export const doctorApi = {
   getAll: async (): Promise<Doctor[]> => {
@@ -166,14 +163,14 @@ export const patientApi = {
 };
 
 export const prescriptionApi = {
-  getAll: async (identity?: PatientIdentityClaim): Promise<Prescription[]> => {
+  getAll: async (accessToken?: string): Promise<Prescription[]> => {
     logger.info("prescriptions", "Fetching prescriptions");
-    const params: Record<string, string> = {};
-    if (identity?.phone) params.phone = identity.phone;
-    if (identity?.email) params.email = identity.email;
     try {
       // Trailing slash matches FastAPI route /api/prescriptions/
-      const { data } = await api.get("/prescriptions/", { params });
+      const { data } = await api.get(
+        "/prescriptions/",
+        accessToken ? ({ headers: { Authorization: `Bearer ${accessToken}` } } as AuthConfig) : undefined
+      );
       logger.info("prescriptions", `Loaded ${Array.isArray(data) ? data.length : 0} prescriptions`);
       return Array.isArray(data) ? data : [];
     } catch (err: any) {
@@ -183,20 +180,51 @@ export const prescriptionApi = {
     }
   },
 
-  getByPatient: async (patientId: number) => {
+  getByPatient: async (patientId: number, accessToken?: string) => {
     logger.info("prescriptions", `Fetching for patient ${patientId}`);
-    const { data } = await api.get(`/prescriptions/patient/${patientId}`);
+    const { data } = await api.get(`/prescriptions/patient/${patientId}`, accessToken ? ({ headers: { Authorization: `Bearer ${accessToken}` } } as AuthConfig) : undefined);
     return data;
   },
 };
 
 export const documentApi = {
-  getByPrescription: async (prescriptionId: number, identity?: PatientIdentityClaim) => {
+  getByPrescription: async (prescriptionId: number, accessToken?: string) => {
     logger.info("documents", `Fetching for prescription ${prescriptionId}`);
-    const params: Record<string, string> = {};
-    if (identity?.phone) params.phone = identity.phone;
-    if (identity?.email) params.email = identity.email;
-    const { data } = await api.get(`/documents/prescription/${prescriptionId}`, { params });
+    const { data } = await api.get(`/documents/prescription/${prescriptionId}`, accessToken ? ({ headers: { Authorization: `Bearer ${accessToken}` } } as AuthConfig) : undefined);
     return data;
   },
+};
+
+export type Consent = {
+  id: number;
+  purpose: string;
+  version: string;
+  granted: boolean;
+  granted_at?: string;
+  withdrawn_at?: string;
+};
+
+export type PrivacyRequest = {
+  id: number;
+  request_type: "access" | "correction" | "deletion";
+  status: string;
+  description: string;
+  requested_changes: string;
+  retention_summary: string;
+  admin_note: string;
+  created_at: string;
+  updated_at: string;
+  completed_at?: string;
+};
+
+export const privacyApi = {
+  notice: async () => (await api.get("/privacy/notice")).data,
+  consents: async (accessToken: string): Promise<Consent[]> =>
+    (await api.get("/privacy/consents", { headers: { Authorization: `Bearer ${accessToken}` } })).data,
+  updateConsent: async (accessToken: string, purpose: string, version: string, granted: boolean): Promise<Consent> =>
+    (await api.post("/privacy/consents", { purpose, version, granted }, { headers: { Authorization: `Bearer ${accessToken}` } })).data,
+  requests: async (accessToken: string): Promise<PrivacyRequest[]> =>
+    (await api.get("/privacy/requests", { headers: { Authorization: `Bearer ${accessToken}` } })).data,
+  createRequest: async (accessToken: string, request_type: PrivacyRequest["request_type"], description = "", requested_changes = ""): Promise<PrivacyRequest> =>
+    (await api.post("/privacy/requests", { request_type, description, requested_changes }, { headers: { Authorization: `Bearer ${accessToken}` } })).data,
 };

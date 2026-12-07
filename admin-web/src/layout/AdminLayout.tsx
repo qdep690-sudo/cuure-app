@@ -33,6 +33,7 @@ import {
   RateReview,
   ReceiptLong,
   SpaceDashboard,
+  PrivacyTip,
 } from "@mui/icons-material";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../state/AuthContext";
@@ -50,6 +51,7 @@ const navItems = [
   { label: "Reviews", path: "/reviews", icon: <RateReview /> },
   { label: "Reports", path: "/reports", icon: <ReceiptLong /> },
   { label: "Admin", path: "/admin", icon: <AdminPanelSettings /> },
+  { label: "Privacy Management", path: "/privacy", icon: <PrivacyTip /> },
 ];
 
 export default function AdminLayout() {

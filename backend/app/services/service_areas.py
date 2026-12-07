@@ -75,14 +75,54 @@ def serialize_service_areas(area_ids: Optional[list[str]]) -> str:
     return json.dumps(valid_ids)
 
 
-def deserialize_service_areas(raw: Optional[str]) -> list[str]:
-    """Deserialize JSON string back to list of area ids."""
-    if not raw or not raw.strip():
+def deserialize_service_areas(raw: Optional[str | list[str]]) -> list[str]:
+    """Deserialize stored JSON or multipart values back to area ids."""
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
         return []
+    if isinstance(raw, list):
+        values = raw
+        if len(values) == 1 and values[0].lstrip().startswith("["):
+            raw = values[0]
+        else:
+            return [value.strip() for value in values if value.strip()]
     try:
-        return json.loads(raw)
-    except (json.JSONDecodeError, ValueError):
+        parsed = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
         return []
+    if not isinstance(parsed, list) or not all(isinstance(value, str) for value in parsed):
+        return []
+    return [value.strip() for value in parsed if value.strip()]
+
+
+def parse_service_area_input(raw: Optional[str | list[str]]) -> list[str]:
+    """Parse multipart values while rejecting malformed input instead of hiding it."""
+    if raw is None:
+        return []
+    if isinstance(raw, list):
+        if not raw:
+            return []
+        if len(raw) == 1 and raw[0].lstrip().startswith("["):
+            return _parse_json_service_areas(raw[0])
+        values = []
+        for item in raw:
+            values.extend(parse_service_area_input(item))
+        return values
+    value = raw.strip()
+    if not value:
+        return []
+    if value.startswith("["):
+        return _parse_json_service_areas(value)
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def _parse_json_service_areas(value: str) -> list[str]:
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Service areas must be a JSON array or comma-separated IDs.") from exc
+    if not isinstance(parsed, list) or not all(isinstance(item, str) for item in parsed):
+        raise ValueError("Service areas must be a JSON array of IDs.")
+    return [item.strip() for item in parsed if item.strip()]
 
 
 def validate_service_areas(area_ids: Optional[list[str]]) -> tuple[bool, str]:

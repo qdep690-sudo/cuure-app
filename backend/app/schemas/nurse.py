@@ -16,7 +16,6 @@ class NurseOut(BaseModel):
     available_to: Optional[time] = None
     recommendation: Optional[int] = 0
     photo: Optional[str] = None
-    certificate_image: Optional[str] = None
     about: Optional[str] = None
     experience: dict
 

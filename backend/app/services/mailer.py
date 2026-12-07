@@ -119,17 +119,17 @@ def _send_email(
     msg.set_content(text_body)
     msg.add_alternative(html_body, subtype="html")
 
-    logger.info("Sending email to=%s subject=%s", to_email, subject)
+    logger.info("Sending notification email")
     try:
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20) as server:
             if settings.SMTP_USE_TLS:
                 server.starttls()
             server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
             server.send_message(msg)
-        logger.info("Confirmation email sent to %s", to_email)
+        logger.info("Notification email sent")
         return True
     except Exception:
-        logger.exception("Failed to send email to %s", to_email)
+        logger.exception("Notification email delivery failed")
         return False
 
 
@@ -143,13 +143,7 @@ def send_booking_confirmation_emails(
     slot: str,
     mode: str,
 ) -> None:
-    logger.info(
-        "Confirmation emails started patient=%s doctor=%s date=%s slot=%s",
-        patient_email,
-        doctor_email or "(none)",
-        date,
-        slot,
-    )
+    logger.info("Confirmation email delivery started")
     subject = f"Booking confirmed — {date} · {slot}"
 
     patient_text = (
@@ -191,8 +185,4 @@ def send_booking_confirmation_emails(
       else False
     )
 
-    logger.info(
-        "Confirmation emails finished (patient=%s, doctor=%s)",
-        "sent" if patient_ok else "failed/skipped",
-        "sent" if doctor_ok else "failed/skipped",
-    )
+    logger.info("Confirmation email delivery finished")

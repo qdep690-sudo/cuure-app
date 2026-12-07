@@ -61,11 +61,15 @@ export function newPlacesSessionToken(): string {
 
 async function googleFetch(url: string, init: RequestInit): Promise<any> {
   let res: Response;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
   try {
-    res = await fetch(url, init);
+    res = await fetch(url, { ...init, signal: controller.signal });
   } catch (e: any) {
     logger.error(TAG, `Network error: ${e?.message ?? e}`);
     throw new GooglePlacesError("Network error. Check your connection and try again.", "network");
+  } finally {
+    clearTimeout(timeout);
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {

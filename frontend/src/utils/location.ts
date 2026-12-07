@@ -38,11 +38,17 @@ export function geoPointFromPlace(place: ResolvedPlace, source: GeoPoint["source
 
 /** Fallback reverse geocoder (OpenStreetMap Nominatim) used if Google Geocoding fails. */
 async function reverseGeocodeOsm(lat: number, lng: number): Promise<GeoPoint | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const response = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
-      { headers: { "Accept-Language": "en" } }
+      {
+        headers: { "Accept-Language": "en", "User-Agent": "CuureHealth/1.0 location lookup" },
+        signal: controller.signal,
+      }
     );
+    if (!response.ok) return null;
     const data = await response.json();
     const address = data.address || {};
     const locality = address.suburb || address.neighbourhood || address.village;
@@ -62,6 +68,8 @@ async function reverseGeocodeOsm(lat: number, lng: number): Promise<GeoPoint | n
   } catch (error: any) {
     logger.warn(TAG, `OSM reverse geocode failed: ${error?.message ?? error}`);
     return null;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -113,6 +121,15 @@ const LOW_ACCURACY_WARN_METERS = 5000;
 /** Ask for GPS permission, read coordinates and reverse geocode them (web + Android). */
 export async function requestCurrentLocation(timeoutMs = 15000): Promise<LocationPermissionResult> {
   try {
+    const servicesEnabled = await Location.hasServicesEnabledAsync();
+    if (!servicesEnabled) {
+      return {
+        ok: false,
+        reason: "unavailable",
+        message: "Location services are off. Turn on GPS or search for your area.",
+      };
+    }
+
     const perm = await Location.requestForegroundPermissionsAsync();
     if (perm.status !== "granted") {
       logger.warn(TAG, `GPS permission ${perm.status}`);

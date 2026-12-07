@@ -32,6 +32,8 @@ from app.models import doctor_slot as _doctor_slot_model  # noqa: E402,F401
 
 @pytest.fixture()
 def client(monkeypatch):
+    monkeypatch.setattr(settings, "DEBUG", True, raising=False)
+    monkeypatch.setattr(settings, "DOCUMENT_SCANNER_MODE", "synthetic_test", raising=False)
     monkeypatch.setattr(
         settings,
         "SUSHMITHA_ADMIN_PASSWORD",
@@ -170,7 +172,7 @@ def test_submit_then_pending_blocks_until_admin_approves(client: TestClient):
     assert submitted.status_code == 200, submitted.text
     assert submitted.json()["verification_status"] == "pending"
     assert submitted.json()["license_number"] == "KMC 12345"
-    assert submitted.json()["license_document_url"].startswith("/uploads/licenses/")
+    assert submitted.json()["license_document_url"].startswith("/api/admin/doctors/")
 
     blocked = client.get(
         f"/api/bookings/doctor/{doctor['id']}",
@@ -217,6 +219,7 @@ def test_reject_keeps_doctor_blocked_and_allows_resubmit(client: TestClient):
     )
     assert rejected.status_code == 200
     assert rejected.json()["verification_status"] == "rejected"
+    assert rejected.json()["verification_rejection_reason"] == "Unreadable document"
 
     blocked = client.get(
         f"/api/bookings/doctor/{doctor['id']}",
@@ -229,6 +232,34 @@ def test_reject_keeps_doctor_blocked_and_allows_resubmit(client: TestClient):
     assert again.json()["verification_status"] == "pending"
     assert again.json()["license_number"] == "KMC 99999"
 
+
+def test_doctor_rejection_requires_reason(client: TestClient):
+    doctor = register_unverified(client)
+    assert submit_verification(client, doctor["access_token"]).status_code == 200
+    token = admin_token(client)
+
+    rejected = client.post(
+        f"/api/admin/doctors/{doctor['id']}/verification",
+        json={"action": "reject", "reason": "  "},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert rejected.status_code == 400
+    assert rejected.json()["detail"] == "A rejection reason is required"
+
+
+def test_admin_can_download_synthetic_scanned_license(client: TestClient):
+    doctor = register_unverified(client)
+    submitted = submit_verification(client, doctor["access_token"])
+    assert submitted.status_code == 200, submitted.text
+
+    admin = admin_token(client)
+    response = client.get(
+        f"/api/admin/doctors/{doctor['id']}/license-document",
+        headers={"Authorization": "Bearer " + admin},
+    )
+
+    assert response.status_code == 200, response.text
 
 def test_seeded_approved_doctor_stays_bookable(client: TestClient):
     patient_token = create_access_token("1", "patient")

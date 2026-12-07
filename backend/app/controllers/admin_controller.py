@@ -4,13 +4,12 @@ There is no separate admin database: every endpoint here queries the same
 doctors / nurses / appointment_requests / nurse_bookings tables used by the
 patient-facing and provider-facing apps.
 """
-
+import mimetypes
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import FileResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -184,11 +183,21 @@ def review_doctor_verification(
                 status_code=400,
                 detail="Cannot approve a doctor who has not submitted a license document",
             )
+        if doctor.license_document_scan_status != "approved":
+            raise HTTPException(status_code=409, detail="License document must pass malware scanning before approval")
+        if doctor.license_document_storage_key.startswith("quarantine/"):
+            doctor.license_document_storage_key = promote_to_approved(doctor.license_document_storage_key)
         doctor.verification_status = VERIFICATION_APPROVED
         doctor.verification_rejection_reason = ""
     else:
+        reason = (payload.reason or "").strip()
+        if not reason:
+            raise HTTPException(
+                status_code=400,
+                detail="A rejection reason is required",
+            )
         doctor.verification_status = VERIFICATION_REJECTED
-        doctor.verification_rejection_reason = (payload.reason or "").strip()
+        doctor.verification_rejection_reason = reason
     doctor.verification_reviewed_at = datetime.now(timezone.utc).isoformat()
     db.commit()
     db.refresh(doctor)
@@ -221,27 +230,49 @@ def download_doctor_license_document(
     db: Session = Depends(get_db),
     _admin: CurrentProvider = Depends(get_current_admin),
 ):
-    from app.core.doctor_verification import LICENSE_DIR, UPLOADS_DIR
+    from app.core.doctor_verification import UPLOADS_DIR
+    from app.core.medical_storage import approved_response, promote_to_approved
 
     doctor = db.query(Doctor).filter(Doctor.id == doctor_id).first()
     if not doctor or not (doctor.license_document_url or "").strip():
         raise HTTPException(status_code=404, detail="License document not found")
 
-    relative = doctor.license_document_url.strip().lstrip("/")
-    if relative.startswith("uploads/"):
-        dest = UPLOADS_DIR / relative[len("uploads/") :]
-    else:
-        dest = LICENSE_DIR / Path(relative).name
-    dest = dest.resolve()
-    uploads_root = UPLOADS_DIR.resolve()
-    if uploads_root not in dest.parents and dest != uploads_root:
+    if doctor.license_document_scan_status != "approved" or not doctor.license_document_storage_key.startswith("approved/"):
+        raise HTTPException(status_code=404, detail="License document is not available")
+    try:
+        dest = doctor.license_document_storage_key
+    except HTTPException:
         raise HTTPException(status_code=404, detail="License document not found")
-    if not dest.is_file():
-        raise HTTPException(status_code=404, detail="License document not found")
-    return FileResponse(
-        path=str(dest),
-        filename=doctor.license_document_name or dest.name,
-        media_type="application/octet-stream",
+    return approved_response(
+        dest,
+        filename=doctor.license_document_name or dest.rsplit("/", 1)[-1],
+        media_type=mimetypes.guess_type(doctor.license_document_name or dest)[0] or "application/octet-stream",
+    )
+@router.get("/nurses/{nurse_id}/certificate")
+def download_nurse_certificate(
+    nurse_id: str,
+    db: Session = Depends(get_db),
+    _admin: CurrentProvider = Depends(get_current_admin),
+):
+    from app.core.medical_storage import approved_response, promote_to_approved
+
+    nurse = db.query(Nurse).filter(Nurse.id == nurse_id).first()
+
+    if not nurse or not (nurse.certificate_image or "").strip():
+        raise HTTPException(
+            status_code=404,
+            detail="Nurse certificate not found",
+        )
+
+    if nurse.certificate_scan_status != "approved" or not nurse.certificate_storage_key.startswith("approved/"):
+        raise HTTPException(
+            status_code=404,
+            detail="Nurse certificate is not available",
+        )
+    return approved_response(
+        nurse.certificate_storage_key,
+        nurse.certificate_image.split("/")[-1],
+        mimetypes.guess_type(nurse.certificate_image)[0] or "application/octet-stream",
     )
 
 
@@ -251,17 +282,20 @@ def list_nurses(
     _admin: CurrentProvider = Depends(get_current_admin),
 ):
     rows = db.query(Nurse).order_by(Nurse.name.asc()).all()
+
     completed_counts = dict(
         db.query(NurseBooking.nurse_id, func.count(NurseBooking.id))
         .filter(NurseBooking.status == "completed")
         .group_by(NurseBooking.nurse_id)
         .all()
     )
+
     total_counts = dict(
         db.query(NurseBooking.nurse_id, func.count(NurseBooking.id))
         .group_by(NurseBooking.nurse_id)
         .all()
     )
+
     return [
         AdminNurseOut(
             id=n.id,
@@ -277,9 +311,104 @@ def list_nurses(
             available_to=n.available_to,
             bookings_completed=completed_counts.get(n.id, 0),
             bookings_total=total_counts.get(n.id, 0),
+            qualification=n.qualification or "",
+            certificate_image=n.certificate_image or "",
+            about=n.about or "",
+            verification_status=(n.verification_status or "pending").strip().lower(),
+            verification_submitted_at=n.verification_submitted_at or "",
+            verification_reviewed_at=n.verification_reviewed_at or "",
+            verification_rejection_reason=n.verification_rejection_reason or "",
         )
         for n in rows
     ]
+
+
+@router.post(
+    "/nurses/{nurse_id}/verification",
+    response_model=AdminNurseOut,
+)
+def review_nurse_verification(
+    nurse_id: str,
+    payload: AdminDoctorVerificationAction,
+    db: Session = Depends(get_db),
+    _admin=Depends(get_current_admin),
+):
+    action = (payload.action or "").strip().lower()
+
+    if action not in {"approve", "reject", "approved", "rejected"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Action must be approve or reject",
+        )
+
+    nurse = db.query(Nurse).filter(Nurse.id == nurse_id).first()
+
+    if not nurse:
+        raise HTTPException(status_code=404, detail="Nurse not found")
+
+    approved = action in {"approve", "approved"}
+    reason = (payload.reason or "").strip()
+
+    if approved:
+        if nurse.certificate_scan_status != "approved":
+            raise HTTPException(status_code=409, detail="Certificate must pass malware scanning before approval")
+        if nurse.certificate_storage_key.startswith("quarantine/"):
+            nurse.certificate_storage_key = promote_to_approved(nurse.certificate_storage_key)
+        nurse.verification_status = "approved"
+        nurse.verification_rejection_reason = ""
+    else:
+        if not reason:
+            raise HTTPException(
+                status_code=400,
+                detail="A rejection reason is required",
+            )
+
+        nurse.verification_status = "rejected"
+        nurse.verification_rejection_reason = reason
+
+    nurse.verification_reviewed_at = datetime.now(timezone.utc).isoformat()
+
+    db.commit()
+    db.refresh(nurse)
+
+    completed_count = (
+        db.query(func.count(NurseBooking.id))
+        .filter(
+            NurseBooking.nurse_id == nurse.id,
+            NurseBooking.status == "completed",
+        )
+        .scalar() or 0
+    )
+
+    total_count = (
+        db.query(func.count(NurseBooking.id))
+        .filter(NurseBooking.nurse_id == nurse.id)
+        .scalar() or 0
+    )
+
+    return AdminNurseOut(
+        id=nurse.id,
+        name=nurse.name,
+        role=nurse.role,
+        email=nurse.email or "",
+        clinic=nurse.clinic or "",
+        fee=nurse.fee or 0,
+        rating=nurse.rating or 0,
+        experience_years=nurse.experience_years or 0,
+        experience_months=nurse.experience_months or 0,
+        available_from=nurse.available_from,
+        available_to=nurse.available_to,
+        bookings_completed=completed_count,
+        bookings_total=total_count,
+        qualification=nurse.qualification or "",
+        certificate_image=nurse.certificate_image or "",
+        about=nurse.about or "",
+        verification_status=nurse.verification_status or "pending",
+        verification_submitted_at=nurse.verification_submitted_at or "",
+        verification_reviewed_at=nurse.verification_reviewed_at or "",
+        verification_rejection_reason=nurse.verification_rejection_reason or "",
+    )
+
 
 
 def _patient_key(phone: str, email: str) -> str:

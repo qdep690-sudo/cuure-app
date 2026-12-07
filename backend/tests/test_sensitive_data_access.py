@@ -122,21 +122,16 @@ def test_prescriptions_require_identity_claim_for_non_admin():
     client = _build_client()
     try:
         no_claim = client.get("/api/prescriptions")
-        assert no_claim.status_code == 200
-        assert no_claim.json() == []
+        assert no_claim.status_code == 401
 
         asha_claim = client.get("/api/prescriptions", params={"phone": "8904613730"})
-        assert asha_claim.status_code == 200
-        assert len(asha_claim.json()) == 1
-        assert asha_claim.json()[0]["doctor_name"] == "Dr One"
+        assert asha_claim.status_code == 401
 
         normalized_claim = client.get("/api/prescriptions", params={"phone": "+91 89046 13730"})
-        assert normalized_claim.status_code == 200
-        assert len(normalized_claim.json()) == 1
+        assert normalized_claim.status_code == 401
 
         wrong_claim = client.get("/api/prescriptions", params={"phone": "9999999999"})
-        assert wrong_claim.status_code == 200
-        assert wrong_claim.json() == []
+        assert wrong_claim.status_code == 401
     finally:
         client.close()
 
@@ -147,23 +142,19 @@ def test_documents_require_matching_identity_for_non_admin():
         _, _, rx_1_id, _ = client.app.state.seeded_ids
 
         no_claim = client.get(f"/api/documents/prescription/{rx_1_id}")
-        assert no_claim.status_code == 200
-        assert no_claim.json() == []
+        assert no_claim.status_code == 401
 
         match = client.get(
             f"/api/documents/prescription/{rx_1_id}",
             params={"phone": "8904613730"},
         )
-        assert match.status_code == 200
-        assert len(match.json()) == 1
-        assert match.json()[0]["file_name"] == "rx-1.pdf"
+        assert match.status_code == 401
 
         mismatch = client.get(
             f"/api/documents/prescription/{rx_1_id}",
             params={"phone": "9000000000"},
         )
-        assert mismatch.status_code == 200
-        assert mismatch.json() == []
+        assert mismatch.status_code == 401
     finally:
         client.close()
 

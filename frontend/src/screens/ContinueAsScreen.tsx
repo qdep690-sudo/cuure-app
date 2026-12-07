@@ -86,6 +86,8 @@ const ContinueAsScreen = () => {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(false);
   const [providerLookup, setProviderLookup] = useState(""); // For login: doctor/nurse id or email
 
   const [loading, setLoading] = useState(false);
@@ -136,6 +138,9 @@ const ContinueAsScreen = () => {
     if (password.length < 6) return "Password must be at least 6 characters.";
     if (mode === "signup" && !confirmPassword.trim()) return "Confirm password is required.";
     if (mode === "signup" && password !== confirmPassword) return "Passwords do not match.";
+    if (mode === "signup" && role === "patient" && !privacyAccepted) {
+      return "Please review and accept the privacy notice to create your account.";
+    }
     if (mode === "login" && role === "care" && !email.trim() && !providerLookup.trim()) {
       return "Enter your care email (or nurse ID).";
     }
@@ -191,6 +196,9 @@ const ContinueAsScreen = () => {
             email: emailKey,
             phone: phone.trim(),
             password,
+            privacy_notice_version: "2026-01",
+            accept_privacy_notice: privacyAccepted,
+            marketing_consent: marketingConsent,
           });
           enterAsPatient({
             id: identity.id,
@@ -564,6 +572,29 @@ const onGoogleSuccess = async (payload: GoogleAuthPayload) => {
           </>
         )}
 
+        {mode === "signup" && role === "patient" && (
+          <View style={styles.consentBlock}>
+            <Pressable style={styles.consentRow} onPress={() => setPrivacyAccepted((value) => !value)}>
+              <MaterialCommunityIcons
+                name={privacyAccepted ? "checkbox-marked" : "checkbox-blank-outline"}
+                size={22}
+                color={privacyAccepted ? colors.primary : colors.gray}
+              />
+              <Text style={styles.consentText}>
+                I have reviewed the Cuure Health privacy notice and agree to essential account, healthcare, and assigned-provider processing.
+              </Text>
+            </Pressable>
+            <Pressable style={styles.consentRow} onPress={() => setMarketingConsent((value) => !value)}>
+              <MaterialCommunityIcons
+                name={marketingConsent ? "checkbox-marked" : "checkbox-blank-outline"}
+                size={22}
+                color={marketingConsent ? colors.primary : colors.gray}
+              />
+              <Text style={styles.consentText}>Send me optional marketing and promotional updates (optional).</Text>
+            </Pressable>
+          </View>
+        )}
+
         <Text style={styles.fieldLabel}>
           Email {role === "patient" ? "(optional)" : "(required)"}
         </Text>
@@ -891,5 +922,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 16,
     marginBottom: 10,
+  },
+  consentBlock: {
+    marginTop: 8,
+    gap: 8,
+  },
+  consentRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  consentText: {
+    flex: 1,
+    color: colors.textMuted,
+    fontSize: 12,
+    lineHeight: 17,
   },
 });

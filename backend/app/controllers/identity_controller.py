@@ -12,7 +12,9 @@ from app.core.auth import (
     CARE_ROLE,
     CurrentProvider,
     DOCTOR_ROLE,
+    PATIENT_ROLE,
     get_current_approved_doctor,
+    get_current_patient,
     get_current_provider,
     require_provider_self,
 )
@@ -23,6 +25,7 @@ from app.core.doctor_verification import (
     save_license_document,
     verification_public_payload,
 )
+from app.core.care_verification import delete_care_certificate, save_care_certificate
 from app.core.config import settings
 from app.core.google_oauth import (
     GoogleOAuthClient,
@@ -31,6 +34,7 @@ from app.core.google_oauth import (
     verify_id_token,
 )
 from app.core.logging_config import get_logger
+from app.core.normalization import normalize_indian_phone
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.database import get_db
 from app.models.AppointmentRequest import AppointmentRequest
@@ -38,6 +42,8 @@ from app.models.doctor import Doctor
 from app.models.nurse import Nurse
 from app.models.patient import Patient
 from app.models.nurse_booking import NurseBooking
+from app.models.privacy import ConsentRecord, PrivacyAuditLog, PrivacyRequest
+from app.controllers.privacy_controller import PRIVACY_NOTICE_VERSION
 
 router = APIRouter(prefix="/api", tags=["identity"])
 logger = get_logger("identity")
@@ -54,6 +60,7 @@ class IdentityOut(BaseModel):
     license_number: str = ""
     verification_rejection_reason: str = ""
     service_areas: list[str] = []
+    privacy_onboarding_required: bool = False
 
 
 class DoctorVerificationOut(BaseModel):
@@ -69,7 +76,20 @@ class DoctorVerificationOut(BaseModel):
     verification_rejection_reason: str = ""
     service_areas: list[str] = []
 
-
+class CareVerificationOut(BaseModel):
+    nurse_id: str
+    name: str
+    email: str = ""
+    role: str
+    qualification: str = ""
+    experience: str = ""
+    certificate_url: str = ""
+    certificate_name: str = ""
+    verification_status: str
+    verification_submitted_at: str = ""
+    verification_reviewed_at: str = ""
+    verification_rejection_reason: str = ""
+    service_areas: list[str] = []
 class AuthenticatedIdentityOut(IdentityOut):
     """Identity plus the bearer token the client must send on protected calls."""
 
@@ -252,6 +272,8 @@ class PatientDataDeletionRequest(BaseModel):
 class PatientDataDeletionResponse(BaseModel):
     deleted_doctor_bookings: int
     deleted_nurse_bookings: int
+    request_id: int = 0
+    status: str = "submitted"
 
 
 class PatientRegisterRequest(BaseModel):
@@ -259,6 +281,9 @@ class PatientRegisterRequest(BaseModel):
     email: Optional[str] = Field(default="", max_length=120)
     phone: str = Field(min_length=10, max_length=20)
     password: str = Field(min_length=6, max_length=128)
+    privacy_notice_version: str = Field(default="", max_length=50)
+    accept_privacy_notice: bool = False
+    marketing_consent: bool = False
 
     @field_validator("email")
     @classmethod
@@ -317,6 +342,8 @@ def _nurse_identity(n: Nurse) -> IdentityOut:
         name=n.name,
         email=n.email or "",
         title=n.role or "Care staff",
+        verification_status=n.verification_status or "pending",
+        verification_rejection_reason=n.verification_rejection_reason or "",
         service_areas=service_areas,
     )
 
@@ -329,6 +356,19 @@ def _patient_identity(patient: Patient) -> IdentityOut:
         email=patient.email or "",
         phone=patient.phone_no or "",
         title="Patient",
+        privacy_onboarding_required=bool(patient.privacy_onboarding_required),
+    )
+
+
+def _ensure_patient_privacy_onboarding(db: Session, patient: Patient) -> None:
+    required = db.query(ConsentRecord.purpose).filter(
+        ConsentRecord.patient_id == patient.id,
+        ConsentRecord.purpose.in_({"account", "healthcare", "provider_sharing"}),
+        ConsentRecord.granted == 1,
+        ConsentRecord.version == PRIVACY_NOTICE_VERSION,
+    ).all()
+    patient.privacy_onboarding_required = (
+        0 if {row[0] for row in required} == {"account", "healthcare", "provider_sharing"} else 1
     )
 
 
@@ -351,7 +391,9 @@ def _allowed_google_redirects(configured: str) -> set[str]:
         # Local Expo web dev server (same origins CORS allows in debug).
         allowed.update(
             {
+                "http://localhost:8081",
                 "http://localhost:8081/oauthredirect",
+                "http://127.0.0.1:8081",
                 "http://127.0.0.1:8081/oauthredirect",
             }
         )
@@ -463,6 +505,8 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
     if existing:
         logger.info("Google ID already linked to %s account", payload.role)
         if payload.role == "patient":
+            _ensure_patient_privacy_onboarding(db, existing)
+            db.commit()
             return _authenticated(_patient_identity(existing))
         if payload.role == "doctor":
             return _authenticated(_doctor_identity(existing))
@@ -482,8 +526,7 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
     account_same_role = _account_for_email_in_role(db, payload.role, identity_email)
     if account_same_role:
         # Link Google to existing account of the same role
-        logger.info("Google email %s matches existing %s account %s - linking Google auth", 
-                    identity.email, payload.role, account_same_role.id)
+        logger.info("Google identity matches an existing account - linking Google auth")
         account_same_role.google_id = identity.google_id
         account_same_role.google_email_verified = 1
         account_same_role.auth_provider = "google"
@@ -492,6 +535,8 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
         db.refresh(account_same_role)
         
         if payload.role == "patient":
+            _ensure_patient_privacy_onboarding(db, account_same_role)
+            db.commit()
             return _authenticated(_patient_identity(account_same_role))
         if payload.role == "doctor":
             return _authenticated(_doctor_identity(account_same_role))
@@ -499,8 +544,7 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
 
     # Check if email exists in a DIFFERENT role
     if _email_is_claimed_by_different_role(db, payload.role, identity_email):
-        logger.warning("Google email %s already used for different role (requested=%s)", 
-                      identity.email, payload.role)
+        logger.warning("Google identity already used for a different role")
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account already exists for this email. Sign in using its existing method.",
@@ -518,6 +562,7 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
             google_id=identity.google_id,
             google_email_verified=1,
             oauth_verified_at=verified_at,
+            privacy_onboarding_required=1,
         )
         account_identity = _patient_identity
     elif payload.role == "doctor":
@@ -544,17 +589,20 @@ def google_callback(payload: GoogleCallbackRequest, db: Session = Depends(get_db
             google_id=identity.google_id,
             google_email_verified=1,
             oauth_verified_at=verified_at,
+verification_status=VERIFICATION_UNSUBMITTED,
+verification_submitted_at=None,
+            verification_reviewed_at=None,
+            verification_rejection_reason="",
         )
         account_identity = _nurse_identity
 
     db.add(account)
     try:
         db.commit()
-        logger.info("Created new %s account via Google for email=%s", payload.role, identity.email)
+        logger.info("Created new %s account via Google", payload.role)
     except IntegrityError as error:
         db.rollback()
-        logger.warning("Google authentication account creation conflicted for role=%s email=%s", 
-                      payload.role, identity.email)
+        logger.warning("Google authentication account creation conflicted for role=%s", payload.role)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account already exists for this Google identity or email.",
@@ -594,6 +642,8 @@ def google_native_sign_in(
     existing = _account_for_google_id(db, payload.role, identity.google_id)
     if existing:
         if payload.role == "patient":
+            _ensure_patient_privacy_onboarding(db, existing)
+            db.commit()
             return _authenticated(_patient_identity(existing))
         if payload.role == "doctor":
             return _authenticated(_doctor_identity(existing))
@@ -619,6 +669,8 @@ def google_native_sign_in(
         db.refresh(account)
 
         if payload.role == "patient":
+            _ensure_patient_privacy_onboarding(db, account)
+            db.commit()
             return _authenticated(_patient_identity(account))
         if payload.role == "doctor":
             return _authenticated(_doctor_identity(account))
@@ -672,6 +724,10 @@ def google_native_sign_in(
             google_id=identity.google_id,
             google_email_verified=1,
             oauth_verified_at=verified_at,
+            verification_status=VERIFICATION_UNSUBMITTED,
+            verification_submitted_at=None,
+            verification_reviewed_at=None,
+            verification_rejection_reason="",
         )
         identity_builder = _nurse_identity
 
@@ -709,6 +765,11 @@ def _patient_by_login(db: Session, email: str, phone: str) -> Optional[Patient]:
 
 @router.post("/patients/register", response_model=AuthenticatedIdentityOut, status_code=status.HTTP_201_CREATED)
 def register_patient(payload: PatientRegisterRequest, db: Session = Depends(get_db)):
+    if not payload.accept_privacy_notice or payload.privacy_notice_version != PRIVACY_NOTICE_VERSION:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You must review and accept the current privacy notice",
+        )
     normalized_phone = _normalized_phone(payload.phone)
     if len(normalized_phone) != 10:
         raise HTTPException(status_code=400, detail="Phone number must contain 10 digits")
@@ -716,14 +777,10 @@ def register_patient(payload: PatientRegisterRequest, db: Session = Depends(get_
     if existing:
         if existing.password_hash:
             raise HTTPException(status_code=409, detail="Patient account already exists")
-        existing.name = payload.name
-        existing.email = payload.email
-        existing.phone_no = normalized_phone
-        existing.password_hash = hash_password(payload.password)
-        existing.auth_provider = "password"
-        db.commit()
-        db.refresh(existing)
-        return _authenticated(_patient_identity(existing))
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This patient record requires verified account recovery before password setup",
+        )
 
     account = Patient(
         name=payload.name,
@@ -740,6 +797,41 @@ def register_patient(payload: PatientRegisterRequest, db: Session = Depends(get_
         db.rollback()
         raise HTTPException(status_code=409, detail="Patient account already exists") from error
     db.refresh(account)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.add_all(
+        [
+            ConsentRecord(
+                patient_id=account.id,
+                purpose="account",
+                version=payload.privacy_notice_version,
+                granted=1,
+                granted_at=now,
+            ),
+            ConsentRecord(
+                patient_id=account.id,
+                purpose="healthcare",
+                version=payload.privacy_notice_version,
+                granted=1,
+                granted_at=now,
+            ),
+            ConsentRecord(
+                patient_id=account.id,
+                purpose="provider_sharing",
+                version=payload.privacy_notice_version,
+                granted=1,
+                granted_at=now,
+            ),
+            ConsentRecord(
+                patient_id=account.id,
+                purpose="marketing",
+                version=payload.privacy_notice_version,
+                granted=1 if payload.marketing_consent else 0,
+                granted_at=now if payload.marketing_consent else None,
+                withdrawn_at=None if payload.marketing_consent else now,
+            ),
+        ]
+    )
+    db.commit()
     return _authenticated(_patient_identity(account))
 
 
@@ -818,11 +910,18 @@ def delete_my_provider_account(
 def delete_patient_data(
     payload: PatientDataDeletionRequest,
     db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_patient),
 ):
-    phone = _normalized_phone(payload.phone)
-    email = _normalized_email(payload.email)
-    if not phone and not email:
-        raise HTTPException(status_code=400, detail="Phone or email is required to delete patient data")
+    patient = db.query(Patient).filter(Patient.id == int(current.id)).first()
+    if not patient:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient account not found")
+
+    phone = _normalized_phone(patient.phone_no)
+    email = _normalized_email(patient.email)
+    requested_phone = _normalized_phone(payload.phone)
+    requested_email = _normalized_email(payload.email)
+    if requested_phone and requested_phone != phone or requested_email and requested_email != email:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Identity does not match account")
 
     doctor_rows = db.query(AppointmentRequest).all()
     nurse_rows = db.query(NurseBooking).all()
@@ -837,25 +936,40 @@ def delete_patient_data(
         or (email and _normalized_email(row.patient_email) == email)
     ]
 
-    if not doctor_matches and not nurse_matches:
-        raise HTTPException(status_code=404, detail="No patient data found for the supplied identity")
-
-    for row in doctor_matches:
-        db.delete(row)
-    for row in nurse_matches:
-        db.delete(row)
+    deletion_request = PrivacyRequest(
+        patient_id=int(current.id),
+        request_type="deletion",
+        description="Legacy account deletion request",
+        retention_summary=(
+            "Booking data is eligible for deletion after authorised review. "
+            "Medical, payment, tax, safety, and dispute records require retention review."
+        ),
+    )
+    db.add(deletion_request)
+    db.flush()
+    db.add(
+        PrivacyAuditLog(
+            actor_id=current.id,
+            actor_role=current.role,
+            action="privacy_request_created",
+            target_patient_id=int(current.id),
+            object_type="privacy_request",
+            object_id=str(deletion_request.id),
+        )
+    )
     db.commit()
 
     logger.warning(
-        "Deleted patient data phone=%s email=%s doctor_bookings=%s nurse_bookings=%s",
-        phone or "-",
-        email or "-",
+        "Created patient deletion request patient_id=%s eligible_doctor_bookings=%s eligible_nurse_bookings=%s",
+        current.id,
         len(doctor_matches),
         len(nurse_matches),
     )
     return PatientDataDeletionResponse(
-        deleted_doctor_bookings=len(doctor_matches),
-        deleted_nurse_bookings=len(nurse_matches),
+        deleted_doctor_bookings=0,
+        deleted_nurse_bookings=0,
+        request_id=deletion_request.id,
+        status=deletion_request.status,
     )
 
 
@@ -878,7 +992,7 @@ def _parse_time(time_str: str) -> time:
 
 
 def _normalized_phone(value: str) -> str:
-    return "".join(ch for ch in str(value or "") if ch.isdigit())[-10:]
+    return normalize_indian_phone(value)
 
 
 def _normalized_email(value: str) -> str:
@@ -919,7 +1033,7 @@ async def submit_my_doctor_verification(
     license_number: str = Form(default=""),
     name: Optional[str] = Form(default=None),
     email: Optional[str] = Form(default=None),
-    service_areas: str = Form(default="[]"),
+    service_areas: list[str] = Form(default=[]),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current: CurrentProvider = Depends(get_current_provider),
@@ -950,7 +1064,7 @@ async def submit_my_doctor_verification(
     kmc = (license_number or "").strip()
 
     content = await file.read()
-    document_url, document_name = save_license_document(doctor.id, file, content)
+    document_url, document_name, storage_key, scan_status, scanned_at, scanner_version = save_license_document(doctor.id, file, content)
 
     if name and name.strip():
         doctor.name = name.strip()
@@ -970,6 +1084,10 @@ async def submit_my_doctor_verification(
     doctor.license_number = kmc
     doctor.license_document_url = document_url
     doctor.license_document_name = document_name
+    doctor.license_document_storage_key = storage_key
+    doctor.license_document_scan_status = scan_status
+    doctor.license_document_scanned_at = scanned_at
+    doctor.license_document_scanner_version = scanner_version
     doctor.service_areas = serialize_service_areas(area_ids)
     doctor.verification_status = VERIFICATION_PENDING
     doctor.verification_submitted_at = datetime.now(timezone.utc).isoformat()
@@ -991,14 +1109,14 @@ def register_doctor(
     The doctor id is generated sequentially from the existing records (doc-9, doc-10, ...).
     """
     email_normalized = payload.email.strip().lower()
-    logger.info("Doctor registration email=%s name=%s", email_normalized, payload.name)
+    logger.info("Doctor registration attempt")
 
     # Check if email already exists
     existing = db.query(Doctor).filter(
         func.lower(Doctor.email) == email_normalized
     ).first()
     if existing:
-        logger.warning("Doctor registration failed - email already registered: %s", email_normalized)
+        logger.warning("Doctor registration failed - email already registered")
         raise HTTPException(
             status_code=409,
             detail="Email already registered as a doctor",
@@ -1055,7 +1173,7 @@ def register_doctor(
     if new_doctor is None:
         raise HTTPException(status_code=500, detail="Could not allocate a doctor id, please retry")
 
-    logger.info("Doctor registered successfully: id=%s email=%s", new_doctor.id, email_normalized)
+    logger.info("Doctor registered successfully")
 
     return _authenticated(_doctor_identity(new_doctor))
 
@@ -1067,7 +1185,7 @@ def login_doctor(
 ):
     """Log a doctor in with the email/password used at registration."""
     email_normalized = payload.email.strip().lower()
-    logger.info("Doctor login attempt email=%s", email_normalized)
+    logger.info("Doctor login attempt")
 
     doctor = db.query(Doctor).filter(func.lower(Doctor.email) == email_normalized).first()
     if not doctor:
@@ -1081,7 +1199,7 @@ def login_doctor(
         )
 
     if not verify_password(payload.password, doctor.password_hash):
-        logger.warning("Doctor login failed - bad password for %s", email_normalized)
+        logger.warning("Doctor login failed - bad password")
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     return _authenticated(_doctor_identity(doctor))
@@ -1222,14 +1340,14 @@ def register_nurse(
     Generates a unique nurse ID based on email.
     """
     email_normalized = payload.email.strip().lower()
-    logger.info("Nurse registration email=%s name=%s role=%s", email_normalized, payload.name, payload.role)
+    logger.info("Nurse registration attempt role=%s", payload.role)
     
     # Check if email already exists
     existing = db.query(Nurse).filter(
         Nurse.email.ilike(email_normalized)
     ).first()
     if existing:
-        logger.warning("Nurse registration failed - email already registered: %s", email_normalized)
+        logger.warning("Nurse registration failed - email already registered")
         raise HTTPException(
             status_code=409,
             detail="Email already registered as a nurse/caretaker",
@@ -1268,13 +1386,20 @@ def register_nurse(
         photo=None,
         certificate_image=None,
         auth_provider="password",
+
+        # Nurse verification
+# Nurse verification - documents not submitted yet
+verification_status=VERIFICATION_UNSUBMITTED,
+verification_submitted_at=None,
+verification_reviewed_at=None,
+verification_rejection_reason="",
     )
     
     db.add(new_nurse)
     db.commit()
     db.refresh(new_nurse)
     
-    logger.info("Nurse registered successfully: id=%s email=%s", nurse_id, email_normalized)
+    logger.info("Nurse registered successfully")
     
     return _authenticated(_nurse_identity(new_nurse))
 
@@ -1294,3 +1419,205 @@ def login_nurse(payload: NurseLoginRequest, db: Session = Depends(get_db)):
     if not verify_password(payload.password, nurse.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     return _authenticated(_nurse_identity(nurse))
+
+@router.get("/nurses/me/verification", response_model=CareVerificationOut)
+def get_my_care_verification(
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
+):
+    """Get verification details for the authenticated nurse/caretaker."""
+
+    if current.role != CARE_ROLE:
+        raise HTTPException(
+            status_code=403,
+            detail="Nurse/Caretaker account required",
+        )
+
+    nurse = db.query(Nurse).filter(Nurse.id == current.id).first()
+
+    if not nurse:
+        raise HTTPException(status_code=404, detail="Care account not found")
+
+    import json
+
+    try:
+        service_areas = json.loads(nurse.service_areas or "[]")
+    except (json.JSONDecodeError, TypeError):
+        service_areas = []
+
+    return CareVerificationOut(
+        nurse_id=nurse.id,
+        name=nurse.name,
+        email=nurse.email or "",
+        role=nurse.role or "",
+        qualification=nurse.qualification or "",
+        experience=nurse.about or "",
+        certificate_url=nurse.certificate_image or "",
+        certificate_name=(
+            nurse.certificate_image.split("/")[-1]
+            if nurse.certificate_image else ""
+        ),
+        verification_status=nurse.verification_status or "unsubmitted",
+        verification_submitted_at=nurse.verification_submitted_at or "",
+        verification_reviewed_at=nurse.verification_reviewed_at or "",
+        verification_rejection_reason=nurse.verification_rejection_reason or "",
+        service_areas=service_areas,
+    )
+
+
+@router.post("/nurses/me/verification", response_model=CareVerificationOut)
+async def submit_my_care_verification(
+    qualification: str = Form(...),
+    experience: str = Form(default=""),
+    name: Optional[str] = Form(default=None),
+    email: Optional[str] = Form(default=None),
+    role: Optional[str] = Form(default=None),
+    service_areas: list[str] = Form(default=[]),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current: CurrentProvider = Depends(get_current_provider),
+):
+    """Submit or resubmit Nurse/Caretaker verification documents."""
+
+    import json
+    from app.services.service_areas import (
+        parse_service_area_input,
+        validate_service_areas,
+        serialize_service_areas,
+    )
+    from app.core.care_verification import (
+        VERIFICATION_PENDING,
+        VERIFICATION_APPROVED,
+        VERIFICATION_REJECTED,
+        VERIFICATION_UNSUBMITTED,
+    )
+
+    if current.role != CARE_ROLE:
+        raise HTTPException(
+            status_code=403,
+            detail="Nurse/Caretaker account required",
+        )
+
+    nurse = db.query(Nurse).filter(Nurse.id == current.id).first()
+
+    if not nurse:
+        raise HTTPException(status_code=404, detail="Care account not found")
+
+    if role is not None:
+        normalized_role = role.strip().lower()
+        if normalized_role not in {"nurse", "caretaker"}:
+            raise HTTPException(
+                status_code=400,
+                detail="Role must be Nurse or Caretaker.",
+            )
+        nurse.role = "Caretaker" if normalized_role == "caretaker" else "Nurse"
+
+    current_status = (
+        nurse.verification_status or VERIFICATION_UNSUBMITTED
+    ).strip().lower()
+
+    if current_status == VERIFICATION_PENDING:
+        raise HTTPException(
+            status_code=400,
+            detail="Your verification is already under review.",
+        )
+
+    if current_status == VERIFICATION_APPROVED:
+        raise HTTPException(
+            status_code=400,
+            detail="This account is already verified.",
+        )
+
+    qualification_value = (qualification or "").strip()
+    if not qualification_value:
+        raise HTTPException(
+            status_code=400,
+            detail="Qualification is required.",
+        )
+
+    try:
+        area_ids = parse_service_area_input(service_areas)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    is_valid, error_msg = validate_service_areas(area_ids)
+
+    if not is_valid:
+        raise HTTPException(status_code=400, detail=error_msg)
+
+    if name and name.strip():
+        nurse.name = name.strip()
+
+    if email and email.strip():
+        new_email = email.strip().lower()
+
+        if "@" not in new_email:
+            raise HTTPException(
+                status_code=400,
+                detail="Enter a valid email address.",
+            )
+
+        if new_email != (nurse.email or "").lower():
+            taken = db.query(Nurse).filter(
+                func.lower(Nurse.email) == new_email,
+                Nurse.id != nurse.id,
+            ).first()
+
+            if taken:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Email already registered as a nurse/caretaker.",
+                )
+
+            nurse.email = new_email
+
+    content = await file.read()
+    certificate_url, certificate_name, storage_key, scan_status, scanned_at, scanner_version = save_care_certificate(nurse.id, file, content)
+
+    nurse.qualification = qualification_value
+    nurse.about = (experience or "").strip()
+    nurse.certificate_image = certificate_url
+    nurse.certificate_storage_key = storage_key
+    nurse.certificate_scan_status = scan_status
+    nurse.certificate_scanned_at = scanned_at
+    nurse.certificate_scanner_version = scanner_version
+    nurse.service_areas = serialize_service_areas(area_ids)
+
+    nurse.verification_status = VERIFICATION_PENDING
+    nurse.verification_submitted_at = datetime.now(timezone.utc).isoformat()
+    nurse.verification_reviewed_at = None
+    nurse.verification_rejection_reason = ""
+
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        delete_care_certificate(certificate_url)
+        raise
+    db.refresh(nurse)
+
+    try:
+        parsed_areas = json.loads(nurse.service_areas or "[]")
+    except (json.JSONDecodeError, TypeError):
+        parsed_areas = []
+
+    logger.info(
+        "Care verification submitted id=%s role=%s",
+        nurse.id,
+        nurse.role,
+    )
+
+    return CareVerificationOut(
+        nurse_id=nurse.id,
+        name=nurse.name,
+        email=nurse.email or "",
+        role=nurse.role or "",
+        qualification=nurse.qualification or "",
+        experience=nurse.about or "",
+        certificate_url=nurse.certificate_image or "",
+        certificate_name=certificate_name,
+        verification_status=nurse.verification_status,
+        verification_submitted_at=nurse.verification_submitted_at or "",
+        verification_reviewed_at=nurse.verification_reviewed_at or "",
+        verification_rejection_reason=nurse.verification_rejection_reason or "",
+        service_areas=parsed_areas,
+    )

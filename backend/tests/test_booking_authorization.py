@@ -199,4 +199,5 @@ def test_booking_media_upload_requires_doctor_token(client: TestClient):
     )
     assert ok.status_code == 200, ok.text
     body = ok.json()
-    assert body["doctor_media_url"].startswith("/uploads/")
+    assert body["doctor_media_url"].startswith("/api/bookings/")
+    assert "key=" in body["doctor_media_url"]

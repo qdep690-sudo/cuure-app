@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -235,6 +235,7 @@ const NearbyProvidersScreen = () => {
   const [filter, setFilter] = useState<NearbyProviderFilter>("all");
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
   const [loading, setLoading] = useState(false);
+  const locationRequestIdRef = useRef(0);
   const [error, setError] = useState("");
   const [showMapMobile, setShowMapMobile] = useState(false);
   const [matchedArea, setMatchedArea] = useState<string>("");
@@ -300,9 +301,11 @@ const NearbyProvidersScreen = () => {
   );
 
   const startWithLocation = useCallback(async () => {
+    const requestId = ++locationRequestIdRef.current;
     setPhase("locating");
     setError("");
     const result = await requestCurrentLocation();
+    if (requestId !== locationRequestIdRef.current) return;
     if (!result.ok) {
       logger.warn("booking", `GPS unavailable: ${result.reason}`);
       setError(result.message);

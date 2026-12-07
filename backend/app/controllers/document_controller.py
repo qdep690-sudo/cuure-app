@@ -1,7 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.auth import CurrentProvider, get_current_admin, get_optional_current_admin
+from app.core.auth import (
+    CurrentProvider,
+    PATIENT_ROLE,
+    get_current_admin,
+    get_optional_current_admin,
+    get_optional_current_provider,
+)
 from app.core.logging_config import get_logger
 from app.db.database import get_db
 from app.models.patient import Patient
@@ -44,29 +50,16 @@ def list_by_prescription(
     email: str | None = Query(None),
     db: Session = Depends(get_db),
     admin: CurrentProvider | None = Depends(get_optional_current_admin),
+    current: CurrentProvider | None = Depends(get_optional_current_provider),
 ):
-    logger.info(
-        "Listing documents for prescription=%s phone=%s email=%s admin=%s",
-        prescription_id,
-        phone,
-        email,
-        bool(admin),
-    )
     if not admin:
-        if not (phone and phone.strip()) and not (email and email.strip()):
-            logger.warning("Document list denied: missing phone/email claim")
-            return []
-
         prescription = db.query(Prescription).filter(Prescription.id == prescription_id).first()
-        if not prescription:
-            return []
-        patient = db.query(Patient).filter(Patient.id == prescription.patient_id).first()
-        if not patient or not _patient_matches_claim(patient, phone, email):
-            logger.warning("Document list denied: identity mismatch for prescription=%s", prescription_id)
-            return []
+        if current is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+        if current.role != PATIENT_ROLE or not prescription or str(prescription.patient_id) != current.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorised")
 
     rows = document_service.get_documents_by_prescription(db, prescription_id)
-    logger.info("Returning %s documents", len(rows))
     return rows
 
 

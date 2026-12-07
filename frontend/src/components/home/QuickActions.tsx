@@ -11,6 +11,7 @@ type TabParamList = {
   Home: undefined;
   Doctor: undefined;
   Care: undefined;
+  Services: undefined;
   Profile: undefined;
 };
 

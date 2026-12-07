@@ -1,8 +1,14 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).resolve().parents[2] / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     DATABASE_URL: str = "sqlite:///./hospital.db"
     APP_NAME: str = "Cuure.health API"
@@ -30,6 +36,20 @@ class Settings(BaseSettings):
 
     # Gemini health-story analysis is performed server-side only.
     GEMINI_API_KEY: str = ""
+    MEDICAL_STORAGE_ROOT: str = str(Path(__file__).resolve().parents[2] / "private-medical-storage")
+    MEDICAL_STORAGE_BACKEND: str = "local"
+    MEDICAL_STORAGE_S3_BUCKET: str = ""
+    MEDICAL_STORAGE_PRESIGNED_TTL_SECONDS: int = 300
+    MEDICAL_STORAGE_ENCRYPTION_KEY: str = ""
+    MEDICAL_STORAGE_ENCRYPTION_REQUIRED: bool = False
+    DOCUMENT_SCANNER_MODE: str = "disabled"
+    AWS_REGION: str = ""
+    MEDICAL_STORAGE_KMS_KEY_ID: str = ""
+    CLAMAV_HOST: str = "127.0.0.1"
+    CLAMAV_PORT: int = 3310
+    CLAMAV_TIMEOUT_SECONDS: int = 20
+    CLAMAV_VERSION: str = ""
+    RUN_SCHEMA_BOOTSTRAP: bool = False
 
     # Admin portal login — credentials must be supplied by the server environment.
     SUSHMITHA_ADMIN_PASSWORD: str = ""
@@ -85,5 +105,18 @@ def validate_production_settings() -> None:
     ):
         if not getattr(settings, name).strip():
             missing.append(name)
+    if settings.MEDICAL_STORAGE_ENCRYPTION_REQUIRED and not settings.MEDICAL_STORAGE_ENCRYPTION_KEY.strip():
+        missing.append("MEDICAL_STORAGE_ENCRYPTION_KEY")
+    if not settings.DEBUG and settings.MEDICAL_STORAGE_BACKEND != "s3":
+        missing.append("MEDICAL_STORAGE_BACKEND (s3 required for production)")
+    if settings.MEDICAL_STORAGE_BACKEND == "s3":
+        if not settings.MEDICAL_STORAGE_S3_BUCKET.strip():
+            missing.append("MEDICAL_STORAGE_S3_BUCKET")
+        if not settings.MEDICAL_STORAGE_KMS_KEY_ID.strip():
+            missing.append("MEDICAL_STORAGE_KMS_KEY_ID")
+        if not settings.AWS_REGION.strip():
+            missing.append("AWS_REGION")
+    if settings.DOCUMENT_SCANNER_MODE in {"disabled", "synthetic_test"}:
+        missing.append("DOCUMENT_SCANNER_MODE (real production scanner required)")
     if missing:
         raise RuntimeError(f"Missing required production settings: {', '.join(missing)}")

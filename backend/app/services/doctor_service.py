@@ -18,8 +18,6 @@ def _doctor_to_dict(d: Doctor) -> dict:
         "rating": d.rating,
         "fee": d.fee,
         "photo": d.photo,
-        "resumeImage": d.resume_image,
-        "certificateImage": d.certificate_image,
         "about": d.about,
         "experience": {"years": d.experience_years, "months": d.experience_months or 0},
     }

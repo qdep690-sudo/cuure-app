@@ -19,3 +19,4 @@ class Patient(Base):
     google_id = Column(String, nullable=True, unique=True)  # Google's unique user ID (sub claim)
     google_email_verified = Column(Integer, default=0)  # 0=unknown/false, 1=true
     oauth_verified_at = Column(String, nullable=True)  # ISO 8601 datetime when OAuth verified
+    privacy_onboarding_required = Column(Integer, nullable=False, default=0, index=True)

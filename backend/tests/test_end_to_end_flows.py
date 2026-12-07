@@ -126,7 +126,12 @@ def register_nurse(client: TestClient, email: str = "nurse@example.com") -> dict
         },
     )
     assert response.status_code == 201, response.text
-    return response.json()
+    body = response.json()
+    with client.app.state.session_factory() as db:
+        nurse = db.get(_nurse_model.Nurse, body["id"])
+        nurse.verification_status = "approved"
+        db.commit()
+    return body
 
 
 def test_doctor_booking_journey_round_trip(client: TestClient):
@@ -224,7 +229,7 @@ def test_doctor_booking_journey_round_trip(client: TestClient):
     )
     assert upload.status_code == 200, upload.text
     assert upload.json()["doctor_media_name"] == "report.pdf"
-    assert upload.json()["doctor_media_url"].startswith("/uploads/")
+    assert upload.json()["doctor_media_url"].startswith("/api/bookings/")
 
     # Patient views their booking with JWT auth
     patient_token = create_access_token(subject_id="1", role="patient")
@@ -288,12 +293,13 @@ def test_nurse_booking_and_patient_deletion_journey(client: TestClient):
     deletion = client.post(
         "/api/account/delete-patient-data",
         json={"email": "asha@example.com"},
+        headers={"Authorization": "Bearer " + create_access_token(subject_id="1", role="patient")},
     )
     assert deletion.status_code == 200, deletion.text
-    assert deletion.json() == {
-        "deleted_doctor_bookings": 0,
-        "deleted_nurse_bookings": 1,
-    }
+    assert deletion.json()["deleted_doctor_bookings"] == 0
+    assert deletion.json()["deleted_nurse_bookings"] == 0
+    assert deletion.json()["status"] == "submitted"
+    assert deletion.json()["request_id"] > 0
 
     patient_token = create_access_token(subject_id="1", role="patient")
     after_delete = client.get(
@@ -301,7 +307,7 @@ def test_nurse_booking_and_patient_deletion_journey(client: TestClient):
         headers={"Authorization": f"Bearer {patient_token}"},
     )
     assert after_delete.status_code == 200, after_delete.text
-    assert after_delete.json() == []
+    assert len(after_delete.json()) == 1
 
 
 def test_provider_self_delete_removes_identity_from_directory(client: TestClient):

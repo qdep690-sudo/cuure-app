@@ -308,6 +308,31 @@ def test_google_callback_uses_allow_listed_redirect_uri(exchange, client, monkey
     assert client.post("/api/auth/google/callback", json=payload).status_code == 200
     assert exchange.call_args.args[2].redirect_uri == "https://cuurehealth.co.in/oauthredirect"
 
+
+@patch("app.controllers.identity_controller.exchange_and_verify_authorization_code")
+def test_google_callback_accepts_local_expo_redirect_uri(exchange, client, monkeypatch):
+    from app.controllers import identity_controller as ic
+
+    monkeypatch.setattr(ic.settings, "DEBUG", True)
+    monkeypatch.setattr(ic.settings, "GOOGLE_WEB_CLIENT_ID", "web-client")
+    monkeypatch.setattr(ic.settings, "GOOGLE_WEB_REDIRECT_URI", "https://cuurehealth.co.in/oauthredirect")
+    exchange.return_value = GoogleIdentity(
+        google_id="google-subject-local",
+        email="local@example.com",
+        name="Local User",
+        email_verified=True,
+    )
+
+    payload = {
+        **callback_payload(),
+        "platform": "web",
+        "redirectUri": "http://localhost:8081/oauthredirect",
+    }
+    response = client.post("/api/auth/google/callback", json=payload)
+
+    assert response.status_code == 200, response.text
+    assert exchange.call_args.args[2].redirect_uri == "http://localhost:8081/oauthredirect"
+
 @patch("app.controllers.identity_controller.verify_id_token")
 def test_google_native_sign_in_creates_patient(verify_token, client):
     verify_token.return_value = GoogleIdentity(

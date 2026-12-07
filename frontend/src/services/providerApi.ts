@@ -34,6 +34,22 @@ export type DoctorVerificationProfile = {
   service_areas?: string[];
 };
 
+export type CareVerificationProfile = {
+  nurse_id: string;
+  name: string;
+  email: string;
+  role: string;
+  qualification: string;
+  experience: string;
+  certificate_url: string;
+  certificate_name: string;
+  verification_status: DoctorVerificationStatus;
+  verification_submitted_at: string;
+  verification_reviewed_at: string;
+  verification_rejection_reason: string;
+  service_areas: string[];
+};
+
 export type GoogleAuthenticatedIdentity = {
   role: "patient" | ProviderRole;
   id: string;
@@ -52,6 +68,9 @@ export type PatientAuthData = {
   email?: string;
   phone: string;
   password: string;
+  privacy_notice_version?: string;
+  accept_privacy_notice?: boolean;
+  marketing_consent?: boolean;
 };
 
 const patientAuth = async (path: string, data: PatientAuthData) => {
@@ -401,6 +420,61 @@ export const submitDoctorVerification = async (
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(errorMessage(body, "Failed to submit verification"));
   return body as DoctorVerificationProfile;
+};
+
+export const getCareVerification = async (
+  accessToken?: string
+): Promise<CareVerificationProfile> => {
+  const url = `${API_BASE_URL}/nurses/me/verification`;
+  if (!accessToken) throw new Error("Please sign in again to continue");
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(errorMessage(body, "Failed to load verification status"));
+  return body as CareVerificationProfile;
+};
+
+export const submitCareVerification = async (
+  accessToken: string | undefined,
+  data: {
+    name: string;
+    email: string;
+    role: "Nurse" | "Caretaker";
+    qualification: string;
+    experience: string;
+    service_areas: string[];
+    file: { uri: string; name: string; type: string };
+  }
+): Promise<CareVerificationProfile> => {
+  const url = `${API_BASE_URL}/nurses/me/verification`;
+  if (!accessToken) throw new Error("Please sign in again to continue");
+  const form = new FormData();
+  form.append("name", data.name);
+  form.append("email", data.email);
+  form.append("role", data.role);
+  form.append("qualification", data.qualification);
+  form.append("experience", data.experience);
+  form.append("service_areas", JSON.stringify(data.service_areas));
+  if (data.file.uri.startsWith("blob:") || data.file.uri.startsWith("data:") || Platform.OS === "web") {
+    const blobRes = await fetch(data.file.uri);
+    const blob = await blobRes.blob();
+    form.append("file", blob, data.file.name);
+  } else {
+    form.append("file", {
+      uri: data.file.uri,
+      name: data.file.name,
+      type: data.file.type,
+    } as any);
+  }
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: form,
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(errorMessage(body, "Failed to submit verification"));
+  return body as CareVerificationProfile;
 };
 
 export class DoctorPasswordUnsupportedError extends Error {}

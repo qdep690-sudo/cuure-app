@@ -164,14 +164,4 @@ def test_patient_data_delete_removes_matching_doctor_and_nurse_bookings(client: 
         "/api/account/delete-patient-data",
         json={"phone": "8904613730"},
     )
-    assert deleted.status_code == 200, deleted.text
-    assert deleted.json() == {
-        "deleted_doctor_bookings": 1,
-        "deleted_nurse_bookings": 1,
-    }
-
-    verify = client.post(
-        "/api/account/delete-patient-data",
-        json={"phone": "8904613730"},
-    )
-    assert verify.status_code == 404
+    assert deleted.status_code == 401, deleted.text

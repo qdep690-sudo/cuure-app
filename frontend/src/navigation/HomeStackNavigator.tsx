@@ -6,6 +6,7 @@ import AppointmentsHistoryScreen from "../screens/AppointmentsHistoryScreen";
 import DoctorsBySpecializationScreen from "../screens/Doctorsbyspecializationscreen";
 import RescheduleScreen from "../screens/RescheduleScreen";
 import NearbyProvidersScreen from "../screens/NearbyProvidersScreen";
+import PrivacySettingsScreen from "../screens/PrivacySettingsScreen";
 import type { PatientBooking } from "../services/bookingApi";
 import { brandedHeader } from "./headerOptions";
 
@@ -16,6 +17,7 @@ export type HomeStackParamList = {
   DoctorsBySpecialization: { specialization: string };
   Reschedule: { booking: PatientBooking };
   NearbyProviders: undefined;
+  PrivacySettings: undefined;
 };
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -61,6 +63,11 @@ const HomeStackNavigator = () => {
         name="NearbyProviders"
         component={NearbyProvidersScreen}
         options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="PrivacySettings"
+        component={PrivacySettingsScreen}
+        options={{ ...brandedHeader, title: "Privacy & Data Settings" }}
       />
     </Stack.Navigator>
   );

@@ -19,8 +19,6 @@ class DoctorBase(BaseModel):
     fee: float
 
     photo: Optional[str] = None
-    resume_image: Optional[str] = None
-    certificate_image: Optional[str] = None
     about: Optional[str] = None
 
     clinic: Optional[str] = ""

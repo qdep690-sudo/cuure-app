@@ -7,6 +7,7 @@ from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.models.doctor import Doctor
+from app.core.medical_storage import quarantine, validate_upload
 
 VERIFICATION_APPROVED = "approved"
 VERIFICATION_PENDING = "pending"
@@ -103,7 +104,7 @@ def _safe_filename(original: str) -> str:
     return cleaned or "license"
 
 
-def save_license_document(doctor_id: str, file: UploadFile, content: bytes) -> tuple[str, str]:
+def save_license_document(doctor_id: str, file: UploadFile, content: bytes) -> tuple[str, str, str, str, object]:
     if not content:
         raise HTTPException(status_code=400, detail="Please upload a medical license / registration certificate.")
     if len(content) > LICENSE_MAX_BYTES:
@@ -123,8 +124,6 @@ def save_license_document(doctor_id: str, file: UploadFile, content: bytes) -> t
             detail="Unsupported file type. Upload a JPG, PNG, WEBP, or PDF.",
         )
 
-    LICENSE_DIR.mkdir(parents=True, exist_ok=True)
-    stored = f"{doctor_id}_{uuid4().hex[:12]}_{original}"
-    dest = LICENSE_DIR / stored
-    dest.write_bytes(content)
-    return f"/uploads/licenses/{stored}", original
+    original, content_type = validate_upload(file, content)
+    quarantined = quarantine(content, original, content_type)
+    return "/api/admin/doctors/{}/license-document".format(doctor_id), original, quarantined.storage_key, quarantined.scan_status, quarantined.scanned_at, quarantined.scanner_version
