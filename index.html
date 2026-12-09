@@ -1,0 +1,2585 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AHL Wellness Platform – Interactive Project Roadmap &amp; Software Proposal | Linqway Techniks Pvt. Ltd.</title>
+<meta name="description" content="Interactive software development proposal, system architecture, functional roadmap, live platform prototypes, and cost estimator for the AHL Ayurveda, Yoga &amp; Holistic Wellness Platform by Linqway Techniks Pvt. Ltd.">
+<style>
+:root{
+  --forest:#123126;--forest2:#1B4332;--forest3:#265843;--sage:#4F7766;--sage2:#74A088;
+  --gold:#B68D40;--gold2:#D4AF37;--ivory:#FAF8F3;--beige:#F2ECE1;--card:#FFFFFF;--card2:#F7F4EC;
+  --glass:rgba(255,255,255,.86);--line:#E2DDD0;--line2:#CFC8B6;--text:#16221C;--muted:#5B6B62;
+  --soft-green:#E8F2EC;--soft-gold:#FAF1DC;--soft-amber:#FFF4E0;--soft-rose:#FCECEE;--soft-blue:#EBF2FA;
+  --vata:#4F7D96;--pitta:#C86D3B;--kapha:#3D7A5A;
+  --shadow:0 2px 6px rgba(18,49,38,.05),0 12px 28px rgba(18,49,38,.07);
+  --shadow2:0 16px 38px rgba(18,49,38,.14);
+  --r:16px;--r-sm:11px;--side:268px;
+}
+[data-theme="dark"]{
+  --ivory:#0D1813;--beige:#13221B;--card:#15251E;--card2:#1A2E25;--glass:rgba(21,37,30,.9);
+  --line:#274034;--line2:#335243;--text:#EAE6DC;--muted:#9FB3A7;
+  --soft-green:#1B3629;--soft-gold:#312915;--soft-amber:#332613;--soft-rose:#371D22;--soft-blue:#1A2B3D;
+  --shadow:0 2px 8px rgba(0,0,0,.35),0 14px 32px rgba(0,0,0,.38);
+  --shadow2:0 18px 40px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0;overflow-x:hidden}
+body{
+  font-family:"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;
+  background:var(--ivory);color:var(--text);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background:
+    radial-gradient(850px 480px at 90% -5%,rgba(182,141,64,.10),transparent 62%),
+    radial-gradient(760px 460px at 8% 105%,rgba(79,119,102,.11),transparent 60%);
+}
+h1,h2,h3,.serif{font-family:Georgia,"Cambria","Times New Roman",serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--forest2);text-decoration:none}
+a:hover{text-decoration:underline}
+[data-theme="dark"] a{color:#8EC9AA}
+:focus-visible{outline:3px solid var(--gold2);outline-offset:2px;border-radius:8px}
+svg.i{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- Sidebar & Shell ---------- */
+.sidebar{
+  position:fixed;inset:0 auto 0 0;width:var(--side);
+  background:linear-gradient(185deg,#0E281E 0%,#163A2B 60%,#1B4332 100%);
+  color:#F5F2EA;display:flex;flex-direction:column;z-index:60;
+  border-right:1px solid rgba(212,175,55,.18);transition:transform .28s cubic-bezier(.2,.7,.2,1);
+}
+.brand{padding:20px 18px 16px;display:flex;gap:12px;align-items:center;border-bottom:1px solid rgba(255,255,255,.11)}
+.logo-mark{
+  width:42px;height:42px;border-radius:12px;
+  background:linear-gradient(135deg,#B68D40,#E2C275);color:#0E281E;
+  display:flex;align-items:center;justify-content:center;flex:none;
+  box-shadow:0 6px 18px rgba(212,175,55,.28);font-weight:800;font-size:16px;
+}
+.brand b{display:block;font-size:15.5px;letter-spacing:.2px;line-height:1.2}
+.brand span{font-size:11px;opacity:.75;display:block;margin-top:2px}
+.nav{flex:1;overflow-y:auto;padding:10px 10px 14px}
+.nav-grp{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:rgba(245,242,234,.48);padding:10px 12px 5px}
+.nav button{
+  display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;
+  color:rgba(245,242,234,.78);padding:9px 11px;border-radius:10px;cursor:pointer;
+  text-align:left;font-size:13.5px;transition:background .15s,color .15s,transform .15s;margin-bottom:2px;
+}
+.nav button:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav button[aria-current="page"]{
+  background:linear-gradient(90deg,rgba(182,141,64,.95),rgba(164,124,52,.82));
+  color:#0D241B;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.22);
+}
+.nav .nbadge{margin-left:auto;font-size:10px;font-weight:700;background:rgba(255,255,255,.14);color:#F6E5BC;border-radius:999px;padding:1px 7px}
+.nav button[aria-current="page"] .nbadge{background:rgba(13,36,27,.18);color:#0D241B}
+.side-foot{padding:12px 14px;border-top:1px solid rgba(255,255,255,.12);display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.side-foot button{
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.05);color:#F5F2EA;
+  border-radius:9px;padding:7px 8px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.side-foot button:hover{background:rgba(255,255,255,.14)}
+.side-company{padding:8px 14px 12px;font-size:11px;color:rgba(245,242,234,.62);line-height:1.4;border-top:1px solid rgba(255,255,255,.07)}
+.side-company b{color:#E9CE88}
+
+.mobile-bar{
+  display:none;position:sticky;top:0;z-index:50;
+  background:var(--forest);color:#F5F2EA;padding:11px 16px;
+  align-items:center;justify-content:space-between;gap:12px;
+  border-bottom:1px solid rgba(212,175,55,.22);
+}
+.mobile-bar button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:9px;padding:7px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.backdrop{display:none;position:fixed;inset:0;background:rgba(9,20,15,.55);z-index:55;backdrop-filter:blur(2px)}
+.backdrop.open{display:block}
+
+.main{margin-left:var(--side);min-height:100vh;display:flex;flex-direction:column;min-width:0}
+.topbar{
+  position:sticky;top:0;z-index:30;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);padding:10px 36px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.topbar-left{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.view{display:none;padding:28px 36px 44px;max-width:1280px;width:100%;margin:0 auto}
+.view.active{display:block;animation:vin .38s cubic-bezier(.2,.7,.2,1)}
+@keyframes vin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.vhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:var(--gold);margin:0 0 5px}
+h1{font-size:30px;line-height:1.18;margin:0;letter-spacing:-.3px;color:var(--text)}
+h2{font-size:20px;margin:30px 0 14px;letter-spacing:-.2px;display:flex;align-items:center;gap:9px}
+h3{font-size:15.5px;margin:0 0 6px}
+.lead{color:var(--muted);max-width:820px;margin:8px 0 0;font-size:15px}
+
+/* ---------- Core UI Primitives ---------- */
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{
+  background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:20px;min-width:0;
+}
+.card.soft{background:var(--card2)}
+.card.click{cursor:pointer;transition:transform .18s,box-shadow .18s,border-color .18s;text-align:left;width:100%}
+.card.click:hover{transform:translateY(-3px);box-shadow:var(--shadow2);border-color:var(--gold)}
+.card.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset,var(--shadow2)}
+.ic{
+  width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--soft-green),var(--soft-gold));
+  color:var(--forest2);display:flex;align-items:center;justify-content:center;margin-bottom:12px;flex:none;
+}
+[data-theme="dark"] .ic{color:#D9B86C}
+.kpi .v{font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--forest2)}
+[data-theme="dark"] .kpi .v{color:#E9CE88}
+.kpi .l{font-size:13px;font-weight:600;margin-top:6px}
+.kpi .s{font-size:12px;color:var(--muted);margin-top:3px}
+
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;background:var(--soft-green);color:var(--forest2);white-space:nowrap}
+[data-theme="dark"] .pill{color:#A9DFC2}
+.pill.gold{background:var(--soft-gold);color:#825E17}
+[data-theme="dark"] .pill.gold{color:#F2D283}
+.pill.amber{background:var(--soft-amber);color:#92530A}
+[data-theme="dark"] .pill.amber{color:#F7BE73}
+.pill.rose{background:var(--soft-rose);color:#9E2434}
+[data-theme="dark"] .pill.rose{color:#F5A3AE}
+.pill.blue{background:var(--soft-blue);color:#1E5288}
+[data-theme="dark"] .pill.blue{color:#9CC4F0}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;
+  background:linear-gradient(135deg,var(--forest),var(--forest3));color:#fff;
+  border-radius:10px;padding:9px 15px;font-weight:600;cursor:pointer;font-size:13.5px;
+  box-shadow:0 6px 14px rgba(18,49,38,.2);transition:transform .15s,box-shadow .15s;
+}
+.btn:hover{transform:translateY(-1px);box-shadow:0 10px 20px rgba(18,49,38,.26)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn.gold{background:linear-gradient(135deg,#A87E32,#D4AF37);color:#0E241B;box-shadow:0 6px 14px rgba(182,141,64,.28)}
+.btn.ghost{background:var(--card);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+.btn.ghost:hover{border-color:var(--gold);background:var(--card2)}
+.btn.sm{padding:6px 11px;font-size:12.5px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{
+  border:1px solid var(--line2);background:var(--card);border-radius:999px;
+  padding:6px 13px;cursor:pointer;font-size:13px;font-weight:500;transition:all .15s;
+}
+.chip:hover{border-color:var(--gold)}
+.chip[aria-pressed="true"]{background:linear-gradient(135deg,var(--forest),var(--forest3));border-color:transparent;color:#fff;box-shadow:0 4px 12px rgba(18,49,38,.24)}
+
+.callout{border-radius:var(--r);padding:15px 18px;background:var(--soft-green);border-left:4px solid var(--forest2)}
+.callout.warn{background:var(--soft-amber);border-left-color:var(--gold)}
+.callout.info{background:var(--soft-blue);border-left-color:#33699E}
+.callout.gold{background:var(--soft-gold);border-left-color:var(--gold)}
+
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.xs{font-size:11.5px}
+
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:var(--card)}
+table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
+table.tbl th,table.tbl td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.tbl th{font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;background:var(--card2)}
+table.tbl tr:last-child td{border-bottom:0}
+table.tbl .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+input[type="text"],input[type="email"],input[type="tel"],input[type="number"],input[type="date"],select,textarea{
+  width:100%;padding:8px 11px;border:1px solid var(--line2);border-radius:9px;
+  background:var(--card);color:var(--text);font-size:13.5px;
+}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+label.fl{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+
+/* ---------- Hero ---------- */
+.hero{
+  background:linear-gradient(128deg,#0F2B20 0%,#1B4332 58%,#2C5E47 100%);
+  color:#FAF8F3;border-radius:22px;padding:34px 36px;position:relative;overflow:hidden;
+  box-shadow:0 22px 48px rgba(15,43,32,.26);border:1px solid rgba(212,175,55,.26);
+}
+.hero .orb{position:absolute;border-radius:50%;pointer-events:none;opacity:.22}
+.hero .o1{width:300px;height:300px;right:-80px;top:-110px;background:radial-gradient(circle,#D4AF37,transparent 65%)}
+.hero .o2{width:240px;height:240px;right:190px;bottom:-120px;background:radial-gradient(circle,#74A088,transparent 65%)}
+.hero h1{color:#FAF8F3;font-size:35px;max-width:820px;position:relative}
+.hero p.lead{color:rgba(250,248,243,.84);position:relative}
+.hero .pill{background:rgba(255,255,255,.13);color:#FAF8F3;border:1px solid rgba(255,255,255,.16)}
+
+/* ---------- Expandable Module Cards ---------- */
+details.mod-acc{border:1px solid var(--line);border-radius:var(--r);background:var(--card);box-shadow:var(--shadow);overflow:hidden}
+details.mod-acc summary{
+  list-style:none;cursor:pointer;padding:18px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  transition:background .15s;
+}
+details.mod-acc summary::-webkit-details-marker{display:none}
+details.mod-acc summary:hover{background:var(--card2)}
+details.mod-acc[open] summary{border-bottom:1px solid var(--line);background:var(--card2)}
+.mod-body{padding:20px}
+.mod-num{
+  width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--forest),var(--sage));
+  color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;flex:none;
+}
+.mod-chev{margin-left:auto;transition:transform .2s;color:var(--muted)}
+details.mod-acc[open] .mod-chev{transform:rotate(180deg)}
+
+/* ---------- Journey Stepper & Flow ---------- */
+.journey-track{display:flex;align-items:flex-start;gap:6px;overflow-x:auto;padding:12px 4px 16px;margin-bottom:14px}
+.j-step{
+  flex:1;min-width:105px;border:1px solid var(--line);background:var(--card);border-radius:12px;
+  padding:10px 8px;cursor:pointer;text-align:center;position:relative;transition:all .18s;
+}
+.j-step:hover{border-color:var(--gold);transform:translateY(-2px)}
+.j-step.active{background:linear-gradient(145deg,var(--forest),var(--forest3));color:#fff;border-color:transparent;box-shadow:var(--shadow2)}
+.j-step.done{border-color:var(--sage);background:var(--soft-green)}
+.j-step .jn{
+  width:26px;height:26px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;background:var(--card2);color:var(--text);border:1px solid var(--line2);
+}
+.j-step.active .jn{background:var(--gold2);color:#0E241B;border-color:transparent}
+.j-step.done .jn{background:var(--forest2);color:#fff;border-color:transparent}
+.j-step .jt{font-size:11.5px;font-weight:600;line-height:1.25}
+
+/* ---------- Prototype Shell ---------- */
+.proto-frame{border:1px solid var(--line2);border-radius:18px;background:var(--card);box-shadow:var(--shadow2);overflow:hidden}
+.proto-bar{
+  background:var(--forest);color:#FAF8F3;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;
+}
+.proto-dots{display:flex;gap:6px;align-items:center}
+.proto-dots i{width:10px;height:10px;border-radius:50%;display:inline-block;background:rgba(255,255,255,.3)}
+.proto-dots i:first-child{background:#E07A5F}.proto-dots i:nth-child(2){background:#E2C275}.proto-dots i:nth-child(3){background:#81B29A}
+.proto-body{padding:22px}
+
+/* ---------- Printable AHL Case File / Rx ---------- */
+.ahl-doc{border:2px solid var(--forest2);border-radius:14px;background:#FFFEFA;color:#16221C;padding:22px}
+[data-theme="dark"] .ahl-doc{background:#FAF7EE;color:#16221C}
+.ahl-doc-head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--gold);padding-bottom:12px;margin-bottom:14px;gap:12px;flex-wrap:wrap}
+
+/* ---------- Architecture SVG ---------- */
+svg.arch-svg{width:100%;height:auto;display:block;min-width:720px}
+.arch-node{cursor:pointer;transition:opacity .15s}
+.arch-node rect{transition:stroke .15s,stroke-width .15s,fill .15s}
+.arch-node:hover rect,.arch-node.active rect{stroke:var(--gold);stroke-width:2.5}
+.arch-flow{stroke-dasharray:6 5;animation:dashflow 1.4s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-22}}
+
+/* ---------- Gantt Chart ---------- */
+.gantt-grid{display:grid;grid-template-columns:230px 1fr;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.gantt-row{display:contents}
+.gantt-lbl{padding:11px 14px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);font-size:13px;cursor:pointer;background:var(--card)}
+.gantt-lbl:hover,.gantt-lbl.sel{background:var(--soft-green)}
+.gantt-lane{position:relative;border-bottom:1px solid var(--line);padding:10px 0;background:repeating-linear-gradient(90deg,transparent,transparent calc(100%/18 - 1px),var(--line) calc(100%/18 - 1px),var(--line) calc(100%/18))}
+.gantt-bar{
+  height:24px;border-radius:7px;background:linear-gradient(90deg,var(--forest),var(--sage));color:#fff;
+  font-size:11px;font-weight:700;display:flex;align-items:center;padding:0 9px;cursor:pointer;
+  box-shadow:0 3px 8px rgba(18,49,38,.2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:transform .15s,box-shadow .15s;
+}
+.gantt-bar:hover,.gantt-bar.sel{transform:scaleY(1.08);background:linear-gradient(90deg,#9E772E,#D4AF37);color:#0E241B}
+
+/* ---------- Progress Bar ---------- */
+.pbar{height:10px;border-radius:999px;background:var(--beige);overflow:hidden;border:1px solid var(--line)}
+.pbar > i{display:block;height:100%;background:linear-gradient(90deg,var(--forest),var(--gold));border-radius:999px;transition:width .35s ease}
+
+/* ---------- Footer ---------- */
+footer.site-foot{
+  margin-top:auto;padding:18px 36px;border-top:1px solid var(--line);
+  background:var(--card2);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--muted);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1060px){
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:860px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .main{margin-left:0}
+  .mobile-bar{display:flex}
+  .topbar{padding:10px 16px}
+  .view{padding:20px 16px 36px}
+  .g2,.g3,.g4{grid-template-columns:1fr}
+  .hero{padding:24px 20px}
+  .hero h1{font-size:26px}
+  .gantt-grid{grid-template-columns:1fr}
+  .gantt-lbl{border-right:0}
+  footer.site-foot{padding:16px}
+}
+
+/* ---------- Print / Save as PDF ---------- */
+@media print{
+  .sidebar,.mobile-bar,.topbar,.noprint{display:none!important}
+  .main{margin-left:0!important}
+  .view{display:block!important;padding:10px 0 22px!important;page-break-after:auto}
+  .card,details.mod-acc{box-shadow:none!important;break-inside:avoid}
+  body{background:#fff!important;color:#111!important;font-size:12.5px}
+  .hero{background:#123126!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<div class="backdrop" id="backdrop"></div>
+
+<header class="mobile-bar">
+  <div class="row" style="gap:9px">
+    <div class="logo-mark" style="width:32px;height:32px;font-size:13px">LT</div>
+    <div><b style="font-size:14px">AHL Wellness Platform</b><div style="font-size:10.5px;opacity:.75">Linqway Techniks Proposal</div></div>
+  </div>
+  <div class="row" style="gap:6px">
+    <button type="button" id="themeBtnM" aria-label="Toggle theme">Theme</button>
+    <button type="button" id="menuBtn" aria-label="Open navigation">Menu</button>
+  </div>
+</header>
+
+<aside class="sidebar" id="sidebar" aria-label="Proposal Navigation">
+  <div class="brand">
+    <div class="logo-mark" aria-hidden="true">AHL</div>
+    <div>
+      <b>AHL Wellness Platform</b>
+      <span>Interactive Proposal &amp; Roadmap</span>
+    </div>
+  </div>
+
+  <nav class="nav" id="navList">
+    <div class="nav-grp">Executive &amp; Scope</div>
+    <button type="button" data-view="overview" aria-current="page">
+      <svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      Project Overview
+    </button>
+    <button type="button" data-view="requirements">
+      <svg class="i" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      Requirements <span class="nbadge" id="navReqPct">0%</span>
+    </button>
+    <button type="button" data-view="modules">
+      <svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      Platform Modules <span class="nbadge">8</span>
+    </button>
+    <button type="button" data-view="journeys">
+      <svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.5 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h7.5"/></svg>
+      User Journeys <span class="nbadge">7</span>
+    </button>
+    <button type="button" data-view="prototype">
+      <svg class="i" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+      Interactive Prototype <span class="nbadge">Live</span>
+    </button>
+
+    <div class="nav-grp">Architecture &amp; Stack</div>
+    <button type="button" data-view="architecture">
+      <svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v4M5 17v-3h14v3"/></svg>
+      System Architecture
+    </button>
+    <button type="button" data-view="techstack">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      Technology Stack
+    </button>
+    <button type="button" data-view="integrations">
+      <svg class="i" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      Third-Party Integrations
+    </button>
+
+    <div class="nav-grp">Delivery &amp; Commercials</div>
+    <button type="button" data-view="roadmap">
+      <svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M7 14h5M10 17h7"/></svg>
+      Development Roadmap
+    </button>
+    <button type="button" data-view="quotation">
+      <svg class="i" viewBox="0 0 24 24"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"/></svg>
+      Project Quotation
+    </button>
+    <button type="button" data-view="opcosts">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+      Operational Costs
+    </button>
+    <button type="button" data-view="deliverables">
+      <svg class="i" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+      Deliverables
+    </button>
+    <button type="button" data-view="scope">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Scope &amp; Assumptions
+    </button>
+    <button type="button" data-view="future">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 3v3M18.36 5.64l-2.12 2.12M21 12h-3M5.64 5.64l2.12 2.12M3 12h3M9 18h6M10 21h4M12 8a4 4 0 0 1 2.83 6.83L14 16h-4l-.83-1.17A4 4 0 0 1 12 8z"/></svg>
+      Future Enhancements
+    </button>
+  </nav>
+
+  <div class="side-foot">
+    <button type="button" id="themeBtn" title="Toggle light or dark appearance">
+      <svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <span id="themeLbl">Dark Mode</span>
+    </button>
+    <button type="button" id="printBtn" title="Print or Save Proposal as PDF">
+      <svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Print / PDF
+    </button>
+  </div>
+  <div class="side-company">
+    <b>Linqway Techniks Pvt. Ltd.</b><br>
+    linqway.com · hr@linqway.com<br>
+    +91 98455 40209
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar noprint">
+    <div class="topbar-left">
+      <span class="pill gold">Confidential Client Proposal</span>
+      <span id="crumbTxt">Project Overview</span>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="btn ghost sm" onclick="go('prototype')">Experience Prototype</button>
+      <button type="button" class="btn gold sm" onclick="go('quotation')">Estimate: <span id="topEst">₹9,85,000</span></button>
+    </div>
+  </div>
+
+  <!-- ===================== 1. PROJECT OVERVIEW ===================== -->
+  <section class="view active" id="view-overview">
+    <div class="hero">
+      <div class="orb o1"></div><div class="orb o2"></div>
+      <div class="row" style="margin-bottom:12px">
+        <span class="pill">Digital Project Proposal &amp; Technical Roadmap</span>
+        <span class="pill">Prepared by Linqway Techniks Pvt. Ltd.</span>
+      </div>
+      <h1>AHL Ayurveda, Yoga &amp; Holistic Wellness Platform</h1>
+      <p class="lead">
+        A unified, HIPAA/DPDP-aware digital healthcare and holistic wellness ecosystem connecting online Ayurveda consultations, therapeutic &amp; everyday yoga subscriptions, structured courses, free Prakriti self-assessments, editorial blogs, events, and community engagement.
+      </p>
+      <div class="row" style="margin-top:20px">
+        <button type="button" class="btn gold" onclick="go('prototype')">Launch Interactive Prototype</button>
+        <button type="button" class="btn" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25)" onclick="go('modules')">Explore All 8 Modules</button>
+        <button type="button" class="btn" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25)" onclick="go('quotation')">Configure Quotation</button>
+      </div>
+    </div>
+
+    <div class="grid g4" style="margin-top:20px" id="kpiStrip">
+      <div class="card kpi"><div class="v" data-count="8">8</div><div class="l">Core Platform Modules</div><div class="s">Mapped directly from client brief</div></div>
+      <div class="card kpi"><div class="v" data-count="5">5</div><div class="l">Role-Based Portals</div><div class="s">Patient, Doctor, Yoga, Student, Admin</div></div>
+      <div class="card kpi"><div class="v" data-count="6">6</div><div class="l">Delivery Phases</div><div class="s">Est. <span id="ovDuration">18 Weeks</span> (parallel streams)</div></div>
+      <div class="card kpi"><div class="v" id="ovQuote">₹9,85,000</div><div class="l">Recommended Package</div><div class="s">Editable indicative estimate (excl. GST)</div></div>
+    </div>
+
+    <h2>Core Strategic Objectives</h2>
+    <div class="grid g3" id="objectivesGrid"></div>
+
+    <h2>Interactive Overview of All 8 Platform Modules</h2>
+    <p class="small muted" style="margin:-6px 0 14px">Click any module card to inspect detailed functional specifications, or launch its live frontend simulation.</p>
+    <div class="grid g4" id="overviewModulesGrid"></div>
+
+    <div class="callout warn" style="margin-top:22px">
+      <h3>Proposal Governance &amp; Client Validation Notice</h3>
+      <p class="small" style="margin:6px 0 0">
+        This interactive web application is a <strong>software development proposal and architectural roadmap</strong> designed for scope confirmation, budget alignment, and milestone sign-off. All clinical questionnaires, Prakriti scoring logic, course syllabi, pricing, and regulatory compliance workflows require validation by AHL's qualified Ayurveda doctors, yoga specialists, and legal advisors prior to production launch.
+      </p>
+    </div>
+  </section>
+
+  <!-- ===================== 2. REQUIREMENTS ===================== -->
+  <section class="view" id="view-requirements">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Requirement Traceability &amp; Client Sign-Off</p>
+        <h1>Handwritten Brief Analysis &amp; Client Dependencies</h1>
+        <p class="lead">Every requirement captured from the client's three handwritten specification sheets mapped alongside supporting operational features and interactive sign-off readiness tracking.</p>
+      </div>
+      <div class="row noprint">
+        <button type="button" class="btn ghost sm" id="resetChecklistBtn">Reset Checklist</button>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-bottom:20px">
+      <div class="card soft">
+        <span class="pill">Page 1 of Handwritten Notes</span>
+        <h3 style="margin-top:10px">1. Ayurveda Consultation</h3>
+        <ul class="small" style="padding-left:18px;margin:6px 0 0">
+          <li>Online consultations + Patient &amp; Medical forms</li>
+          <li>Automated message on patient login</li>
+          <li>Follow-up reminders via SMS, WhatsApp &amp; Email</li>
+          <li>Prescription delivered to registered WA &amp; Email</li>
+          <li>Patient medical data designed like an <strong>AHL-branded Case File</strong></li>
+          <li>Prakriti analysis form for 1st-time users</li>
+          <li>Follow-up results, booking + receipt to WA &amp; Email, follow-up bookings &amp; payments</li>
+        </ul>
+      </div>
+      <div class="card soft">
+        <span class="pill">Page 2 of Handwritten Notes</span>
+        <h3 style="margin-top:10px">2. Yoga &amp; Subscriptions</h3>
+        <ul class="small" style="padding-left:18px;margin:6px 0 0">
+          <li>Live sessions for subscribers via <strong>Google Meet</strong></li>
+          <li>User form → Subscriber payment route → Receipt + Joining Link + Auto-invite to Community for daily tips</li>
+          <li><strong>8 Services:</strong> Everyday Wellness, Therapeutic Yoga (with Consultation Appointment &amp; Health Form), Pranayama &amp; Meditation, Geriatric / Chair Yoga, Corporate Yoga, Yoga for Teens, Yoga for Sports Health, Yoga for Rehabilitation</li>
+        </ul>
+      </div>
+      <div class="card soft">
+        <span class="pill">Page 3 of Handwritten Notes</span>
+        <h3 style="margin-top:10px">3–8. Courses, Blogs, Prakriti &amp; Community</h3>
+        <ul class="small" style="padding-left:18px;margin:6px 0 0">
+          <li><strong>3. Courses:</strong> Ayurveda (BAMS students &amp; Non-medical students) + Yoga (Techniques)</li>
+          <li><strong>4. Blogging:</strong> Ayurveda &amp; Yoga categories</li>
+          <li><strong>5. Know Your Prakriti (Free):</strong> Prakriti analysis chart &amp; Health assessment chart</li>
+          <li><strong>6. Join Holistic Community / Join AHL:</strong> User details + everyday health, Ayurveda &amp; yoga tips</li>
+          <li><strong>7. Contact</strong> &amp; <strong>8. Upcoming Events</strong></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px">
+      <div class="row" style="margin-bottom:10px">
+        <div>
+          <h2 style="margin:0">Client Dependency &amp; Requirement Readiness Checklist</h2>
+          <p class="small muted" style="margin:3px 0 0">Update status for each of the 32 client inputs required to lock design, clinical logic, and integrations. Saved locally in your browser.</p>
+        </div>
+        <div class="spacer"></div>
+        <div style="text-align:right">
+          <div style="font-size:24px;font-weight:800;color:var(--forest2)" id="reqPctNum">0%</div>
+          <div class="xs muted" id="reqPctSub">0 of 32 Approved / Received</div>
+        </div>
+      </div>
+      <div class="pbar" style="margin-bottom:14px"><i id="reqProgressBar" style="width:0%"></i></div>
+
+      <div class="row noprint" style="margin-bottom:14px">
+        <div class="chips" id="reqFilterChips">
+          <button type="button" class="chip" data-rf="All" aria-pressed="true">All (32)</button>
+          <button type="button" class="chip" data-rf="Pending" aria-pressed="false">Pending</button>
+          <button type="button" class="chip" data-rf="Received" aria-pressed="false">Received</button>
+          <button type="button" class="chip" data-rf="Under Review" aria-pressed="false">Under Review</button>
+          <button type="button" class="chip" data-rf="Approved" aria-pressed="false">Approved</button>
+        </div>
+        <div class="spacer"></div>
+        <div style="min-width:220px"><input type="text" id="reqSearch" placeholder="Filter dependencies..."></div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>#</th><th>Client Input / Dependency</th><th>Related Area</th><th>Priority</th><th>Status</th></tr>
+          </thead>
+          <tbody id="reqChecklistBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 3. PLATFORM MODULES ===================== -->
+  <section class="view" id="view-modules">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Detailed Functional Specification</p>
+        <h1>All 8 Platform Modules &amp; Access Roles</h1>
+        <p class="lead">Comprehensive breakdown of confirmed requirements and proposed supporting capabilities across clinical consultations, yoga subscriptions, education, assessments, content, and community.</p>
+      </div>
+      <div class="row noprint">
+        <button type="button" class="btn ghost sm" id="expandAllMods">Expand All</button>
+        <button type="button" class="btn ghost sm" id="collapseAllMods">Collapse All</button>
+      </div>
+    </div>
+
+    <div class="chips noprint" id="modFilterChips" style="margin-bottom:16px">
+      <button type="button" class="chip" data-mf="all" aria-pressed="true">All 8 Modules</button>
+      <button type="button" class="chip" data-mf="clinical" aria-pressed="false">Clinical &amp; Ayurveda</button>
+      <button type="button" class="chip" data-mf="wellness" aria-pressed="false">Yoga &amp; Prakriti</button>
+      <button type="button" class="chip" data-mf="learning" aria-pressed="false">Courses &amp; Blogs</button>
+      <button type="button" class="chip" data-mf="community" aria-pressed="false">Community, Contact &amp; Events</button>
+    </div>
+
+    <div class="grid" style="gap:14px" id="modulesAccordion"></div>
+
+    <h2>Proposed Role-Based Access Control (RBAC) Matrix</h2>
+    <div class="callout info" style="margin-bottom:14px">
+      <p class="small" style="margin:0"><strong>Proposed — Pending Client Confirmation:</strong> The five user roles and permissions below are recommended to separate clinical records, instructor rosters, student learning, and administrative finance cleanly.</p>
+    </div>
+    <div class="chips noprint" id="roleSelector" style="margin-bottom:14px"></div>
+    <div class="card" id="roleDetailCard" style="margin-bottom:16px"></div>
+    <div class="table-wrap">
+      <table class="tbl" id="rbacMatrixTable"></table>
+    </div>
+  </section>
+
+  <!-- ===================== 4. USER JOURNEYS ===================== -->
+  <section class="view" id="view-journeys">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Animated End-to-End Workflows</p>
+        <h1>Interactive User Journey Diagrams</h1>
+        <p class="lead">Select any of the seven core platform journeys and click individual steps (or play the guided walkthrough) to inspect UI functionality, data captured, backend operations, and third-party integrations.</p>
+      </div>
+      <div class="row noprint">
+        <button type="button" class="btn gold sm" id="playJourneyBtn">Play Walkthrough</button>
+        <button type="button" class="btn ghost sm" id="prevJStepBtn">Prev Step</button>
+        <button type="button" class="btn ghost sm" id="nextJStepBtn">Next Step</button>
+      </div>
+    </div>
+
+    <div class="chips" id="journeyTabs" style="margin-bottom:16px"></div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <h3 id="jTitle" style="margin:0;font-size:18px"></h3>
+        <span class="pill" id="jBadge"></span>
+      </div>
+      <div class="journey-track" id="journeyTrack"></div>
+      <div class="grid g2" id="journeyStepDetail"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 5. INTERACTIVE PROTOTYPE ===================== -->
+  <section class="view" id="view-prototype">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Experience the Proposed Platform</p>
+        <h1>Interactive Frontend Prototype</h1>
+        <p class="lead">Hands-on simulation of AHL's patient, yoga, course, Prakriti assessment, community, and role-based portal workflows using fictional demonstration data.</p>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-bottom:16px">
+      <p class="small" style="margin:0">
+        <strong>Interactive Demonstration Notice:</strong> This prototype uses fictional sample data solely to illustrate UX flows. It does <strong>not</strong> store real patient medical records, process live payments, or transmit real WhatsApp, SMS, or email messages.
+      </p>
+    </div>
+
+    <div class="chips noprint" id="protoTabs" style="margin-bottom:16px">
+      <button type="button" class="chip" data-pt="ayurveda" aria-pressed="true">1. Ayurveda Consultation &amp; Booking</button>
+      <button type="button" class="chip" data-pt="casefile" aria-pressed="false">2. AHL Case File &amp; Prescription</button>
+      <button type="button" class="chip" data-pt="yoga" aria-pressed="false">3. Yoga &amp; GMeet Dashboard</button>
+      <button type="button" class="chip" data-pt="courses" aria-pressed="false">4. Course Catalogue &amp; Student</button>
+      <button type="button" class="chip" data-pt="prakriti" aria-pressed="false">5. Know Your Prakriti (Free)</button>
+      <button type="button" class="chip" data-pt="community" aria-pressed="false">6. Community, Blogs &amp; Events</button>
+      <button type="button" class="chip" data-pt="portals" aria-pressed="false">7. Admin, Doctor &amp; Instructor Portals</button>
+    </div>
+
+    <div class="proto-frame">
+      <div class="proto-bar">
+        <div class="proto-dots"><i></i><i></i><i></i><span style="margin-left:8px;opacity:.9" id="protoUrlBar">https://demo.ahlwellness.in/consultations</span></div>
+        <span class="pill gold" style="font-size:11px">Fictional Demo Environment</span>
+      </div>
+      <div class="proto-body" id="protoBody"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 6. SYSTEM ARCHITECTURE ===================== -->
+  <section class="view" id="view-architecture">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Technical Blueprint &amp; Data Protection</p>
+        <h1>System Architecture, Flows &amp; Security</h1>
+        <p class="lead">Interactive component architecture, dedicated operational workflows, and healthcare-aligned privacy controls.</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <div class="row" style="margin-bottom:10px">
+        <h3 style="margin:0">Interactive Architecture Topology</h3>
+        <span class="pill">Click any component node to inspect responsibilities</span>
+      </div>
+      <div style="overflow-x:auto">
+        <svg class="arch-svg" viewBox="0 0 980 470" role="img" aria-label="AHL System Architecture Diagram">
+          <defs>
+            <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#B68D40"/></marker>
+            <linearGradient id="hubGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#123126"/><stop offset="100%" stop-color="#265843"/></linearGradient>
+          </defs>
+          <!-- Layer labels -->
+          <text x="14" y="24" font-size="11" font-weight="700" fill="#5B6B62">CLIENT PORTALS &amp; PUBLIC WEB</text>
+          <text x="14" y="162" font-size="11" font-weight="700" fill="#5B6B62">API GATEWAY, AUTH &amp; DOMAIN SERVICES</text>
+          <text x="14" y="346" font-size="11" font-weight="700" fill="#5B6B62">DATA, STORAGE &amp; EXTERNAL INTEGRATIONS</text>
+
+          <!-- Connections -->
+          <path class="arch-flow" d="M85,95 L85,180 M245,95 L245,180 M405,95 L405,180 M565,95 L565,180 M725,95 L725,180 M885,95 L885,180" stroke="#4F7766" stroke-width="1.6" fill="none" marker-end="url(#arr)"/>
+          <path class="arch-flow" d="M490,235 L150,365 M490,235 L360,365 M490,235 L580,365 M490,235 L820,365" stroke="#B68D40" stroke-width="1.8" fill="none" marker-end="url(#arr)"/>
+
+          <!-- Top Portals -->
+          <g class="arch-node active" data-arch="public"><rect x="14" y="38" width="142" height="56" rx="10" fill="#FAF8F3" stroke="#4F7766" stroke-width="1.6"/><text x="85" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#16221C">Public Website</text><text x="85" y="80" text-anchor="middle" font-size="10" fill="#5B6B62">SEO, Blogs, Prakriti, Events</text></g>
+          <g class="arch-node" data-arch="patient"><rect x="174" y="38" width="142" height="56" rx="10" fill="#FAF8F3" stroke="#4F7766" stroke-width="1.6"/><text x="245" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#16221C">Patient Portal</text><text x="245" y="80" text-anchor="middle" font-size="10" fill="#5B6B62">Booking, Case File, Rx</text></g>
+          <g class="arch-node" data-arch="doctor"><rect x="334" y="38" width="142" height="56" rx="10" fill="#FAF8F3" stroke="#4F7766" stroke-width="1.6"/><text x="405" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#16221C">Doctor Portal</text><text x="405" y="80" text-anchor="middle" font-size="10" fill="#5B6B62">Consults, Notes, Rx</text></g>
+          <g class="arch-node" data-arch="yoga"><rect x="494" y="38" width="142" height="56" rx="10" fill="#FAF8F3" stroke="#4F7766" stroke-width="1.6"/><text x="565" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#16221C">Instructor Portal</text><text x="565" y="80" text-anchor="middle" font-size="10" fill="#5B6B62">Batches, GMeet, Forms</text></g>
+          <g class="arch-node" data-arch="student"><rect x="654" y="38" width="142" height="56" rx="10" fill="#FAF8F3" stroke="#4F7766" stroke-width="1.6"/><text x="725" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#16221C">Student Portal</text><text x="725" y="80" text-anchor="middle" font-size="10" fill="#5B6B62">Courses, Progress, Certs</text></g>
+          <g class="arch-node" data-arch="admin"><rect x="814" y="38" width="150" height="56" rx="10" fill="#FAF1DC" stroke="#B68D40" stroke-width="1.8"/><text x="889" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#16221C">Admin Dashboard</text><text x="889" y="80" text-anchor="middle" font-size="10" fill="#5B6B62">Operations, Finance, CMS</text></g>
+
+          <!-- Middle Layer -->
+          <g class="arch-node" data-arch="api"><rect x="14" y="180" width="230" height="62" rx="12" fill="url(#hubGrad)" stroke="#D4AF37" stroke-width="1.6"/><text x="129" y="207" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">Backend REST API</text><text x="129" y="225" text-anchor="middle" font-size="10.5" fill="#D9E7DF">Validation, Rate Limit, Audit</text></g>
+          <g class="arch-node" data-arch="auth"><rect x="260" y="180" width="210" height="62" rx="12" fill="#E8F2EC" stroke="#1B4332" stroke-width="1.6"/><text x="365" y="207" text-anchor="middle" font-size="12.5" font-weight="700" fill="#123126">Auth, RBAC &amp; MFA</text><text x="365" y="225" text-anchor="middle" font-size="10.5" fill="#4F7766">OTP/JWT, Consent, Permissions</text></g>
+          <g class="arch-node" data-arch="sched"><rect x="486" y="180" width="230" height="62" rx="12" fill="#FAF8F3" stroke="#4F7766" stroke-width="1.5"/><text x="601" y="207" text-anchor="middle" font-size="12.5" font-weight="700" fill="#16221C">Scheduling &amp; Video Service</text><text x="601" y="225" text-anchor="middle" font-size="10.5" fill="#5B6B62">Slots, GMeet, Calendar Sync</text></g>
+          <g class="arch-node" data-arch="pay"><rect x="732" y="180" width="232" height="62" rx="12" fill="#FAF8F3" stroke="#4F7766" stroke-width="1.5"/><text x="848" y="207" text-anchor="middle" font-size="12.5" font-weight="700" fill="#16221C">Payments &amp; Courses Service</text><text x="848" y="225" text-anchor="middle" font-size="10.5" fill="#5B6B62">Webhooks, Receipts, LMS</text></g>
+
+          <g class="arch-node" data-arch="notify"><rect x="260" y="258" width="230" height="54" rx="10" fill="#FAF1DC" stroke="#B68D40" stroke-width="1.4"/><text x="375" y="282" text-anchor="middle" font-size="12" font-weight="700" fill="#16221C">Notification &amp; Reminder Jobs</text><text x="375" y="298" text-anchor="middle" font-size="10" fill="#5B6B62">WhatsApp, SMS, Email, Daily Tips</text></g>
+          <g class="arch-node" data-arch="analytics"><rect x="510" y="258" width="230" height="54" rx="10" fill="#EBF2FA" stroke="#33699E" stroke-width="1.4"/><text x="625" y="282" text-anchor="middle" font-size="12" font-weight="700" fill="#16221C">Analytics &amp; PDF Engine</text><text x="625" y="298" text-anchor="middle" font-size="10" fill="#5B6B62">Case Files, Rx PDF, Reports</text></g>
+
+          <!-- Bottom Data & Infra -->
+          <g class="arch-node" data-arch="db"><rect x="40" y="366" width="210" height="72" rx="12" fill="#E8F2EC" stroke="#1B4332" stroke-width="1.8"/><text x="145" y="396" text-anchor="middle" font-size="13" font-weight="700" fill="#123126">PostgreSQL Database</text><text x="145" y="416" text-anchor="middle" font-size="10.5" fill="#4F7766">Encrypted PII, Consults, Orders</text></g>
+          <g class="arch-node" data-arch="storage"><rect x="276" y="366" width="210" height="72" rx="12" fill="#FAF8F3" stroke="#4F7766" stroke-width="1.6"/><text x="381" y="396" text-anchor="middle" font-size="13" font-weight="700" fill="#16221C">Secure Object Storage</text><text x="381" y="416" text-anchor="middle" font-size="10.5" fill="#5B6B62">Signed URLs for Labs, Rx, PDFs</text></g>
+          <g class="arch-node" data-arch="ext"><rect x="512" y="366" width="210" height="72" rx="12" fill="#FAF1DC" stroke="#B68D40" stroke-width="1.6"/><text x="617" y="396" text-anchor="middle" font-size="13" font-weight="700" fill="#16221C">External APIs</text><text x="617" y="416" text-anchor="middle" font-size="10.5" fill="#5B6B62">Razorpay, GMeet, WA, SMS, Maps</text></g>
+          <g class="arch-node" data-arch="ops"><rect x="748" y="366" width="210" height="72" rx="12" fill="#EBF2FA" stroke="#33699E" stroke-width="1.6"/><text x="853" y="396" text-anchor="middle" font-size="13" font-weight="700" fill="#16221C">Backups &amp; Monitoring</text><text x="853" y="416" text-anchor="middle" font-size="10.5" fill="#5B6B62">Daily Snapshots, Audit Logs, SSL</text></g>
+        </svg>
+      </div>
+      <div class="callout gold" id="archInspector" style="margin-top:14px"></div>
+    </div>
+
+    <h2>Dedicated Operational Data Flows</h2>
+    <div class="chips" id="archFlowTabs" style="margin-bottom:12px">
+      <button type="button" class="chip" data-af="payflow" aria-pressed="true">1. Payment Verification Flow</button>
+      <button type="button" class="chip" data-af="medflow" aria-pressed="false">2. Medical Record Access Flow</button>
+      <button type="button" class="chip" data-af="remflow" aria-pressed="false">3. Automated Reminder Flow</button>
+    </div>
+    <div class="card" id="archFlowBox" style="margin-bottom:22px"></div>
+
+    <h2>Security, Privacy &amp; Healthcare Data Governance</h2>
+    <div class="grid g3" id="securityGrid" style="margin-bottom:14px"></div>
+    <div class="callout warn">
+      <h3>Regulatory &amp; Legal Validation Disclaimer</h3>
+      <p class="small" style="margin:6px 0 0">
+        The technical safeguards above (encryption in transit/at rest, RBAC, MFA, audit logs, consent flags, and signed URLs) follow industry best practices. Implementing technical security features does <strong>not</strong> by itself constitute legal or regulatory compliance. AHL's qualified legal counsel and healthcare compliance advisors must validate applicability and alignment with India's <strong>Digital Personal Data Protection (DPDP) Act</strong>, Telemedicine Practice Guidelines, clinical consent standards, and retention mandates prior to production go-live.
+      </p>
+    </div>
+  </section>
+
+  <!-- ===================== 7. TECHNOLOGY STACK ===================== -->
+  <section class="view" id="view-techstack">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Production Architecture Recommendations</p>
+        <h1>Proposed Technology Stack</h1>
+        <p class="lead">Scalable, maintainable, and cost-effective technologies selected for long-term reliability and clinical data security.</p>
+      </div>
+    </div>
+    <div class="callout info" style="margin-bottom:16px">
+      <p class="small" style="margin:0"><strong>Proposal Architecture Note:</strong> While the proposed production platform utilizes a full-stack React + API + PostgreSQL cloud architecture, this interactive roadmap website itself is built as a zero-dependency single HTML file for instant viewing and Vercel deployment.</p>
+    </div>
+    <div class="grid g2" id="techStackGrid"></div>
+  </section>
+
+  <!-- ===================== 8. THIRD-PARTY INTEGRATIONS ===================== -->
+  <section class="view" id="view-integrations">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">External Services &amp; Pricing Models</p>
+        <h1>Third-Party Integration Matrix</h1>
+        <p class="lead">Detailed comparison of proposed and alternative vendors, setup prerequisites, dependencies, and recurring pricing structures. Free tiers are never assumed permanently free.</p>
+      </div>
+    </div>
+
+    <div class="chips noprint" id="intFilterChips" style="margin-bottom:14px">
+      <button type="button" class="chip" data-if="All" aria-pressed="true">All Integrations (12)</button>
+      <button type="button" class="chip" data-if="Transaction" aria-pressed="false">Transaction Fees</button>
+      <button type="button" class="chip" data-if="Usage" aria-pressed="false">Usage-Based</button>
+      <button type="button" class="chip" data-if="Subscription" aria-pressed="false">Subscription / Tiered</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>Integration</th><th>Purpose &amp; Module</th><th>Proposed Vendor</th><th>Alternative</th>
+            <th>One-Time Setup</th><th>Cost Model</th><th>Dependencies</th><th>Client Status</th>
+          </tr>
+        </thead>
+        <tbody id="integrationMatrixBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================== 9. DEVELOPMENT ROADMAP ===================== -->
+  <section class="view" id="view-roadmap">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">6-Phase Delivery Schedule</p>
+        <h1>Interactive Development Roadmap &amp; Gantt</h1>
+        <p class="lead">Realistic delivery timeline engineered around clinical dependencies, parallel frontend/backend tracks, and formal client UAT checkpoints.</p>
+      </div>
+      <div class="row noprint">
+        <button type="button" class="btn ghost sm" id="ganttModeBtn">Switch to Phase Cards</button>
+      </div>
+    </div>
+
+    <div class="grid g4" style="margin-bottom:18px">
+      <div class="card kpi"><div class="v">18 Weeks</div><div class="l">Estimated Total Duration</div><div class="s">~4.5 Months (with parallel streams)</div></div>
+      <div class="card kpi"><div class="v">6 Engineers</div><div class="l">Assumed Delivery Team</div><div class="s">1 Architect, 2 Full-Stack, 1 UI/UX, 1 QA, 1 PM</div></div>
+      <div class="card kpi"><div class="v">6 Phases</div><div class="l">Structured Milestones</div><div class="s">Each gated by client review checkpoint</div></div>
+      <div class="card kpi"><div class="v">3 Weeks</div><div class="l">Dedicated QA &amp; UAT</div><div class="s">Security, Payment, Load &amp; Responsive checks</div></div>
+    </div>
+
+    <div id="ganttContainer" class="card" style="margin-bottom:18px">
+      <div class="row" style="margin-bottom:10px">
+        <h3 style="margin:0">Interactive 18-Week Gantt Timeline</h3>
+        <span class="pill">Click any phase bar to inspect milestones, dependencies &amp; review gates</span>
+      </div>
+      <div style="overflow-x:auto">
+        <div class="gantt-grid" id="ganttGrid" style="min-width:740px"></div>
+      </div>
+    </div>
+
+    <div id="phaseCardsContainer" class="grid g3" hidden style="margin-bottom:18px"></div>
+
+    <div class="card" id="phaseDetailBox"></div>
+  </section>
+
+  <!-- ===================== 10. PROJECT QUOTATION ===================== -->
+  <section class="view" id="view-quotation">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Indicative Investment &amp; Payment Milestones</p>
+        <h1>Interactive Project Quotation</h1>
+        <p class="lead">Select a package, toggle optional modules, customize line-item pricing, configure GST/discount, and export your quotation. <strong>All prices are indicative and editable, subject to final scope approval.</strong></p>
+      </div>
+      <div class="row noprint">
+        <button type="button" class="btn ghost sm" id="exportCsvBtn">Export Quotation CSV</button>
+        <button type="button" class="btn ghost sm" id="resetQuoteBtn">Reset Quotation</button>
+      </div>
+    </div>
+
+    <div class="grid g3" id="packageCards" style="margin-bottom:20px"></div>
+
+    <div class="card" style="margin-bottom:20px">
+      <div class="row" style="margin-bottom:12px">
+        <h3 style="margin:0">Module-Wise Development Breakdown (INR)</h3>
+        <span class="pill gold">Indicative &amp; Editable</span>
+      </div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>Include</th><th>Workstream / Module</th><th>Scope Summary</th><th>Duration Impact</th><th class="num">Estimate (₹)</th></tr>
+          </thead>
+          <tbody id="quoteLinesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-bottom:20px">
+      <div class="card">
+        <h3>Adjustments &amp; Tax Settings</h3>
+        <div class="grid g2" style="margin-top:12px">
+          <div>
+            <label class="fl" for="discountType">Discount Type</label>
+            <select id="discountType">
+              <option value="pct">Percentage (%)</option>
+              <option value="flat">Flat Amount (₹)</option>
+            </select>
+          </div>
+          <div>
+            <label class="fl" for="discountVal">Discount Value</label>
+            <input type="number" id="discountVal" min="0" step="1" value="0">
+          </div>
+          <div>
+            <label class="fl" for="gstToggle">Apply GST</label>
+            <select id="gstToggle">
+              <option value="on">Yes — Include GST</option>
+              <option value="off">No — Exclude GST</option>
+            </select>
+          </div>
+          <div>
+            <label class="fl" for="gstPct">GST Percentage (%)</label>
+            <input type="number" id="gstPct" min="0" max="28" step="1" value="18">
+          </div>
+        </div>
+        <div class="callout info" style="margin-top:14px">
+          <p class="small" style="margin:0">Package selection updates module inclusion &amp; baseline estimates automatically. Editing any module price switches view to customized line pricing while preserving calculations.</p>
+        </div>
+      </div>
+
+      <div class="card soft">
+        <h3>Quotation Summary</h3>
+        <div id="quoteSummaryRows" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <div>
+          <h3 style="margin:0">Proposed Milestone-Based Payment Schedule</h3>
+          <p class="xs muted" style="margin:2px 0 0">Adjust milestone percentages below; schedule validates that total equals 100%.</p>
+        </div>
+        <div class="spacer"></div>
+        <span class="pill" id="milestoneSumBadge">Total: 100%</span>
+      </div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>Milestone Stage</th><th>Trigger / Deliverable</th><th style="width:120px">Share (%)</th><th class="num">Amount (₹)</th></tr></thead>
+          <tbody id="milestoneScheduleBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 11. OPERATIONAL COSTS ===================== -->
+  <section class="view" id="view-opcosts">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Post-Launch Running Expenses</p>
+        <h1>Monthly &amp; Annual Operational Cost Calculator</h1>
+        <p class="lead">Separate ongoing cloud, communication, payment gateway, and maintenance expenses from one-time development investment. All vendor rates are configurable assumptions.</p>
+      </div>
+      <div class="row noprint">
+        <button type="button" class="btn ghost sm" id="resetOpBtn">Reset Assumptions</button>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-bottom:20px">
+      <div class="card">
+        <h3>Usage &amp; Volume Assumptions</h3>
+        <div class="grid g2" style="margin-top:10px" id="opVolumeInputs"></div>
+      </div>
+      <div class="card">
+        <h3>Configurable Vendor Unit Rates (₹)</h3>
+        <div class="grid g2" style="margin-top:10px" id="opRateInputs"></div>
+      </div>
+    </div>
+
+    <div class="grid g4" style="margin-bottom:18px" id="opSummaryCards"></div>
+
+    <div class="card soft">
+      <h3>First-Year Total Cost of Ownership (TCO)</h3>
+      <div id="opTcoBreakdown" style="margin-top:10px"></div>
+      <p class="xs muted" style="margin:12px 0 0">* Vendor pricing depends on selected cloud region, WhatsApp Business conversation category (utility vs. marketing), DLT SMS registration, and Razorpay/gateway TDR agreements.</p>
+    </div>
+  </section>
+
+  <!-- ===================== 12. DELIVERABLES ===================== -->
+  <section class="view" id="view-deliverables">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Tangible Handover Artifacts</p>
+        <h1>Project Deliverables</h1>
+        <p class="lead">Complete inventory of applications, APIs, portals, integrations, documentation, and training delivered across the engagement.</p>
+      </div>
+    </div>
+    <div class="chips noprint" id="delivFilterChips" style="margin-bottom:14px">
+      <button type="button" class="chip" data-df="All" aria-pressed="true">All 22 Deliverables</button>
+      <button type="button" class="chip" data-df="Portals" aria-pressed="false">Web &amp; Portals</button>
+      <button type="button" class="chip" data-df="Core Systems" aria-pressed="false">Core Systems &amp; APIs</button>
+      <button type="button" class="chip" data-df="Handover" aria-pressed="false">Deployment, Docs &amp; Training</button>
+    </div>
+    <div class="grid g3" id="deliverablesGrid"></div>
+  </section>
+
+  <!-- ===================== 13. SCOPE & ASSUMPTIONS ===================== -->
+  <section class="view" id="view-scope">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Clarity &amp; Governance</p>
+        <h1>Scope Classification &amp; Key Assumptions</h1>
+        <p class="lead">Clear separation between confirmed handwritten requirements, recommended operational foundations, and optional future enhancements.</p>
+      </div>
+    </div>
+
+    <div class="grid g3" id="scopeColumns" style="margin-bottom:20px"></div>
+
+    <div class="callout warn" style="margin-bottom:20px">
+      <h3>Change Management Policy</h3>
+      <p class="small" style="margin:6px 0 0">
+        Any major functional additions, third-party integration pivots, or structural workflow changes requested after formal <strong>Scope &amp; UI/UX Sign-Off (Phase 1)</strong> will be evaluated via a formal Change Request (CR) specifying impact on development cost, sprint timeline, and testing scope before implementation.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>Technical &amp; Project Assumptions</h3>
+      <div class="grid g2" style="margin-top:10px" id="assumptionsGrid"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 14. FUTURE ENHANCEMENTS ===================== -->
+  <section class="view" id="view-future">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Phase 2+ Growth Horizon</p>
+        <h1>Optional Future Enhancements</h1>
+        <p class="lead">High-value expansion capabilities intentionally excluded from the initial launch scope so the core platform ships cleanly and on schedule. Available as separate approved phases.</p>
+      </div>
+    </div>
+    <div class="callout gold" style="margin-bottom:16px">
+      <p class="small" style="margin:0"><strong>Out of Initial Scope:</strong> None of the items below are included in the base Phases 1–6 estimate unless explicitly selected during commercial negotiation.</p>
+    </div>
+    <div class="grid g3" id="futureGrid"></div>
+  </section>
+
+  <footer class="site-foot">
+    <div>
+      <strong>Prepared by Linqway Techniks Pvt. Ltd. | Confidential Project Proposal | For Client Discussion and Scope Approval</strong>
+    </div>
+    <div class="row" style="gap:16px">
+      <a href="https://linqway.com/" target="_blank" rel="noopener">https://linqway.com/</a>
+      <a href="mailto:hr@linqway.com">hr@linqway.com</a>
+      <span>+91 98455 40209</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const inr = n => "₹" + Math.round(Number(n) || 0).toLocaleString("en-IN");
+
+  /* ================= THEME, NAVIGATION & PRINT ================= */
+  const setTheme = t => {
+    document.documentElement.dataset.theme = t;
+    $("#themeLbl").textContent = t === "dark" ? "Light Mode" : "Dark Mode";
+    try { localStorage.setItem("ahl_theme", t); } catch (e) {}
+  };
+  let savedTheme = "light";
+  try { savedTheme = localStorage.getItem("ahl_theme") || "light"; } catch (e) {}
+  setTheme(savedTheme);
+  const toggleTheme = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  $("#themeBtn").addEventListener("click", toggleTheme);
+  $("#themeBtnM").addEventListener("click", toggleTheme);
+
+  const VIEW_TITLES = {
+    overview:"Project Overview", requirements:"Requirements & Client Checklist", modules:"Platform Modules & Roles",
+    journeys:"Interactive User Journeys", prototype:"Experience the Proposed Platform", architecture:"System Architecture & Security",
+    techstack:"Technology Stack", integrations:"Third-Party Integrations", roadmap:"Development Roadmap",
+    quotation:"Project Quotation", opcosts:"Operational Costs", deliverables:"Deliverables",
+    scope:"Scope & Assumptions", future:"Future Enhancements"
+  };
+
+  function closeDrawer() {
+    $("#sidebar").classList.remove("open");
+    $("#backdrop").classList.remove("open");
+  }
+  $("#menuBtn").addEventListener("click", () => {
+    $("#sidebar").classList.toggle("open");
+    $("#backdrop").classList.toggle("open");
+  });
+  $("#backdrop").addEventListener("click", closeDrawer);
+
+  window.go = function(id) {
+    if (!VIEW_TITLES[id]) id = "overview";
+    $$(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + id));
+    $$("#navList button").forEach(b => b.setAttribute("aria-current", b.dataset.view === id ? "page" : "false"));
+    $("#crumbTxt").textContent = VIEW_TITLES[id];
+    closeDrawer();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (history.replaceState) history.replaceState(null, "", "#" + id);
+  };
+  $("#navList").addEventListener("click", e => {
+    const b = e.target.closest("button[data-view]");
+    if (b) go(b.dataset.view);
+  });
+  $("#printBtn").addEventListener("click", () => window.print());
+
+  /* ================= DATA ================= */
+  const OBJECTIVES = [
+    ["Digitize Ayurveda Consultations","Replace manual intake with structured online registration, medical history, and video consultations."],
+    ["Simplify Booking & Payments","Unified slot selection, Razorpay checkout, instant booking confirmation, and WhatsApp/email receipts."],
+    ["Centralized Digital Case Files","Longitudinal AHL-branded medical records uniting Prakriti, clinical notes, prescriptions, and follow-ups."],
+    ["Online Yoga Subscriptions","Support 8 dedicated yoga categories with automated Google Meet access, renewals, and attendance."],
+    ["Structured Educational Courses","Dedicated tracks for BAMS students, non-medical learners, and practical yoga techniques."],
+    ["Free Prakriti Assessments","Interactive Vata-Pitta-Kapha wellness questionnaire with visual charts and consultation routing."],
+    ["Automated Patient Follow-Ups","Scheduled reminders via SMS, WhatsApp, and email plus follow-up booking and progress tracking."],
+    ["Holistic Wellness Community","Opt-in community onboarding delivering daily health, Ayurveda, and yoga tips with easy opt-out."],
+    ["Centralized Admin Control","Unified governance over staff, schedules, refunds, content approval gates, and operational analytics."]
+  ];
+
+  const MODULES = [
+    {
+      id:"m1", num:"01", cat:"clinical", title:"Ayurveda Consultation", tag:"Confirmed Core + Clinical Support", proto:"ayurveda",
+      summary:"End-to-end clinical consultation workflow from registration and medical intake to Google Meet consultations, AHL-branded digital case files, prescriptions, and automated follow-ups.",
+      groups:[
+        ["Patient Registration & Auth",["New patient registration & existing patient login","Profile management with registered mobile & email","Automated welcome message upon login with configurable notification frequency","Granular patient consent & privacy preferences"]],
+        ["Patient Info & Medical Forms",["Personal demographics & medical history form","Existing conditions, current medications & allergies","Current symptoms, health concerns & document uploads","First-time Prakriti analysis form (for new patients)"]],
+        ["Appointment Booking & Video",["Select consultation service & doctor (when multiple available)","View available dates/slots, pay online & receive confirmation","Appointment details + payment receipt sent to registered WhatsApp & Email","Online consultation joining link (Google Meet) + policy-based reschedule/cancel"]],
+        ["Consultation, Case File, Rx & Follow-Ups",["Doctor access to history, notes, clinical observations & treatment recommendations","Doctor-approved digital prescription in AHL format, downloadable PDF & WA/email delivery (with consent)","AHL-branded Digital Case File (logo, ID, history, Prakriti, consults, Rx, follow-ups, progress) downloadable as PDF with permissions","Recommended follow-up dates, automated SMS/WA/email reminders, follow-up booking/payments & progress tracking"]]
+      ]
+    },
+    {
+      id:"m2", num:"02", cat:"wellness", title:"Yoga & Subscription Management", tag:"Confirmed 8 Categories", proto:"yoga",
+      summary:"Subscription-driven live yoga sessions via Google Meet across 8 specialized categories, including clinical screening for Therapeutic Yoga and automated community onboarding.",
+      groups:[
+        ["8 Yoga Categories (Interactive Cards)",["1. Everyday Yoga for Wellness · 2. Therapeutic Yoga","3. Pranayama & Meditation · 4. Geriatric Yoga / Chair Yoga","5. Corporate Yoga · 6. Yoga for Teens","7. Yoga for Sports Health · 8. Yoga for Rehabilitation","Each displays description, audience, format & plans without unverified medical claims"]],
+        ["Subscription & Google Meet Flow",["Select service → User registration form → Select subscription plan → Payment gateway","Verify payment → Generate receipt + confirmation + Google Meet joining link","Invite user to holistic community (with consent) for daily tips + manage renewal"]],
+        ["Therapeutic Yoga Workflow",["Select Therapeutic Yoga → Complete detailed health assessment form","Book & attend initial consultation → Receive professionally recommended yoga programme","Complete subscription payment & attend sessions (with health screening & minor/guardian consent where applicable)"]],
+        ["Subscriber Yoga Dashboard",["Active subscription status, expiry date & renewal action","Upcoming live sessions with Google Meet joining links","Payment history, session attendance (if enabled) & community access"]]
+      ]
+    },
+    {
+      id:"m3", num:"03", cat:"learning", title:"Educational Courses", tag:"Subject to Client Approval", proto:"courses",
+      summary:"Structured course catalogue separating Ayurveda tracks (BAMS vs. non-medical) and Yoga Techniques, paired with proposed LMS management capabilities pending client confirmation.",
+      groups:[
+        ["Confirmed Catalogue Structure",["Ayurveda Courses for BAMS students","Ayurveda Courses for non-medical students","Yoga Courses: Yoga techniques & practical learning programmes"]],
+        ["Proposed LMS Capabilities (Subject to Client Approval)",["Course details, curriculum, duration & fees (supplied by client; no invented claims)","Online enrolment, payment gateway & student dashboard","Learning materials, live/recorded sessions, progress tracking & completion certificates"]]
+      ]
+    },
+    {
+      id:"m4", num:"04", cat:"learning", title:"Blogging & Content Management", tag:"Confirmed + Editorial Gate", proto:"community",
+      summary:"SEO-structured Ayurveda and Yoga knowledge hub with admin draft/publish controls and mandatory review by authorized professionals before healthcare publication.",
+      groups:[
+        ["Public Reading Experience",["Two core categories: Ayurveda and Yoga","Blog listing, individual article pages, category filters & search","Featured articles, related articles & social sharing options"]],
+        ["Admin CMS & Clinical Review",["Draft/published status, image uploads, SEO meta titles & descriptions","Mandatory review workflow by authorized professionals prior to publishing healthcare content"]]
+      ]
+    },
+    {
+      id:"m5", num:"05", cat:"wellness", title:"Know Your Prakriti (Free Assessment)", tag:"Confirmed + Clinical Validation", proto:"prakriti",
+      summary:"Interactive multi-step free wellness self-assessment generating visual Vata-Pitta-Kapha and health balance charts with optional consultation booking.",
+      groups:[
+        ["Multi-Step Questionnaire",["Basic user info, lifestyle habits, physical characteristics","Dietary habits, sleep patterns & general wellness indicators","Questionnaire, scoring logic & interpretation must be supplied/validated by AHL's Ayurveda doctors"]],
+        ["Visual Charts & Wellness Routing",["Interactive Prakriti analysis chart (Vata/Pitta/Kapha) & Health assessment chart","Assessment summary & optional Ayurveda consultation booking CTA","Explicitly positioned as educational wellness assessment — not an automated medical diagnosis"]]
+      ]
+    },
+    {
+      id:"m6", num:"06", cat:"community", title:"Join Holistic Community / Join AHL", tag:"Confirmed + Admin Scheduler", proto:"community",
+      summary:"Consent-first holistic community onboarding delivering daily health, Ayurveda, and yoga tips via WhatsApp and email with one-click opt-out.",
+      groups:[
+        ["Community Onboarding & Daily Tips",["Registration form: name, email, mobile, wellness interests & communication preferences","Explicit consent for promotional & educational communication","Daily healthcare, Ayurveda & yoga tips, wellness updates & upcoming announcements"]],
+        ["Compliance & Proposed Admin Tooling",["WhatsApp & email delivery channels with clear unsubscribe / opt-out controls","Proposed admin scheduler for planning daily tips and community broadcasts"]]
+      ]
+    },
+    {
+      id:"m7", num:"07", cat:"community", title:"Contact & Enquiry Management", tag:"Confirmed + Editable Placeholders", proto:"community",
+      summary:"Frictionless clinic contact hub with structured enquiry capture, WhatsApp quick-connect, Google Maps location, and FAQs.",
+      groups:[
+        ["Contact Channels & Location",["Editable placeholders for AHL clinic address, phone, email & social links","Interactive enquiry form + direct WhatsApp enquiry option","Embedded Google Maps clinic location & categorized FAQs"]]
+      ]
+    },
+    {
+      id:"m8", num:"08", cat:"community", title:"Upcoming Events", tag:"Confirmed + Paid/Free Options", proto:"community",
+      summary:"Event discovery and registration for Ayurveda workshops, yoga workshops, wellness programmes, and online webinars with reminders and past archive.",
+      groups:[
+        ["Event Lifecycle Management",["Upcoming events listing: Ayurveda/yoga workshops, wellness programmes & webinars","Date, time, speaker details & registration form","Free & paid event options (subject to approval) with payment gateway, confirmations, reminders & past events archive"]]
+      ]
+    }
+  ];
+
+  const YOGA_CATEGORIES = [
+    { name:"Everyday Yoga for Wellness", audience:"General adults seeking daily vitality & flexibility", format:"Live morning/evening Google Meet group batches (45–60 min)", plans:"Monthly / Quarterly / Annual (Pricing TBD by AHL)" },
+    { name:"Therapeutic Yoga", audience:"Individuals requiring guided, condition-sensitive practice", format:"Requires Initial Health Form + Consultation Appointment first", plans:"Custom recommended programme post-consultation" },
+    { name:"Pranayama & Meditation", audience:"Beginners & practitioners seeking breathwork and mindfulness", format:"Guided live breathwork & relaxation sessions via Google Meet", plans:"Monthly / Standalone Workshop Pass (TBD)" },
+    { name:"Geriatric Yoga / Chair Yoga", audience:"Older adults & mobility-limited participants", format:"Low-impact, chair-supported live sessions at gentle pace", plans:"Monthly Senior Wellness Plan (TBD)" },
+    { name:"Corporate Yoga", audience:"Teams & workplace wellness cohorts", format:"Scheduled live desk-stretch & stress-relief group sessions", plans:"Corporate Cohort / Per-Seat Subscription (TBD)" },
+    { name:"Yoga for Teens", audience:"Adolescents (ages 13–18)", format:"Structured posture & focus sessions (guardian consent enabled)", plans:"Monthly / Academic Term Plan (TBD)" },
+    { name:"Yoga for Sports Health", audience:"Athletes & active fitness enthusiasts", format:"Mobility, recovery & core conditioning live sessions", plans:"Monthly / Seasonal Training Plan (TBD)" },
+    { name:"Yoga for Rehabilitation", audience:"Post-recovery participants needing gentle progression", format:"Small-group / screened live sessions with safety check", plans:"Guided Recovery Plan (TBD)" }
+  ];
+
+  const ROLES = [
+    {
+      id:"patient", name:"Patient / Customer", badge:"Proposed Role",
+      desc:"Unified self-service portal for consultations, medical forms, prescriptions, yoga subscriptions, and community access.",
+      caps:["Manage personal profile, consent & notification frequency","Book initial & follow-up Ayurveda consultations","Complete personal, medical & first-time Prakriti forms","View & download AHL-branded Case File & prescriptions","Pay online & access receipts, GMeet links & yoga subscriptions","Enrol in courses, community & upcoming events"],
+      perms:{ Profile:true, BookConsult:true, MedicalOwn:true, MedicalAll:false, WriteRx:false, YogaMgmt:true, Courses:true, FinanceAdmin:false, PublishCMS:false }
+    },
+    {
+      id:"doctor", name:"Ayurveda Doctor", badge:"Proposed Role",
+      desc:"Clinical workspace restricted to assigned patients, consultation video links, observations, and digital prescription approval.",
+      caps:["View assigned appointments & Google Meet links","Access authorized patient medical forms & Prakriti history","Record clinical observations & treatment recommendations","Generate & approve AHL-branded digital prescriptions","Schedule recommended follow-ups & review patient progress"],
+      perms:{ Profile:true, BookConsult:false, MedicalOwn:false, MedicalAll:true, WriteRx:true, YogaMgmt:false, Courses:false, FinanceAdmin:false, PublishCMS:false }
+    },
+    {
+      id:"instructor", name:"Yoga Instructor", badge:"Proposed Role",
+      desc:"Batch management portal for conducting live Google Meet sessions and reviewing authorized participant health screenings.",
+      caps:["Manage assigned yoga batches & live Google Meet links","View authorized subscriber rosters & attendance (if enabled)","Review Therapeutic Yoga health forms with scoped permissions","Recommend post-consultation yoga plans (where authorized)"],
+      perms:{ Profile:true, BookConsult:false, MedicalOwn:false, MedicalAll:false, WriteRx:false, YogaMgmt:true, Courses:false, FinanceAdmin:false, PublishCMS:false }
+    },
+    {
+      id:"student", name:"Student", badge:"Proposed Role",
+      desc:"Learning portal for Ayurveda (BAMS / non-medical) and Yoga Techniques courses.",
+      caps:["Browse & enrol in approved course tracks","Access study materials, live & recorded sessions","Track module completion progress","Download completion certificates (if enabled by AHL)"],
+      perms:{ Profile:true, BookConsult:false, MedicalOwn:false, MedicalAll:false, WriteRx:false, YogaMgmt:false, Courses:true, FinanceAdmin:false, PublishCMS:false }
+    },
+    {
+      id:"admin", name:"Administrator", badge:"Proposed Role (MFA Enforced)",
+      desc:"Central operations console for users, clinical staff, payments/refunds, blog editorial gates, community broadcasts, and analytics.",
+      caps:["Manage users, doctors, yoga instructors & role permissions","Configure schedules, appointments, subscriptions & courses","Track payments, invoices & process refunds","Publish reviewed blogs, events & scheduled daily community tips","Configure notification templates & inspect analytics/audit logs"],
+      perms:{ Profile:true, BookConsult:true, MedicalOwn:false, MedicalAll:false, WriteRx:false, YogaMgmt:true, Courses:true, FinanceAdmin:true, PublishCMS:true }
+    }
+  ];
+
+  const CHECKLIST_ITEMS = [
+    ["AHL official logo & brand guidelines","Branding","High"],
+    ["Full legal business name","Business","High"],
+    ["Business registration & GSTIN details","Business","High"],
+    ["Official contact info (phone, email, clinic address, maps pin)","Contact","High"],
+    ["Ayurveda doctor profiles, BAMS/MD qualifications & registration numbers","Ayurveda","High"],
+    ["Consultation fees (initial & follow-up)","Ayurveda","High"],
+    ["Consultation slot duration & buffer rules","Ayurveda","High"],
+    ["Doctor weekly availability & leave calendar rules","Ayurveda","High"],
+    ["Finalized patient registration form fields","Ayurveda","High"],
+    ["Approved patient medical history questionnaire","Ayurveda","High"],
+    ["Approved AHL digital prescription template & sign-off format","Ayurveda","High"],
+    ["Approved AHL digital case file layout & sections","Ayurveda","High"],
+    ["Validated Prakriti questionnaire items","Prakriti","High"],
+    ["Prakriti scoring weights & interpretation rules","Prakriti","High"],
+    ["Health assessment chart methodology & disclaimers","Prakriti","High"],
+    ["Yoga instructor profiles & credentials","Yoga","Medium"],
+    ["Yoga subscription plans, durations & pricing","Yoga","High"],
+    ["Yoga live batch timings & capacity limits","Yoga","Medium"],
+    ["Therapeutic yoga health assessment & minor consent wording","Yoga","High"],
+    ["Course curriculum (Ayurveda BAMS, Non-Medical, Yoga Techniques)","Courses","Medium"],
+    ["Course durations, batch modes & fee structure","Courses","Medium"],
+    ["Course delivery format (live vs. recorded vs. hybrid)","Courses","Medium"],
+    ["Course completion certificate criteria & template","Courses","Low"],
+    ["Community communication preferences & daily tip calendar","Community","Medium"],
+    ["Verified Meta WhatsApp Business API account","Integrations","High"],
+    ["Approved Payment Gateway (e.g., Razorpay) merchant account","Integrations","High"],
+    ["Google Workspace account for Google Meet & Calendar","Integrations","High"],
+    ["Client-approved Privacy Policy (healthcare data)","Legal","High"],
+    ["Client-approved Cancellation & Refund Policy","Legal","High"],
+    ["Platform Terms & Conditions + medical disclaimers","Legal","High"],
+    ["Cloud hosting preference (AWS Mumbai / managed cloud)","Infra","Medium"],
+    ["Final Phase-1 functional scope sign-off","Governance","High"]
+  ];
+
+  const JOURNEYS = [
+    {
+      id:"ayur", title:"Ayurveda Patient Journey", badge:"14-Step Clinical Lifecycle",
+      steps:[
+        { s:"Website", fn:"Patient lands on AHL Ayurveda consultation page and explores doctors & services.", data:"Service selection, UTM/source", api:"Public SSR/API fetch of active services & doctor summaries", int:"SEO / Analytics" },
+        { s:"Registration", fn:"Patient registers with mobile/email OTP or logs in and receives configurable automated welcome message.", data:"Name, mobile, email, consent flags, notification preference", api:"Create user account, issue session JWT, trigger welcome notification", int:"SMS / Email / WA" },
+        { s:"Patient Form", fn:"Captures demographics, emergency contact & privacy preferences.", data:"DOB, gender, address, guardian (if minor)", api:"Validate & save encrypted patient profile in PostgreSQL", int:"PostgreSQL" },
+        { s:"Medical Form", fn:"Collects medical history, existing conditions, medications, allergies, symptoms & lab uploads.", data:"Clinical history JSON + uploaded PDF/image reports", api:"Store encrypted clinical record; upload docs to private S3 via signed URL", int:"Object Storage (S3)" },
+        { s:"1st-Time Prakriti", fn:"First-time patients complete initial Prakriti analysis form before consultation.", data:"Lifestyle, diet, sleep & physical trait responses", api:"Calculate preliminary Vata/Pitta/Kapha profile linked to patient ID", int:"Prakriti Engine" },
+        { s:"Slot Selection", fn:"Selects consultation type, preferred Ayurveda doctor, date & available time slot.", data:"Doctor ID, service ID, slot timestamp (IST)", api:"Check real-time availability & place temporary 10-min slot lock", int:"Google Calendar" },
+        { s:"Online Payment", fn:"Completes consultation fee payment securely via checkout.", data:"Order ID, amount, payment method", api:"Create payment order & verify cryptographic webhook signature", int:"Razorpay" },
+        { s:"Confirmation", fn:"Generates booking confirmation, payment receipt & unique Google Meet joining link.", data:"Booking ID, receipt PDF, GMeet URL", api:"Persist confirmed booking; dispatch WA & email receipt + link", int:"WhatsApp, Email, GMeet" },
+        { s:"Online Consult", fn:"Patient & doctor join video consultation; doctor reviews medical history & records observations.", data:"Consultation notes, clinical observations, treatment plan", api:"Role-checked clinical record read/write with audit log entry", int:"Google Meet" },
+        { s:"Prescription", fn:"Doctor generates & approves AHL-branded digital prescription PDF.", data:"Herbs/formulations, dosage, dietary advice, doctor signature", api:"Render AHL PDF, store in S3, send to WA & email (if consented)", int:"PDF Engine, WA, Email" },
+        { s:"Digital Case File", fn:"Longitudinal AHL case file auto-updates with consultation, Rx & assessment data.", data:"Full structured case history & downloadable PDF", api:"Compile authorized AHL case file PDF on demand with permission check", int:"PDF Engine, S3" },
+        { s:"Follow-Up Reminder", fn:"Automated reminders sent prior to doctor-recommended follow-up date.", data:"Recommended follow-up date, patient channel prefs", api:"Background cron worker dispatches scheduled SMS/WA/email reminders", int:"WhatsApp, SMS, Email" },
+        { s:"Follow-Up Booking", fn:"Patient books follow-up appointment & completes follow-up fee payment.", data:"Linked parent case ID, slot, follow-up payment", api:"Create linked follow-up appointment + issue receipt & new GMeet link", int:"Razorpay, GMeet" },
+        { s:"Progress Tracking", fn:"Doctor records follow-up results and tracks patient symptom/wellness trends over time.", data:"Follow-up outcomes, symptom delta, updated recommendations", api:"Append follow-up record to Digital Case File & update progress timeline", int:"PostgreSQL" }
+      ]
+    },
+    {
+      id:"yoga", title:"Yoga Subscription Journey", badge:"10-Step Subscription Flow",
+      steps:[
+        { s:"Explore Yoga", fn:"User browses all 8 yoga categories with audience, format & plan details.", data:"Selected category", api:"Fetch active yoga services & batch schedules", int:"Public Web" },
+        { s:"Select Category", fn:"Chooses Everyday, Pranayama, Chair, Corporate, Teens, Sports or Rehab Yoga.", data:"Category ID & preferred batch timing", api:"Check batch seat availability", int:"Scheduling Service" },
+        { s:"Registration", fn:"Completes user registration form with contact details & wellness preferences.", data:"Name, email, mobile, consent", api:"Create/authenticate user profile", int:"Auth Service" },
+        { s:"Select Plan", fn:"Selects monthly/quarterly/annual subscription tier.", data:"Plan ID, validity period, price", api:"Generate subscription checkout order", int:"Subscription Service" },
+        { s:"Payment", fn:"Completes subscription payment online.", data:"Payment token & order ID", api:"Verify webhook & activate subscription entitlement", int:"Razorpay" },
+        { s:"Receipt", fn:"Generates GST-ready payment receipt & subscription confirmation.", data:"Invoice number, validity dates", api:"Generate receipt PDF & send via WA/email", int:"PDF, WA, Email" },
+        { s:"GMeet Link", fn:"Provisions Google Meet joining link for subscribed live sessions.", data:"Batch schedule + recurring Meet URL", api:"Attach Meet link to subscriber Yoga Dashboard", int:"Google Meet, Calendar" },
+        { s:"Live Sessions", fn:"Subscriber joins live sessions from dashboard; attendance logged if enabled.", data:"Session join timestamp", api:"Validate active subscription before exposing Meet link", int:"Google Meet" },
+        { s:"Community Access", fn:"With consent, user receives invitation to AHL holistic community & daily tips.", data:"Opt-in flag, wellness interests", api:"Enrol subscriber in daily wellness tips broadcast list", int:"WhatsApp, Email" },
+        { s:"Renewal", fn:"Automated expiry reminders trigger one-click subscription renewal.", data:"Expiry date - 7d / - 1d", api:"Scheduled job sends renewal link; extends validity on payment", int:"Cron Jobs, Razorpay" }
+      ]
+    },
+    {
+      id:"therapeutic", title:"Therapeutic Yoga Journey", badge:"8-Step Screened Flow",
+      steps:[
+        { s:"Select Therapeutic", fn:"User chooses Therapeutic Yoga; system enforces screening-first workflow.", data:"Service = Therapeutic Yoga", api:"Route user to mandatory health screening workflow", int:"Yoga Service" },
+        { s:"Health Assessment", fn:"Completes detailed health form (plus guardian consent if minor).", data:"Medical conditions, limitations, guardian consent", api:"Store screened health form encrypted in DB", int:"PostgreSQL" },
+        { s:"Consult Booking", fn:"Books mandatory initial consultation slot & pays consult fee.", data:"Slot, specialist, payment", api:"Reserve slot & process initial consult payment", int:"Razorpay, Calendar" },
+        { s:"Initial Consult", fn:"Specialist reviews health form & conducts initial assessment via GMeet.", data:"Assessment notes, suitability check", api:"Authorized read of health form + save clinical/yoga notes", int:"Google Meet" },
+        { s:"Recommended Plan", fn:"Specialist assigns tailored Therapeutic Yoga programme & safe batch/1:1 plan.", data:"Recommended programme, precautions", api:"Unlock subscription checkout for recommended plan only", int:"Yoga Service" },
+        { s:"Subscription Pay", fn:"User completes payment for the approved Therapeutic Yoga subscription.", data:"Plan order & payment confirmation", api:"Activate therapeutic subscription & issue receipt", int:"Razorpay, Email" },
+        { s:"Live Sessions", fn:"Attends scheduled sessions with instructor visibility into approved precautions.", data:"Batch Meet link & attendance", api:"Scoped instructor view of relevant health cautions", int:"Google Meet" },
+        { s:"Progress Review", fn:"Periodic comfort & functional progress check-ins recorded.", data:"Session feedback & adjustments", api:"Update subscriber progress log", int:"PostgreSQL" }
+      ]
+    },
+    {
+      id:"course", title:"Course Enrolment Journey", badge:"7-Step Learning Flow",
+      steps:[
+        { s:"Explore Courses", fn:"Learner browses Ayurveda (BAMS / Non-Medical) & Yoga Techniques catalogue.", data:"Track filter", api:"Fetch published courses & curriculum outlines", int:"Course Service" },
+        { s:"Select Course", fn:"Inspects proposed syllabus, format (live/recorded) & eligibility.", data:"Course ID", api:"Load course modules & fee rules", int:"Public Web" },
+        { s:"Registration", fn:"Registers as Student with academic/non-medical background details.", data:"Name, email, mobile, track eligibility", api:"Assign Student role & create profile", int:"Auth / RBAC" },
+        { s:"Payment", fn:"Completes course fee payment & receives enrolment confirmation.", data:"Order ID, receipt", api:"Verify payment webhook & unlock course access", int:"Razorpay, Email" },
+        { s:"Course Dashboard", fn:"Accesses structured modules, study materials & live/recorded session links.", data:"Enrolment ID", api:"Serve authorized video/PDF study assets via signed URLs", int:"S3, GMeet" },
+        { s:"Learning", fn:"Completes lessons, attends sessions & tracks module progress.", data:"Lesson completion %, quiz/check-in", api:"Persist learner progress milestones", int:"PostgreSQL" },
+        { s:"Completion", fn:"Generates course completion certificate (if enabled by AHL).", data:"Completion date, certificate ID", api:"Render verifiable certificate PDF on 100% completion", int:"PDF Engine" }
+      ]
+    },
+    {
+      id:"prakriti", title:"Prakriti Assessment Journey", badge:"6-Step Free Wellness Flow",
+      steps:[
+        { s:"Start Assessment", fn:"Visitor starts free Know Your Prakriti wellness check with clear educational notice.", data:"Consent to wellness disclaimer", api:"Initialize anonymous or logged-in assessment session", int:"Public Web" },
+        { s:"Questionnaire", fn:"Completes multi-step questions on body traits, lifestyle, diet, sleep & wellness.", data:"5-step structured responses", api:"Validate responses step-by-step", int:"Prakriti Engine" },
+        { s:"Calculate Scores", fn:"Applies AHL-validated scoring matrix across Vata, Pitta & Kapha indicators.", data:"Weighted dosha scores", api:"Compute normalized Prakriti & health balance percentages", int:"Backend API" },
+        { s:"Prakriti Chart", fn:"Displays visual doughnut/radar Prakriti chart & Health assessment chart.", data:"V/P/K % + wellness balance scores", api:"Return chart dataset & save to user profile if logged in", int:"SVG Charting" },
+        { s:"Summary", fn:"Presents educational wellness summary (explicitly not a medical diagnosis).", data:"Dominant constitution overview", api:"Render client-approved educational summary text", int:"CMS Content" },
+        { s:"Optional Consult", fn:"One-click CTA to book an Ayurveda Doctor consultation with assessment pre-attached.", data:"Prefilled Prakriti ID", api:"Carry assessment context into Consultation Booking flow", int:"Booking Service" }
+      ]
+    },
+    {
+      id:"community", title:"Community Journey", badge:"6-Step Engagement Flow",
+      steps:[
+        { s:"Join AHL", fn:"User opens Join Holistic Community page or accepts post-yoga community invite.", data:"Entry source", api:"Load community registration form", int:"Public Web" },
+        { s:"User Details", fn:"Submits name, email & mobile number.", data:"Contact info", api:"Deduplicate & create/update community member record", int:"PostgreSQL" },
+        { s:"Provide Consent", fn:"Checks explicit opt-in for educational & promotional updates.", data:"Consent timestamp & IP/source", api:"Store verifiable communication consent log", int:"Consent Audit" },
+        { s:"Select Interests", fn:"Chooses Ayurveda tips, Yoga tips, general wellness & channel (WhatsApp/Email).", data:"Topic tags, preferred channel", api:"Segment member for targeted daily broadcasts", int:"CRM/Audience" },
+        { s:"Invitation", fn:"Receives welcome message & official community link.", data:"Welcome template", api:"Dispatch welcome confirmation via WA/email", int:"WhatsApp, Email" },
+        { s:"Daily Updates", fn:"Receives scheduled daily tips & event updates with instant unsubscribe link.", data:"Tip schedule ID", api:"Cron job delivers daily tips; honors one-click opt-out immediately", int:"Cron, WA, Email" }
+      ]
+    },
+    {
+      id:"event", title:"Event Registration Journey", badge:"7-Step Event Flow",
+      steps:[
+        { s:"Explore Events", fn:"User views upcoming Ayurveda/yoga workshops, wellness programmes & webinars.", data:"Category / date filter", api:"Fetch upcoming & past events list", int:"Events Service" },
+        { s:"Select Event", fn:"Opens event detail page with schedule, speaker, mode & fee (free/paid).", data:"Event ID", api:"Check remaining seat capacity", int:"Public Web" },
+        { s:"Registration", fn:"Fills participant registration details.", data:"Name, email, mobile", api:"Reserve seat & create registration record", int:"Events Service" },
+        { s:"Payment (If Paid)", fn:"If paid event (subject to AHL approval), completes Razorpay checkout; skipped if free.", data:"Fee amount / free flag", api:"Verify payment webhook or confirm free registration", int:"Razorpay" },
+        { s:"Confirmation", fn:"Sends event pass, receipt (if paid) & webinar/venue details.", data:"Registration code, GMeet/venue", api:"Dispatch confirmation via WA & email", int:"WhatsApp, Email" },
+        { s:"Reminder", fn:"Sends automated T-24h & T-1h event reminders.", data:"Event start timestamp", api:"Scheduled reminder job triggers notifications", int:"SMS, WA, Email" },
+        { s:"Attend Event", fn:"Participant joins online webinar or attends offline clinic workshop.", data:"Attendance flag", api:"Post-event recording/archive link shared if enabled", int:"GMeet / Maps" }
+      ]
+    }
+  ];
+
+  const ARCH_DETAILS = {
+    public:["Public Website (React + Vite)","SEO-friendly pages for Ayurveda overview, 8 Yoga services, Course catalogue, Blogs, Free Prakriti tool, Events, and Contact. Served over HTTPS with CDN caching."],
+    patient:["Patient Portal","Authenticated portal for profile & consent management, medical forms, appointment booking, rescheduling, GMeet links, AHL digital case file PDFs, prescriptions & follow-ups."],
+    doctor:["Ayurveda Doctor Portal","Role-restricted clinical console displaying assigned consultations, patient medical history, Prakriti scores, clinical note editor, treatment recommendations & digital Rx approval."],
+    yoga:["Yoga Instructor Portal","Manage assigned live batches, Google Meet links, attendance (if enabled), and scoped Therapeutic Yoga health screenings."],
+    student:["Student Portal","Dedicated learning space for BAMS/non-medical Ayurveda & Yoga Techniques courses, materials, session links, progress bars & certificates."],
+    admin:["Central Admin Dashboard (MFA Required)","Full governance over doctors, instructors, bookings, subscriptions, refunds, blog clinical approval gates, community daily tip scheduler & analytics."],
+    api:["Backend REST API (Node.js/Express or Python FastAPI)","Central application layer enforcing input validation, rate limiting, business rules, role-based access control, and structured audit logging."],
+    auth:["Authentication, RBAC & MFA","Mobile/Email OTP or passwordless/token auth, granular RBAC across 5 roles, patient consent records, and mandatory MFA for Admin & privileged staff accounts."],
+    sched:["Scheduling & Video Service","Slot availability locking (preventing double bookings), clinic reschedule/cancel rules, Google Calendar sync, and automated Google Meet link provisioning."],
+    pay:["Payments & Courses Service","Razorpay order creation, cryptographic webhook signature verification, GST invoice/receipt numbering, refund workflows, and course entitlement logic."],
+    notify:["Notification & Reminder Jobs","Background worker queues handling login welcome messages (configurable frequency), booking receipts, prescription delivery, follow-up reminders, renewal alerts & daily tips."],
+    analytics:["Analytics & PDF Engine","Server-side AHL-branded PDF generation for Digital Case Files, Prescriptions, Receipts & Certificates, plus operational/revenue reporting."],
+    db:["PostgreSQL Database","Primary relational datastore storing encrypted patient PII, clinical records, appointments, subscriptions, course progress, blogs, events & audit trails."],
+    storage:["Secure Object Storage (AWS S3)","Private encrypted bucket storing uploaded lab reports, prescription PDFs, case files & course assets—accessed exclusively via short-lived signed URLs."],
+    ext:["External Integrations","Razorpay, Google Meet & Calendar, Meta WhatsApp Business API, DLT SMS Gateway, Transactional Email, Google Maps & Web Analytics."],
+    ops:["Backups & Monitoring","Automated daily encrypted database snapshots, point-in-time recovery, centralized error tracking, uptime alerts & security audit trails."]
+  };
+
+  const ARCH_FLOWS = {
+    payflow:["Payment Verification & Webhook Flow",["1. User clicks Pay Now → Backend creates Razorpay Order ID and locks slot/plan for 10 min.","2. User completes UPI/Card payment on Razorpay Checkout.","3. Razorpay sends signed server-to-server Webhook → Backend verifies HMAC-SHA256 signature.","4. Database updates transaction = PAID atomically, provisions Google Meet link & generates PDF receipt.","5. Notification job dispatches confirmation + receipt to registered WhatsApp & Email (per consent)."]],
+    medflow:["Restricted Medical Record & Prescription Access Flow",["1. Patient uploads medical forms/docs → Backend encrypts fields & stores files in private S3 (no public URLs).","2. Doctor opens assigned appointment → Auth middleware verifies Role=Doctor AND DoctorID matches Assignment.","3. Backend issues time-limited (e.g. 5-min) signed URL for attachments and logs READ event in Audit Trail.","4. Doctor approves Digital Rx → PDF engine stamps AHL logo & doctor details, saves immutable PDF & notifies patient (if consented)."]],
+    remflow:["Automated Follow-Up & Community Reminder Flow",["1. Doctor sets recommended follow-up date (e.g., +14 days) or Yoga subscription approaches expiry.","2. Daily background cron scheduler queries upcoming follow-ups, renewals, events & scheduled daily community tips.","3. Filter engine checks user's notification frequency preference & explicit opt-in / opt-out status.","4. Notification dispatcher sends templated WhatsApp, SMS & Email messages and logs delivery status."]]
+  };
+
+  const SECURITY_ITEMS = [
+    ["Secure Authentication","OTP / token authentication with brute-force throttling and strict password/session hygiene."],
+    ["Role-Based Access Control","Strict 5-role isolation ensuring doctors only view assigned patients and instructors only view scoped forms."],
+    ["Multi-Factor Auth (MFA)","Mandatory 2FA/MFA for Administrator and privileged clinical/staff accounts."],
+    ["Encryption in Transit & At Rest","TLS 1.3 HTTPS everywhere; AES-256 encryption at rest for database volumes and S3 buckets."],
+    ["Patient Consent Management","Explicit versioned consent captured for medical data processing, Rx WA/email delivery & community tips."],
+    ["Restricted Record Access","No direct public file URLs; clinical documents served only via short-lived pre-signed URLs."],
+    ["Immutable Audit Logs","Every clinical record view, prescription approval, export & admin refund action is timestamped and logged."],
+    ["Secure Prescription Delivery","AHL-branded PDFs delivered only to verified registered WhatsApp/email after consent verification."],
+    ["Payment Webhook Verification","HMAC signature verification on all payment callbacks before unlocking consultations or courses."],
+    ["Automated Backups","Daily encrypted automated PostgreSQL backups with tested restoration procedures."],
+    ["Data Retention & Deletion","Configurable archival and user-initiated deletion workflows aligned with client legal policy."],
+    ["Session & Incident Controls","Idle session timeout, token revocation, error alerting & documented incident response playbook."]
+  ];
+
+  const TECH_STACK = [
+    { layer:"Frontend Web & Portals", pick:"React.js + Vite + TypeScript + Tailwind CSS", why:"Fast SPA/portal performance, strong type-safety for complex medical & quotation forms, rapid responsive UI delivery.", impact:"High developer velocity; low runtime footprint.", alts:"Next.js (if SSR/dynamic blog SEO at edge is prioritized)." },
+    { layer:"Backend API & Jobs", pick:"Node.js (Express / NestJS) or Python (FastAPI)", why:"Clean REST APIs, mature SDKs for Razorpay/AWS/Google, plus reliable cron/queue workers for reminders & daily tips.", impact:"Single-team maintainability; scales horizontally.", alts:"Django (Python) or Go microservices." },
+    { layer:"Primary Database", pick:"PostgreSQL (Managed RDS)", why:"ACID transactions essential for payment-to-slot locking, relational integrity for patient case files & audit logs.", impact:"Zero double-booking risk; strong backup/PITR support.", alts:"Managed MySQL 8." },
+    { layer:"Auth & Access Control", pick:"JWT + Mobile/Email OTP + RBAC + Admin MFA", why:"Passwordless convenience for patients paired with strict MFA protection for doctors and administrators.", impact:"Reduces login friction while protecting PHI.", alts:"AWS Cognito or Auth0." },
+    { layer:"Cloud & Document Storage", pick:"AWS (Mumbai ap-south-1) + S3 + CloudFront", why:"Low-latency India hosting, encrypted S3 object storage for lab uploads/PDFs, SSL & CloudWatch monitoring.", impact:"Data residency in India; predictable pay-as-you-grow.", alts:"Google Cloud Platform (GCP) or DigitalOcean." },
+    { layer:"PDF & Media Processing", pick:"Puppeteer / Playwright HTML-to-PDF or React-PDF", why:"Pixel-accurate AHL-branded Digital Case Files, Prescriptions, GST Receipts & Course Certificates.", impact:"Consistent clinical print quality.", alts:"wkhtmltopdf / WeasyPrint." },
+    { layer:"Communications & Video", pick:"Google Meet + Calendar + WhatsApp API + DLT SMS + SES", why:"Zero app install for video sessions (GMeet), high open-rate reminders on WhatsApp, reliable email & SMS fallback.", impact:"Maximizes consultation attendance & follow-ups.", alts:"Zoom / Jitsi for video; Twilio / MSG91 / Gupshup." },
+    { layer:"Payments, Maps & Analytics", pick:"Razorpay + Google Maps + Privacy-Aware Analytics", why:"UPI, Cards & Netbanking out-of-the-box in India, clinic map embedding, and funnel tracking.", impact:"High checkout conversion in INR.", alts:"Cashfree / PayU; Mapbox; Plausible / GA4." }
+  ];
+
+  const INTEGRATIONS = [
+    ["Payment Gateway","Collect consultation, yoga, course & paid event fees","Modules 1, 2, 3, 8","Razorpay","Cashfree / PayU","KYC, bank verification, webhook secret","Transaction (~2% + GST per txn)","Business registration, PAN, bank account","Pending"],
+    ["Video Consultation","Generate live links for consults, yoga & webinars","Modules 1, 2, 3, 8","Google Meet (Workspace)","Zoom / Jitsi Meet","Google Workspace domain & OAuth service setup","Subscription (Per Workspace user/month)","Google Workspace account","Pending"],
+    ["Calendar Sync","Sync doctor slots & live yoga session schedules","Modules 1, 2","Google Calendar API","Cal.com / Internal","OAuth consent & doctor calendar mapping","Subscription (Included in Workspace)","Google Workspace account","Pending"],
+    ["WhatsApp Messaging","Receipts, prescriptions, reminders & daily tips","Modules 1, 2, 6, 8","Meta WhatsApp Business API (Gupshup/Interakt)","Twilio / Wati","Meta Business verification & message template approval","Usage-Based (Per conversation + BSP fee)","Verified Meta Business & dedicated number","Pending"],
+    ["SMS Gateway","Follow-up reminders & OTP fallback","Modules 1, 6, Auth","MSG91 / Textlocal (India DLT)","Twilio / Kaleyra","TRAI DLT entity & template registration","Usage-Based (Per SMS + DLT fee)","DLT Entity ID & Sender Header","Pending"],
+    ["Transactional Email","Receipts, prescriptions, welcome & course emails","All Modules","Amazon SES / Postmark","SendGrid / Resend","Domain SPF, DKIM & DMARC DNS setup","Usage-Based (Per 1,000 emails; free tier limited)","Client domain DNS access","Pending"],
+    ["Cloud Server Hosting","Host backend APIs, worker queues & frontend","Platform Core","AWS EC2 / Lightsail (Mumbai)","GCP / DigitalOcean / Render","VPC, SSL cert & CI/CD pipeline","Subscription / Usage-Based (Monthly compute)","Cloud account & billing card","Pending"],
+    ["Managed Database","Store patient records, bookings, courses & logs","Platform Core","AWS RDS PostgreSQL","Supabase / Neon / GCP Cloud SQL","VPC security groups & automated backup schedule","Subscription / Usage-Based (Instance + storage)","Cloud account","Pending"],
+    ["Document Storage","Store patient lab uploads, Rx & Case File PDFs","Modules 1, 3, 4","AWS S3 (Encrypted Private Bucket)","Cloudflare R2 / GCS","IAM policy & CORS/signed-URL setup","Usage-Based (Per GB stored & egress)","Cloud account","Pending"],
+    ["PDF Generation","Render AHL Case Files, Rx, Receipts & Certs","Modules 1, 2, 3","Serverless Headless PDF Engine","PDFKit / DocRaptor","HTML templates approved by AHL","Compute usage (No per-doc license if self-hosted)","Approved AHL Rx & Case File templates","Pending"],
+    ["Location & Maps","Display AHL clinic/office location on Contact page","Module 7","Google Maps Embed / Places API","OpenStreetMap / Mapbox","Google Cloud billing & domain-restricted key","Free-Tier / Usage-Based (Monthly credit cap)","Verified clinic address & coordinates","Pending"],
+    ["Web Analytics","Track traffic, Prakriti funnel & conversions","All Modules","Google Analytics 4 / Plausible","Mixpanel / PostHog","Property setup & cookie consent banner","Free-Tier (GA4) or Subscription (Plausible)","Privacy policy consent wording","Pending"]
+  ];
+
+  const ROADMAP_PHASES = [
+    {
+      id:"p1", num:"Phase 1", title:"Discovery, UI/UX & Platform Foundation", start:1, dur:3,
+      team:"Architect, UI/UX Designer, 2 Full-Stack Devs, PM",
+      scope:["Validate all 3 handwritten requirement pages & lock clinical forms","Design wireframes, AHL visual system (Forest/Ivory/Gold) & clickable UI","Setup PostgreSQL schema, RBAC (5 roles), Auth/OTP, Admin MFA & public pages"],
+      deps:"Requires AHL logo, brand guidelines & final form field list.",
+      gate:"Client Review Checkpoint #1: UI/UX & Database Architecture Sign-Off (End of Week 3)"
+    },
+    {
+      id:"p2", num:"Phase 2", title:"Ayurveda Consultation System", start:3, dur:5,
+      team:"2 Full-Stack Devs, Architect",
+      scope:["Patient registration, configurable login welcome message & consent capture","Personal, Medical History, Document Uploads (S3) & 1st-Time Prakriti intake","Doctor & slot booking, Razorpay checkout, receipts & Google Meet/Calendar links","Doctor consultation notes, AHL-branded Digital Rx PDF & Case File PDF + follow-up reminders"],
+      deps:"Depends on Phase 1 Auth/DB + AHL medical forms, Rx template & Razorpay/GMeet credentials.",
+      gate:"Client Review Checkpoint #2: Clinical Flow & Case File PDF Walkthrough (End of Week 7)"
+    },
+    {
+      id:"p3", num:"Phase 3", title:"Yoga & Subscription System", start:6, dur:5,
+      team:"2 Full-Stack Devs (Parallel with late Phase 2)",
+      scope:["All 8 Yoga service cards & category landing views","User registration, subscription plan checkout, receipts & Google Meet links","Therapeutic Yoga health screening, minor guardian consent & initial consultation routing","Yoga Dashboard (expiry, renewal, attendance, auto community invite)"],
+      deps:"Depends on Payment & Google Meet services + AHL yoga pricing & Therapeutic assessment form.",
+      gate:"Client Review Checkpoint #3: Yoga Subscription & Therapeutic Flow Demo (End of Week 10)"
+    },
+    {
+      id:"p4", num:"Phase 4", title:"Courses & Free Prakriti Assessment", start:9, dur:5,
+      team:"2 Full-Stack Devs, UI/UX",
+      scope:["Course Catalogue (Ayurveda BAMS, Non-Medical, Yoga Techniques)","Proposed student enrolment, payment, dashboard, materials & certificate engine","Multi-step Know Your Prakriti questionnaire + Vata/Pitta/Kapha & Health charts","Educational wellness summary & pre-filled Consultation booking handoff"],
+      deps:"Depends on AHL-validated Prakriti scoring logic & approved course curriculum/fees.",
+      gate:"Client Review Checkpoint #4: Prakriti Chart Accuracy & Course Portal Review (End of Week 13)"
+    },
+    {
+      id:"p5", num:"Phase 5", title:"Community, Blogs, Events & Contact", start:12, dur:4,
+      team:"2 Full-Stack Devs (Parallel with late Phase 4)",
+      scope:["Join Holistic Community opt-in, daily health/Ayurveda/yoga tips & unsubscribe","Proposed Admin daily tip & broadcast scheduler (WhatsApp & Email)","Ayurveda & Yoga Blog CMS with SEO metadata & mandatory clinical review gate","Upcoming/Past Events (free/paid), reminders, Contact form, WhatsApp & Google Maps"],
+      deps:"Depends on Meta WhatsApp template approvals & DLT SMS headers.",
+      gate:"Client Review Checkpoint #5: Content, Community & Events Demo (End of Week 15)"
+    },
+    {
+      id:"p6", num:"Phase 6", title:"Admin Dashboard, Security, Testing & Launch", start:15, dur:4,
+      team:"Full Team + Dedicated QA Engineer",
+      scope:["Centralized Admin Dashboard (analytics, refunds, audit logs, staff management)","End-to-end integration, Razorpay webhook, RBAC & security vulnerability testing","Cross-device responsive testing, Core Web Vitals optimization & UAT","Production AWS deployment, SSL, automated backups, docs & admin training"],
+      deps:"Depends on completion of Phases 2–5 and client UAT participation.",
+      gate:"Final Go-Live Sign-Off: Production Launch & Admin Handover (End of Week 18)"
+    }
+  ];
+
+  const PACKAGES = [
+    {
+      id:"essential", name:"Essential – MVP", tag:"Core Clinical & Yoga Launch",
+      desc:"Fastest path to launch core Ayurveda consultations, digital case files, and live yoga subscriptions.",
+      included:["UI/UX & Foundation","Website & Auth","Ayurveda Consultation","Case File & Digital Rx","Booking & Razorpay","Yoga & GMeet Subscriptions","Testing & Deployment (Core)"],
+      excluded:["Course Management LMS","Automated Community Broadcast Scheduler","Advanced Admin Analytics & Multi-Channel Automation"],
+      enabledIds:["q1","q2","q3","q4","q5","q6","q8","q12","q13"],
+      priceOverride:{ q1:55000, q2:65000, q3:115000, q4:85000, q5:65000, q6:95000, q7:90000, q8:55000, q9:50000, q10:60000, q11:65000, q12:60000, q13:75000 }
+    },
+    {
+      id:"pro", name:"Professional – Recommended", tag:"Complete Agreed Scope",
+      desc:"Full 8-module platform with automated WA/SMS/email follow-ups, Prakriti charts, courses, blogs, events & Admin Dashboard.",
+      included:["All 8 Core Modules","5 Role-Based Portals","Automated Follow-Up & Daily Tips Jobs","AHL Branded Case File & Rx PDFs","Editable Blog CMS + Clinical Review Gate","Full Security, UAT & AWS Deployment"],
+      excluded:["Native Mobile Apps (Phase 2+)","E-Commerce / Multi-Clinic / AI Assistant"],
+      enabledIds:["q1","q2","q3","q4","q5","q6","q7","q8","q9","q10","q11","q12","q13"],
+      priceOverride:{ q1:75000, q2:80000, q3:135000, q4:95000, q5:75000, q6:110000, q7:95000, q8:60000, q9:50000, q10:60000, q11:75000, q12:65000, q13:80000 }
+    },
+    {
+      id:"enterprise", name:"Enterprise – Advanced", tag:"High-Scale & Expanded Automation",
+      desc:"Adds multi-tier caching, advanced cohort/revenue analytics, automated GST invoice ledger, load testing & extended post-launch warranty.",
+      included:["Everything in Professional","Advanced Analytics & Custom Exports","Extended Performance & Security Hardening","Multi-Admin Audit Reports & 90-Day Hypercare"],
+      excluded:["Native iOS/Android Apps","Medicine Logistics & Wearables"],
+      enabledIds:["q1","q2","q3","q4","q5","q6","q7","q8","q9","q10","q11","q12","q13"],
+      priceOverride:{ q1:95000, q2:95000, q3:160000, q4:115000, q5:90000, q6:130000, q7:115000, q8:75000, q9:65000, q10:75000, q11:105000, q12:85000, q13:105000 }
+    }
+  ];
+
+  const QUOTE_LINES = [
+    { id:"q1", name:"Requirement Analysis & UI/UX Design", scope:"Clinical intake mapping, wireframes, AHL visual identity, responsive prototypes", weeks:2.5, req:true },
+    { id:"q2", name:"Website & Authentication System", scope:"Public pages, mobile/email OTP, 5-role RBAC, consent & login welcome automation", weeks:2.0, req:true },
+    { id:"q3", name:"Ayurveda Consultation System", scope:"Doctor/slot engine, Google Meet consultations, clinical notes & follow-up workflows", weeks:3.0, req:true },
+    { id:"q4", name:"Patient Medical Records & Prescriptions", scope:"Medical forms, S3 doc uploads, AHL Case File PDF & Digital Rx PDF + WA/Email delivery", weeks:2.5, req:true },
+    { id:"q5", name:"Appointment & Payment Management", scope:"Slot locking, Razorpay checkout, webhooks, receipts, reschedule/cancellation rules", weeks:1.5, req:true },
+    { id:"q6", name:"Yoga & Subscription Management", scope:"8 yoga categories, Therapeutic screening/consent, GMeet links, Yoga Dashboard & renewals", weeks:2.5, req:true },
+    { id:"q7", name:"Course Management (LMS)", scope:"BAMS/Non-Medical/Yoga catalogue, enrolment, materials, progress & certificates", weeks:2.0, req:false },
+    { id:"q8", name:"Know Your Prakriti Assessment", scope:"Multi-step questionnaire, validated scoring engine, V/P/K & Health charts + booking link", weeks:1.5, req:false },
+    { id:"q9", name:"Community Management (Join AHL)", scope:"Opt-in onboarding, interests, daily tips scheduler, WA/Email delivery & opt-out", weeks:1.0, req:false },
+    { id:"q10", name:"Blogs, Events & Contact", scope:"Ayurveda/Yoga CMS with review gate, free/paid events, reminders, Maps & FAQs", weeks:1.5, req:false },
+    { id:"q11", name:"Centralized Admin Dashboard", scope:"Staff/doctor mgmt, refunds, approvals, analytics reports & audit logs", weeks:2.0, req:false },
+    { id:"q12", name:"Third-Party Integrations", scope:"Razorpay, Google Meet/Calendar, WhatsApp Business API, DLT SMS, SES, Maps", weeks:1.5, req:true },
+    { id:"q13", name:"Testing, Security & Deployment", scope:"QA, payment/RBAC security testing, UAT, AWS setup, SSL, backups, docs & training", weeks:2.5, req:true }
+  ];
+
+  const DEFAULT_MILESTONES = [
+    { stage:"1. Project Kickoff & Discovery", trigger:"Contract execution & Phase 1 initiation", pct:25 },
+    { stage:"2. UI/UX & Architecture Sign-Off", trigger:"Approval of wireframes, design system & DB schema", pct:20 },
+    { stage:"3. Core Clinical & Yoga Beta", trigger:"Completion of Ayurveda Consultation, Case File & Yoga flows", pct:25 },
+    { stage:"4. Full Feature & UAT Delivery", trigger:"Completion of Courses, Prakriti, Community, Admin & QA", pct:20 },
+    { stage:"5. Production Launch & Handover", trigger:"Go-live on AWS/domain, training & technical documentation", pct:10 }
+  ];
+
+  const DELIVERABLES = [
+    ["Responsive Public Website","Portals","SEO-ready Ayurveda, Yoga, Courses, Blog, Prakriti, Events & Contact pages."],
+    ["Patient Portal","Portals","Profile, medical forms, appointments, receipts, GMeet links, Rx & Case Files."],
+    ["Ayurveda Doctor Portal","Portals","Assigned schedule, authorized patient history, clinical notes & digital Rx approval."],
+    ["Yoga Instructor Portal","Portals","Live GMeet batch management, attendance & scoped Therapeutic health forms."],
+    ["Student Portal","Portals","Course access, study materials, live/recorded sessions, progress & certificates."],
+    ["Admin Dashboard","Portals","Centralized control for users, doctors, payments/refunds, CMS, broadcasts & analytics."],
+    ["Backend REST APIs","Core Systems","Validated, rate-limited API layer enforcing RBAC, consent & audit logging."],
+    ["PostgreSQL Database Architecture","Core Systems","Normalized relational schema with encrypted PII, backups & point-in-time recovery."],
+    ["Appointment Booking Engine","Core Systems","Doctor/slot availability, temporary locking & policy-driven rescheduling."],
+    ["Payment Gateway Integration","Core Systems","Razorpay checkout, signed webhook verification, receipts & refund tracking."],
+    ["Subscription Management Engine","Core Systems","Recurring validity tracking, automated renewal reminders & community triggers."],
+    ["Digital Prescription System","Core Systems","Doctor-approved AHL-branded Rx PDFs with consent-based WA/email delivery."],
+    ["AHL-Branded Medical Case Files","Core Systems","Comprehensive longitudinal patient record exportable as permission-checked PDF."],
+    ["Automated Notification System","Core Systems","Background scheduler for login welcome, follow-up reminders, events & daily tips."],
+    ["Course Management System","Core Systems","BAMS/Non-Medical/Yoga catalogue, enrolment & learner dashboard (pending approval)."],
+    ["Prakriti Assessment Engine","Core Systems","Multi-step questionnaire & visual Vata-Pitta-Kapha + Health assessment charts."],
+    ["Community Management Module","Core Systems","Interest-segmented onboarding, opt-out handling & daily tips scheduling."],
+    ["Blog & Event Management","Core Systems","Ayurveda/Yoga CMS with professional review gate + free/paid event workflows."],
+    ["Production Cloud Deployment","Handover","AWS/cloud setup, HTTPS/SSL, S3 private buckets, backups & uptime monitoring."],
+    ["Technical Documentation","Handover","API specs, architecture diagrams, deployment runbooks & integration guides."],
+    ["Admin & Staff Training","Handover","Recorded walkthrough sessions for Admins, Doctors & Yoga Instructors."],
+    ["Source Code Handover","Handover","Clean Git repository handover subject to agreed commercial payment terms."]
+  ];
+
+  const FUTURE_ITEMS = [
+    ["Android & iOS Mobile Apps","Dedicated native/React Native apps with push notifications and offline Rx viewing."],
+    ["Multilingual Support","Regional Indian & international language packs (Hindi, Sanskrit terms, Malayalam, etc.)."],
+    ["AI-Powered Wellness Assistant","Guided FAQ & symptom-triage helper grounded strictly in AHL-approved knowledge."],
+    ["Advanced Patient Progress Analytics","Cohort clinical outcome dashboards & longitudinal symptom score visualizations."],
+    ["Ayurveda Product E-Commerce","Online store for AHL formulations, kits, cart, GST invoicing & inventory sync."],
+    ["Medicine Delivery Integration","Courier/logistics API integration (Shiprocket/Delhivery) linked to prescriptions."],
+    ["Personalized Wellness Programmes","Automated multi-week diet, dinacharya & yoga habit trackers."],
+    ["Wearable Device Integration","Optional Apple Health / Fitbit / Google Fit sleep and activity sync."],
+    ["Multi-Clinic Management","Branch-wise doctor rosters, room allocation & location-level P&L reporting."],
+    ["Corporate Wellness Dashboard","HR admin portal for corporate yoga seat utilization and engagement metrics."],
+    ["Advanced LMS & Assessments","Timed exams, question banks, live cohorts & automated accreditation workflows."],
+    ["Referral & Loyalty Programmes","Member referral codes, wellness credits & family plan bundles."]
+  ];
+
+  /* ================= RENDER OVERVIEW & REQUIREMENTS ================= */
+  $("#objectivesGrid").innerHTML = OBJECTIVES.map((o, i) => `
+    <div class="card">
+      <div class="row" style="margin-bottom:8px"><span class="pill gold">0${i + 1}</span><h3 style="margin:0">${esc(o[0])}</h3></div>
+      <p class="small muted" style="margin:0">${esc(o[1])}</p>
+    </div>`).join("");
+
+  $("#overviewModulesGrid").innerHTML = MODULES.map(m => `
+    <button type="button" class="card click" onclick="openModuleFromOverview('${m.id}')">
+      <div class="row" style="margin-bottom:8px"><span class="mod-num">${m.num}</span><span class="pill">${esc(m.tag)}</span></div>
+      <h3>${esc(m.title)}</h3>
+      <p class="xs muted" style="margin:6px 0 0">${esc(m.summary)}</p>
+    </button>`).join("");
+
+  window.openModuleFromOverview = function(modId) {
+    go("modules");
+    $$("#modulesAccordion details").forEach(d => d.open = (d.id === "acc-" + modId));
+  };
+
+  /* Checklist state */
+  const defaultStatuses = () => CHECKLIST_ITEMS.map((_, i) => i < 4 ? "Under Review" : "Pending");
+  let checklistState = defaultStatuses();
+  try {
+    const raw = localStorage.getItem("ahl_checklist_v1");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length === CHECKLIST_ITEMS.length) checklistState = parsed;
+    }
+  } catch (e) {}
+  let reqFilter = "All", reqQuery = "";
+
+  function saveChecklist() {
+    try { localStorage.setItem("ahl_checklist_v1", JSON.stringify(checklistState)); } catch (e) {}
+  }
+
+  function renderChecklist() {
+    const readyCount = checklistState.filter(s => s === "Received" || s === "Approved").length;
+    const pct = Math.round((readyCount / CHECKLIST_ITEMS.length) * 100);
+    $("#reqPctNum").textContent = pct + "%";
+    $("#reqPctSub").textContent = `${readyCount} of ${CHECKLIST_ITEMS.length} Received or Approved`;
+    $("#reqProgressBar").style.width = pct + "%";
+    $("#navReqPct").textContent = pct + "%";
+
+    const rows = CHECKLIST_ITEMS.map((item, idx) => ({ item, idx, status: checklistState[idx] }))
+      .filter(r => (reqFilter === "All" || r.status === reqFilter) &&
+        (!reqQuery || r.item[0].toLowerCase().includes(reqQuery) || r.item[1].toLowerCase().includes(reqQuery)));
+
+    $("#reqChecklistBody").innerHTML = rows.length ? rows.map(r => {
+      const pCls = r.item[2] === "High" ? "rose" : r.item[2] === "Medium" ? "amber" : "blue";
+      return `<tr>
+        <td><b>${r.idx + 1}</b></td>
+        <td>${esc(r.item[0])}</td>
+        <td><span class="pill">${esc(r.item[1])}</span></td>
+        <td><span class="pill ${pCls}">${esc(r.item[2])}</span></td>
+        <td>
+          <select class="chk-sel" data-idx="${r.idx}" aria-label="Status for ${esc(r.item[0])}">
+            ${["Pending","Received","Under Review","Approved"].map(st => `<option value="${st}" ${r.status === st ? "selected" : ""}>${st}</option>`).join("")}
+          </select>
+        </td>
+      </tr>`;
+    }).join("") : `<tr><td colspan="5" class="muted">No matching dependency items found.</td></tr>`;
+  }
+
+  $("#reqChecklistBody").addEventListener("change", e => {
+    const sel = e.target.closest(".chk-sel");
+    if (!sel) return;
+    checklistState[+sel.dataset.idx] = sel.value;
+    saveChecklist();
+    renderChecklist();
+  });
+  $("#reqFilterChips").addEventListener("click", e => {
+    const b = e.target.closest("button[data-rf]");
+    if (!b) return;
+    reqFilter = b.dataset.rf;
+    $$("#reqFilterChips button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    renderChecklist();
+  });
+  $("#reqSearch").addEventListener("input", e => {
+    reqQuery = e.target.value.trim().toLowerCase();
+    renderChecklist();
+  });
+  $("#resetChecklistBtn").addEventListener("click", () => {
+    checklistState = defaultStatuses();
+    saveChecklist();
+    renderChecklist();
+  });
+  renderChecklist();
+
+  /* ================= MODULES & RBAC ================= */
+  let modFilter = "all";
+  function renderModules() {
+    const list = MODULES.filter(m => modFilter === "all" || m.cat === modFilter);
+    $("#modulesAccordion").innerHTML = list.map((m, i) => `
+      <details class="mod-acc" id="acc-${m.id}" ${i === 0 ? "open" : ""}>
+        <summary>
+          <span class="mod-num">${m.num}</span>
+          <div style="min-width:200px;flex:1">
+            <div style="font-weight:700;font-size:16px">${esc(m.title)}</div>
+            <div class="xs muted">${esc(m.summary)}</div>
+          </div>
+          <span class="pill ${m.tag.includes("Approval") ? "amber" : "gold"}">${esc(m.tag)}</span>
+          <svg class="i mod-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="mod-body">
+          <div class="grid g2">
+            ${m.groups.map(g => `
+              <div class="card soft">
+                <h3 style="margin-bottom:8px">${esc(g[0])}</h3>
+                <ul class="small" style="margin:0;padding-left:18px">
+                  ${g[1].map(li => `<li>${esc(li)}</li>`).join("")}
+                </ul>
+              </div>`).join("")}
+          </div>
+          ${m.id === "m2" ? `
+            <h3 style="margin:18px 0 10px">8 Yoga Service Categories (Interactive Preview)</h3>
+            <div class="grid g4">
+              ${YOGA_CATEGORIES.map(y => `
+                <div class="card soft" style="padding:14px">
+                  <div style="font-weight:700;font-size:13.5px;margin-bottom:4px">${esc(y.name)}</div>
+                  <div class="xs muted"><b>Audience:</b> ${esc(y.audience)}</div>
+                  <div class="xs muted" style="margin-top:4px"><b>Format:</b> ${esc(y.format)}</div>
+                  <div class="xs muted" style="margin-top:4px"><b>Plans:</b> ${esc(y.plans)}</div>
+                </div>`).join("")}
+            </div>
+            <p class="xs muted" style="margin:10px 0 0">* Disclaimer: Service descriptions are informational; AHL must supply approved clinical guidelines and does not guarantee medical outcomes.</p>
+          ` : ""}
+          <div class="row noprint" style="margin-top:14px">
+            <button type="button" class="btn sm" onclick="launchProtoTab('${m.proto}')">Try in Interactive Prototype</button>
+          </div>
+        </div>
+      </details>`).join("");
+  }
+  window.launchProtoTab = function(pt) {
+    go("prototype");
+    setProtoTab(pt);
+  };
+  $("#modFilterChips").addEventListener("click", e => {
+    const b = e.target.closest("button[data-mf]");
+    if (!b) return;
+    modFilter = b.dataset.mf;
+    $$("#modFilterChips button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    renderModules();
+  });
+  $("#expandAllMods").addEventListener("click", () => $$("#modulesAccordion details").forEach(d => d.open = true));
+  $("#collapseAllMods").addEventListener("click", () => $$("#modulesAccordion details").forEach(d => d.open = false));
+  renderModules();
+
+  let activeRole = "patient";
+  function renderRoles() {
+    $("#roleSelector").innerHTML = ROLES.map(r => `<button type="button" class="chip" data-rid="${r.id}" aria-pressed="${r.id === activeRole}">${esc(r.name)}</button>`).join("");
+    const cur = ROLES.find(r => r.id === activeRole);
+    $("#roleDetailCard").innerHTML = `
+      <div class="row" style="margin-bottom:8px"><h3 style="margin:0;font-size:17px">${esc(cur.name)}</h3><span class="pill gold">${esc(cur.badge)}</span></div>
+      <p class="small muted" style="margin:0 0 10px">${esc(cur.desc)}</p>
+      <div class="grid g2">${cur.caps.map(c => `<div class="small">✓ ${esc(c)}</div>`).join("")}</div>`;
+
+    const cols = [
+      ["Profile","Profile & Consent"],
+      ["BookConsult","Book / Manage Consults"],
+      ["MedicalOwn","Own Case File & Rx"],
+      ["MedicalAll","Assigned Patient Records"],
+      ["WriteRx","Generate Digital Rx"],
+      ["YogaMgmt","Yoga Batches / Plans"],
+      ["Courses","Courses & Materials"],
+      ["FinanceAdmin","Payments & Refunds"],
+      ["PublishCMS","Blogs, Events & Broadcasts"]
+    ];
+    $("#rbacMatrixTable").innerHTML = `
+      <thead><tr><th>Capability</th>${ROLES.map(r => `<th style="text-align:center">${esc(r.name)}</th>`).join("")}</tr></thead>
+      <tbody>${cols.map(([k, lbl]) => `<tr><td><b>${esc(lbl)}</b></td>${ROLES.map(r => `<td style="text-align:center">${r.perms[k] ? '<span class="pill">Allowed</span>' : '<span class="muted">—</span>'}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  }
+  $("#roleSelector").addEventListener("click", e => {
+    const b = e.target.closest("button[data-rid]");
+    if (!b) return;
+    activeRole = b.dataset.rid;
+    renderRoles();
+  });
+  renderRoles();
+
+  /* ================= USER JOURNEYS ================= */
+  let curJourney = 0, curJStep = 0, jTimer = null;
+  function renderJourneys() {
+    $("#journeyTabs").innerHTML = JOURNEYS.map((j, i) => `<button type="button" class="chip" data-ji="${i}" aria-pressed="${i === curJourney}">${esc(j.title)}</button>`).join("");
+    const J = JOURNEYS[curJourney];
+    if (curJStep >= J.steps.length) curJStep = 0;
+    $("#jTitle").textContent = J.title;
+    $("#jBadge").textContent = `${J.badge} · Step ${curJStep + 1} of ${J.steps.length}`;
+    $("#journeyTrack").innerHTML = J.steps.map((st, idx) => `
+      <button type="button" class="j-step ${idx < curJStep ? "done" : ""} ${idx === curJStep ? "active" : ""}" data-si="${idx}">
+        <div class="jn">${idx + 1}</div>
+        <div class="jt">${esc(st.s)}</div>
+      </button>`).join("");
+    const S = J.steps[curJStep];
+    $("#journeyStepDetail").innerHTML = `
+      <div class="card soft">
+        <span class="pill gold">Step ${curJStep + 1}: ${esc(S.s)}</span>
+        <h3 style="margin-top:10px">User-Facing Functionality</h3>
+        <p class="small" style="margin:4px 0 0">${esc(S.fn)}</p>
+        <div class="xs muted" style="margin-top:10px"><b>Required Input / Data:</b> ${esc(S.data)}</div>
+      </div>
+      <div class="card soft">
+        <span class="pill">Backend &amp; Integrations</span>
+        <h3 style="margin-top:10px">Server Operations</h3>
+        <p class="small" style="margin:4px 0 0">${esc(S.api)}</p>
+        <div class="xs muted" style="margin-top:10px"><b>Connected Systems:</b> ${esc(S.int)}</div>
+      </div>`;
+  }
+  $("#journeyTabs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-ji]");
+    if (!b) return;
+    clearInterval(jTimer);
+    curJourney = +b.dataset.ji;
+    curJStep = 0;
+    renderJourneys();
+  });
+  $("#journeyTrack").addEventListener("click", e => {
+    const b = e.target.closest("button[data-si]");
+    if (!b) return;
+    clearInterval(jTimer);
+    curJStep = +b.dataset.si;
+    renderJourneys();
+  });
+  $("#prevJStepBtn").addEventListener("click", () => {
+    clearInterval(jTimer);
+    if (curJStep > 0) { curJStep--; renderJourneys(); }
+  });
+  $("#nextJStepBtn").addEventListener("click", () => {
+    clearInterval(jTimer);
+    const len = JOURNEYS[curJourney].steps.length;
+    curJStep = (curJStep + 1) % len;
+    renderJourneys();
+  });
+  $("#playJourneyBtn").addEventListener("click", () => {
+    clearInterval(jTimer);
+    curJStep = 0;
+    renderJourneys();
+    jTimer = setInterval(() => {
+      if (curJStep >= JOURNEYS[curJourney].steps.length - 1) { clearInterval(jTimer); return; }
+      curJStep++;
+      renderJourneys();
+    }, 1500);
+  });
+  renderJourneys();
+
+  /* ================= INTERACTIVE PROTOTYPE ================= */
+  let activeProto = "ayurveda";
+  const protoState = {
+    ayurStep: 1,
+    patientName: "Aarav Sharma (Demo)",
+    patientPhone: "+91 98XXX XXXXX",
+    patientEmail: "aarav.demo@example.com",
+    welcomeFreq: "Every Login",
+    conditions: "Mild acidity, seasonal fatigue",
+    meds: "None currently",
+    allergies: "None reported",
+    doctor: "Dr. Meera Nair, BAMS, MD (Ayurveda)",
+    slotDate: "2026-12-15",
+    slotTime: "10:30 AM IST",
+    paid: false,
+    yogaCat: "Everyday Yoga for Wellness",
+    yogaPlan: "Quarterly Plan (Sample)",
+    yogaMinorConsent: false,
+    yogaPaid: false,
+    prakritiStep: 0,
+    prakritiAnswers: [0, 1, 0, 2, 1],
+    portalRole: "admin",
+    blogCat: "All",
+    blogSearch: "",
+    enrolledCourse: null,
+    registeredEvent: null,
+    commJoined: false,
+    commOptOut: false
+  };
+
+  const PRAKRITI_QS = [
+    { q:"1. Body Frame & Physical Build (Physical Characteristics)", opts:["Slim, light frame, prominent joints (Vata)","Medium build, moderate muscle tone (Pitta)","Solid, broad frame, steady weight (Kapha)"] },
+    { q:"2. Digestive & Dietary Tendency (Dietary Habits)", opts:["Irregular appetite, occasional bloating (Vata)","Strong appetite, warm preference, dislikes skipping meals (Pitta)","Slow steady digestion, prefers light warm foods (Kapha)"] },
+    { q:"3. Sleep Pattern & Restfulness (Sleep Patterns)", opts:["Light sleeper, wakes easily, active dreams (Vata)","Moderate 6–7 hrs sleep, wakes alert (Pitta)","Deep, heavy sleep, hard to wake early (Kapha)"] },
+    { q:"4. Daily Energy & Stress Response (Lifestyle)", opts:["Bursts of energy, tends toward restlessness/worry (Vata)","Focused, driven, irritable when overheated/rushed (Pitta)","Calm, methodical, steady endurance (Kapha)"] },
+    { q:"5. Skin & Climate Comfort (General Wellness)", opts:["Dry skin, prefers warm humid climate (Vata)","Warm skin, sensitive to heat/sun (Pitta)","Smooth cool skin, dislikes damp/cold weather (Kapha)"] }
+  ];
+
+  function renderPrakritiCharts(vPct, pPct, kPct) {
+    const total = vPct + pPct + kPct || 100;
+    const v = Math.round(vPct / total * 100);
+    const p = Math.round(pPct / total * 100);
+    const k = 100 - v - p;
+    const C = 2 * Math.PI * 52;
+    const l1 = (v / 100) * C, l2 = (p / 100) * C, l3 = (k / 100) * C;
+
+    // Radar points (Vata top, Pitta bottom-right, Kitta bottom-left)
+    const cx = 110, cy = 110, maxR = 78;
+    const pt = (ang, pct) => {
+      const r = maxR * (0.25 + 0.75 * (pct / 100));
+      return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+    };
+    const [vx, vy] = pt(-Math.PI / 2, v + 20);
+    const [px, py] = pt(Math.PI / 6, p + 20);
+    const [kx, ky] = pt(5 * Math.PI / 6, k + 20);
+
+    return `
+      <div class="grid g2" style="margin-top:12px">
+        <div class="card soft" style="text-align:center">
+          <h3 style="margin-bottom:6px">Prakriti Analysis Chart (Vata / Pitta / Kapha)</h3>
+          <svg width="170" height="170" viewBox="0 0 140 140" role="img" aria-label="Prakriti Doughnut Chart">
+            <circle cx="70" cy="70" r="52" fill="none" stroke="var(--line)" stroke-width="18"/>
+            <circle cx="70" cy="70" r="52" fill="none" stroke="var(--vata)" stroke-width="18" stroke-dasharray="${l1} ${C}" transform="rotate(-90 70 70)"/>
+            <circle cx="70" cy="70" r="52" fill="none" stroke="var(--pitta)" stroke-width="18" stroke-dasharray="${l2} ${C}" stroke-dashoffset="-${l1}" transform="rotate(-90 70 70)"/>
+            <circle cx="70" cy="70" r="52" fill="none" stroke="var(--kapha)" stroke-width="18" stroke-dasharray="${l3} ${C}" stroke-dashoffset="-${l1 + l2}" transform="rotate(-90 70 70)"/>
+            <text x="70" y="67" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">Dominant</text>
+            <text x="70" y="83" text-anchor="middle" font-size="13" font-weight="800" fill="var(--forest2)">${v >= p && v >= k ? "Vata" : p >= k ? "Pitta" : "Kapha"}</text>
+          </svg>
+          <div class="row" style="justify-content:center;gap:14px;font-size:12.5px;margin-top:6px">
+            <span><b style="color:var(--vata)">● Vata:</b> ${v}%</span>
+            <span><b style="color:var(--pitta)">● Pitta:</b> ${p}%</span>
+            <span><b style="color:var(--kapha)">● Kapha:</b> ${k}%</span>
+          </div>
+        </div>
+        <div class="card soft" style="text-align:center">
+          <h3 style="margin-bottom:6px">Health &amp; Wellness Balance Radar</h3>
+          <svg width="220" height="185" viewBox="0 0 220 205" role="img" aria-label="Health Assessment Balance Radar">
+            <polygon points="110,32 178,149 42,149" fill="none" stroke="var(--line2)" stroke-width="1.2"/>
+            <polygon points="110,60 154,136 66,136" fill="none" stroke="var(--line)" stroke-dasharray="3 3"/>
+            <polygon points="${vx.toFixed(1)},${vy.toFixed(1)} ${px.toFixed(1)},${py.toFixed(1)} ${kx.toFixed(1)},${ky.toFixed(1)}" fill="rgba(79,119,102,.28)" stroke="var(--forest2)" stroke-width="2.2"/>
+            <circle cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="4" fill="var(--vata)"/>
+            <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="var(--pitta)"/>
+            <circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="4" fill="var(--kapha)"/>
+            <text x="110" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="var(--vata)">Vata (${v}%)</text>
+            <text x="184" y="166" text-anchor="middle" font-size="11" font-weight="700" fill="var(--pitta)">Pitta (${p}%)</text>
+            <text x="36" y="166" text-anchor="middle" font-size="11" font-weight="700" fill="var(--kapha)">Kapha (${k}%)</text>
+          </svg>
+          <div class="xs muted">Sleep, Digestion &amp; Energy Harmony Index: <b>${Math.max(62, 100 - Math.abs(v - p))}/100 (Demo)</b></div>
+        </div>
+      </div>`;
+  }
+
+  const PROTO_URLS = {
+    ayurveda:"https://demo.ahlwellness.in/consultations/book",
+    casefile:"https://demo.ahlwellness.in/patient/case-file",
+    yoga:"https://demo.ahlwellness.in/yoga/dashboard",
+    courses:"https://demo.ahlwellness.in/courses/catalogue",
+    prakriti:"https://demo.ahlwellness.in/know-your-prakriti",
+    community:"https://demo.ahlwellness.in/community-blogs-events",
+    portals:"https://demo.ahlwellness.in/staff/portal"
+  };
+
+  function setProtoTab(pt) {
+    activeProto = pt;
+    $$("#protoTabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.pt === pt));
+    $("#protoUrlBar").textContent = PROTO_URLS[pt] || PROTO_URLS.ayurveda;
+    renderPrototype();
+  }
+
+  function renderPrototype() {
+    const box = $("#protoBody");
+    if (activeProto === "ayurveda") {
+      box.innerHTML = `
+        <div class="row" style="margin-bottom:14px">
+          ${[1,2,3,4].map(n => `<button type="button" class="chip" data-astep="${n}" aria-pressed="${protoState.ayurStep === n}">Step ${n}: ${["Registration & Consent","Medical History","Doctor & Slot","Checkout & Confirmation"][n-1]}</button>`).join("")}
+        </div>
+        ${protoState.ayurStep === 1 ? `
+          <div class="grid g2">
+            <div><label class="fl">Patient Name (Demo)</label><input type="text" id="pName" value="${esc(protoState.patientName)}"></div>
+            <div><label class="fl">Registered Mobile (WhatsApp &amp; SMS)</label><input type="tel" id="pPhone" value="${esc(protoState.patientPhone)}"></div>
+            <div><label class="fl">Email Address</label><input type="email" id="pEmail" value="${esc(protoState.patientEmail)}"></div>
+            <div><label class="fl">Automated Login Welcome Message Frequency</label>
+              <select id="pFreq">${["Every Login","Once Per Day","Weekly Summary","Muted"].map(f => `<option ${protoState.welcomeFreq === f ? "selected" : ""}>${f}</option>`).join("")}</select>
+            </div>
+          </div>
+          <div class="callout info" style="margin-top:12px">
+            <p class="small" style="margin:0"><strong>Simulated Login Welcome:</strong> "Namaste ${esc(protoState.patientName)}! Welcome to AHL Wellness. Your next check-in and case file are ready." (Frequency: <b>${esc(protoState.welcomeFreq)}</b>)</p>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <label class="small"><input type="checkbox" checked> I consent to digital medical record storage &amp; WhatsApp/Email prescription delivery.</label>
+            <div class="spacer"></div>
+            <button type="button" class="btn" id="ayurNext1">Save &amp; Medical Form →</button>
+          </div>
+        ` : protoState.ayurStep === 2 ? `
+          <div class="grid g2">
+            <div><label class="fl">Existing Medical Conditions</label><input type="text" id="pCond" value="${esc(protoState.conditions)}"></div>
+            <div><label class="fl">Current Medications</label><input type="text" id="pMeds" value="${esc(protoState.meds)}"></div>
+            <div><label class="fl">Known Allergies</label><input type="text" id="pAllergy" value="${esc(protoState.allergies)}"></div>
+            <div><label class="fl">Upload Relevant Medical Document (Demo Picker)</label><input type="text" readonly value="blood_panel_sample_demo.pdf (Encrypted S3 Ready)"></div>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button type="button" class="btn ghost" data-astep="1">← Back</button>
+            <div class="spacer"></div>
+            <button type="button" class="btn" id="ayurNext2">Proceed to Doctor &amp; Slot →</button>
+          </div>
+        ` : protoState.ayurStep === 3 ? `
+          <div class="grid g3">
+            <div><label class="fl">Consultation Service</label><select><option>Online Ayurveda Consultation (Initial)</option><option>Follow-Up Consultation</option></select></div>
+            <div><label class="fl">Select Ayurveda Doctor</label><select id="pDoc"><option ${protoState.doctor.includes("Meera")?"selected":""}>Dr. Meera Nair, BAMS, MD (Ayurveda)</option><option ${protoState.doctor.includes("Raghav")?"selected":""}>Dr. Raghav Kulkarni, BAMS</option></select></div>
+            <div><label class="fl">Preferred Date</label><input type="date" id="pDate" value="${protoState.slotDate}"></div>
+          </div>
+          <div style="margin-top:12px">
+            <label class="fl">Available Slots (IST)</label>
+            <div class="chips">${["09:30 AM IST","10:30 AM IST","12:00 PM IST","04:30 PM IST","06:00 PM IST"].map(sl => `<button type="button" class="chip" data-slot="${sl}" aria-pressed="${protoState.slotTime === sl}">${sl}</button>`).join("")}</div>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button type="button" class="btn ghost" data-astep="2">← Back</button>
+            <div class="spacer"></div>
+            <button type="button" class="btn gold" id="ayurNext3">Proceed to Mock Payment →</button>
+          </div>
+        ` : `
+          <div class="grid g2">
+            <div class="card soft">
+              <h3>Mock Checkout Summary (Demo Only)</h3>
+              <p class="small"><b>Patient:</b> ${esc(protoState.patientName)}<br><b>Doctor:</b> ${esc(protoState.doctor)}<br><b>Slot:</b> ${esc(protoState.slotDate)} at ${esc(protoState.slotTime)}<br><b>Indicative Consult Fee:</b> ₹600 (Demo Placeholder)</p>
+              <button type="button" class="btn gold" id="mockPayBtn">${protoState.paid ? "✓ Payment Simulated (Paid)" : "Simulate Razorpay Payment"}</button>
+            </div>
+            <div class="card soft">
+              <h3>Simulated Booking Confirmation</h3>
+              ${protoState.paid ? `
+                <span class="pill">Confirmed · Receipt #AHL-DEMO-8421</span>
+                <p class="small" style="margin-top:8px">✓ <b>Google Meet Link:</b> <code>https://meet.google.com/ahl-demo-xyz</code><br>✓ <b>Simulated WhatsApp &amp; Email:</b> Booking receipt &amp; GMeet link queued (demo only).<br>✓ <b>Policy Notice:</b> Rescheduling permitted up to 12 hours before slot.</p>
+                <button type="button" class="btn sm" onclick="setProtoTab('casefile')">Open AHL Case File &amp; Rx →</button>
+              ` : `<p class="small muted">Click "Simulate Razorpay Payment" to preview instant receipt, Google Meet link &amp; WhatsApp/Email dispatch.</p>`}
+            </div>
+          </div>
+        `}`;
+
+      $$("[data-astep]", box).forEach(b => b.onclick = () => { protoState.ayurStep = +b.dataset.astep; renderPrototype(); });
+      if ($("#ayurNext1")) $("#ayurNext1").onclick = () => {
+        protoState.patientName = $("#pName").value; protoState.patientPhone = $("#pPhone").value;
+        protoState.patientEmail = $("#pEmail").value; protoState.welcomeFreq = $("#pFreq").value;
+        protoState.ayurStep = 2; renderPrototype();
+      };
+      if ($("#ayurNext2")) $("#ayurNext2").onclick = () => {
+        protoState.conditions = $("#pCond").value; protoState.meds = $("#pMeds").value; protoState.allergies = $("#pAllergy").value;
+        protoState.ayurStep = 3; renderPrototype();
+      };
+      $$("[data-slot]", box).forEach(b => b.onclick = () => { protoState.slotTime = b.dataset.slot; renderPrototype(); });
+      if ($("#ayurNext3")) $("#ayurNext3").onclick = () => {
+        protoState.doctor = $("#pDoc").value; protoState.slotDate = $("#pDate").value;
+        protoState.ayurStep = 4; renderPrototype();
+      };
+      if ($("#mockPayBtn")) $("#mockPayBtn").onclick = () => { protoState.paid = true; renderPrototype(); };
+    }
+    else if (activeProto === "casefile") {
+      box.innerHTML = `
+        <div class="row" style="margin-bottom:12px">
+          <span class="pill gold">Access Control: Patient (Read/Download) · Assigned Doctor (Read/Write)</span>
+          <div class="spacer"></div>
+          <button type="button" class="btn sm" onclick="window.print()">Print / Save Demo Case File PDF</button>
+        </div>
+        <div class="grid g2">
+          <div class="ahl-doc">
+            <div class="ahl-doc-head">
+              <div><b style="font-size:17px;color:#123126">AHL HOLISTIC WELLNESS</b><div style="font-size:11px;color:#5B6B62">Digital Patient Case File (Fictional Demo)</div></div>
+              <span class="pill">Case ID: AHL-CF-2026-019</span>
+            </div>
+            <div class="small">
+              <b>Patient:</b> ${esc(protoState.patientName)} · <b>Mobile:</b> ${esc(protoState.patientPhone)}<br>
+              <b>Prakriti Assessment (1st Visit):</b> Pitta-Vata (Pitta 46%, Vata 34%, Kapha 20%)<br>
+              <b>Medical History:</b> ${esc(protoState.conditions)} | Allergies: ${esc(protoState.allergies)}<br>
+              <b>Doctor's Clinical Observations:</b> Mild digestive heat imbalance noted during online GMeet consult.<br>
+              <b>Treatment Recommendations:</b> Cooling dietary routine, evening pranayama, 14-day follow-up review.<br>
+              <b>Follow-Up Records &amp; Progress:</b> Follow-up scheduled (+14 days); symptom comfort improved 35% (demo log).
+            </div>
+          </div>
+          <div class="ahl-doc">
+            <div class="ahl-doc-head">
+              <div><b style="font-size:17px;color:#123126">AHL DIGITAL PRESCRIPTION</b><div style="font-size:11px;color:#5B6B62">Approved by ${esc(protoState.doctor)}</div></div>
+              <span class="pill gold">Rx #AHL-RX-904</span>
+            </div>
+            <div class="small">
+              <b>1. Sample Classical Formulation A (Demo Placeholder)</b> — 1 tab twice daily after warm water (14 days)<br>
+              <b>2. Sample Herbal Churna B (Demo Placeholder)</b> — ½ tsp at bedtime<br>
+              <b>Pathya / Lifestyle Advice:</b> Avoid late-night spicy meals; practice 10 min Sheetali Pranayama.<br>
+              <b>Next Follow-Up:</b> 2026-12-29 (Automated SMS, WhatsApp &amp; Email reminders armed)<br>
+              <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #ccc;font-size:11.5px;color:#5B6B62">
+                ✓ Consent verified: Delivered securely to registered WhatsApp &amp; Email (Demo simulation).
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+    else if (activeProto === "yoga") {
+      const isTher = protoState.yogaCat === "Therapeutic Yoga";
+      box.innerHTML = `
+        <div class="grid g2">
+          <div class="card soft">
+            <h3>1. Yoga Service &amp; Subscription Simulator</h3>
+            <label class="fl">Choose Yoga Category (All 8 Confirmed Services)</label>
+            <select id="yCatSel">${YOGA_CATEGORIES.map(y => `<option ${y.name === protoState.yogaCat ? "selected" : ""}>${esc(y.name)}</option>`).join("")}</select>
+            ${isTher ? `
+              <div class="callout warn" style="margin-top:10px;padding:10px 12px">
+                <div class="xs"><strong>Therapeutic Yoga Rule Triggered:</strong> Requires Health Assessment Form + Initial Consultation before subscription activation.</div>
+                <label class="xs" style="display:block;margin-top:6px"><input type="checkbox" id="yMinorChk" ${protoState.yogaMinorConsent ? "checked" : ""}> Parental / Guardian consent verified (if participant is a minor)</label>
+              </div>` : ""}
+            <label class="fl" style="margin-top:10px">Select Subscription Plan</label>
+            <select id="yPlanSel">${["Monthly Plan (Sample)","Quarterly Plan (Sample)","Annual Plan (Sample)"].map(p => `<option ${p === protoState.yogaPlan ? "selected" : ""}>${p}</option>`).join("")}</select>
+            <div class="row" style="margin-top:12px">
+              <button type="button" class="btn gold sm" id="ySubBtn">${protoState.yogaPaid ? "✓ Subscription Active (Demo)" : "Simulate Subscription Payment"}</button>
+            </div>
+          </div>
+          <div class="card soft">
+            <h3>2. Subscriber Yoga Dashboard</h3>
+            <p class="small">
+              <b>Active Plan:</b> ${esc(protoState.yogaCat)} — ${esc(protoState.yogaPlan)}<br>
+              <b>Status:</b> ${protoState.yogaPaid ? '<span class="pill">Active · Valid till 2027-03-15</span>' : '<span class="pill amber">Preview Mode (Click Subscribe)</span>'}<br>
+              <b>Upcoming Live Session:</b> Tomorrow 07:00 AM IST<br>
+              <b>Google Meet Link:</b> <code>https://meet.google.com/ahl-yoga-live</code><br>
+              <b>Attendance (if enabled):</b> 12 / 14 sessions attended<br>
+              <b>Community Status:</b> Auto-invited to Daily Wellness Tips (with consent)
+            </p>
+            <button type="button" class="btn sm" onclick="alert('Demo: Would open Google Meet live classroom + log session attendance.')">Launch GMeet Session (Demo)</button>
+          </div>
+        </div>`;
+      $("#yCatSel").onchange = e => { protoState.yogaCat = e.target.value; renderPrototype(); };
+      $("#yPlanSel").onchange = e => { protoState.yogaPlan = e.target.value; renderPrototype(); };
+      if ($("#yMinorChk")) $("#yMinorChk").onchange = e => { protoState.yogaMinorConsent = e.target.checked; };
+      $("#ySubBtn").onclick = () => { protoState.yogaPaid = true; renderPrototype(); };
+    }
+    else if (activeProto === "courses") {
+      const courses = [
+        { id:"c1", track:"Ayurveda · BAMS Students", title:"[Proposed Track] Clinical Ayurveda Foundations for BAMS", meta:"Duration & Fee: TBD by AHL · Subject to Client Approval" },
+        { id:"c2", track:"Ayurveda · Non-Medical", title:"[Proposed Track] Everyday Ayurveda Principles for Wellness Enthusiasts", meta:"Duration & Fee: TBD by AHL · Subject to Client Approval" },
+        { id:"c3", track:"Yoga · Techniques", title:"[Proposed Track] Practical Yoga Techniques & Breathwork Mastery", meta:"Duration & Fee: TBD by AHL · Subject to Client Approval" }
+      ];
+      box.innerHTML = `
+        <div class="callout info" style="margin-bottom:12px">
+          <p class="small" style="margin:0"><strong>Note:</strong> Course titles, durations, fees, and certificate criteria shown here are structural placeholders. All course LMS features are <b>Subject to Client Approval</b>.</p>
+        </div>
+        <div class="grid g3">
+          ${courses.map(c => `
+            <div class="card soft">
+              <span class="pill gold">${esc(c.track)}</span>
+              <h3 style="margin-top:8px">${esc(c.title)}</h3>
+              <p class="xs muted">${esc(c.meta)}</p>
+              <button type="button" class="btn sm" data-enrol="${c.id}">${protoState.enrolledCourse === c.id ? "✓ Enroled in Student Demo" : "Preview Enrolment"}</button>
+            </div>`).join("")}
+        </div>
+        ${protoState.enrolledCourse ? `
+          <div class="card" style="margin-top:14px">
+            <h3>Student Dashboard Preview (Demo)</h3>
+            <p class="small muted">Modules unlocked: 4 · Study PDFs &amp; Recorded Sessions ready · Completion Progress: <b>40%</b> · Certificate available upon 100% completion (if enabled).</p>
+            <div class="pbar"><i style="width:40%"></i></div>
+          </div>` : ""}`;
+      $$("[data-enrol]", box).forEach(b => b.onclick = () => { protoState.enrolledCourse = b.dataset.enrol; renderPrototype(); });
+    }
+    else if (activeProto === "prakriti") {
+      const scores = [0, 0, 0];
+      protoState.prakritiAnswers.forEach(a => scores[a]++);
+      const tot = protoState.prakritiAnswers.length;
+      const vPct = Math.round(scores[0] / tot * 100), pPct = Math.round(scores[1] / tot * 100), kPct = 100 - vPct - pPct;
+      const q = PRAKRITI_QS[protoState.prakritiStep];
+      box.innerHTML = `
+        <div class="callout warn" style="margin-bottom:12px">
+          <p class="xs" style="margin:0"><strong>Educational Wellness Assessment Disclaimer:</strong> Questionnaire items, scoring weights, and interpretation text must be supplied and validated by AHL's qualified Ayurveda professionals. This tool is not an automated medical diagnosis.</p>
+        </div>
+        <div class="card soft">
+          <div class="row" style="margin-bottom:8px">
+            <span class="pill">Question ${protoState.prakritiStep + 1} of ${PRAKRITI_QS.length}</span>
+            <div class="spacer"></div>
+            <div class="chips">${PRAKRITI_QS.map((_, i) => `<button type="button" class="chip" data-pq="${i}" aria-pressed="${i === protoState.prakritiStep}">${i + 1}</button>`).join("")}</div>
+          </div>
+          <h3>${esc(q.q)}</h3>
+          <div class="grid" style="gap:8px;margin-top:10px">
+            ${q.opts.map((o, oi) => `<button type="button" class="btn ghost" style="justify-content:flex-start;${protoState.prakritiAnswers[protoState.prakritiStep] === oi ? "border-color:var(--gold);background:var(--soft-gold)" : ""}" data-popt="${oi}">${esc(o)}</button>`).join("")}
+          </div>
+        </div>
+        ${renderPrakritiCharts(vPct, pPct, kPct)}
+        <div class="row" style="margin-top:12px">
+          <span class="small muted">Want personalized Ayurvedic guidance?</span>
+          <div class="spacer"></div>
+          <button type="button" class="btn gold sm" onclick="setProtoTab('ayurveda')">Book Ayurveda Consultation with Results →</button>
+        </div>`;
+      $$("[data-pq]", box).forEach(b => b.onclick = () => { protoState.prakritiStep = +b.dataset.pq; renderPrototype(); });
+      $$("[data-popt]", box).forEach(b => b.onclick = () => {
+        protoState.prakritiAnswers[protoState.prakritiStep] = +b.dataset.popt;
+        if (protoState.prakritiStep < PRAKRITI_QS.length - 1) protoState.prakritiStep++;
+        renderPrototype();
+      });
+    }
+    else if (activeProto === "community") {
+      const blogs = [
+        { cat:"Ayurveda", title:"Seasonal Dinacharya Routines (Doctor-Reviewed)", status:"Published" },
+        { cat:"Yoga", title:"Gentle Morning Pranayama for Focus", status:"Published" },
+        { cat:"Ayurveda", title:"Understanding Agni & Mindful Eating", status:"Published" }
+      ].filter(bl => (protoState.blogCat === "All" || bl.cat === protoState.blogCat) && (!protoState.blogSearch || bl.title.toLowerCase().includes(protoState.blogSearch)));
+      box.innerHTML = `
+        <div class="grid g2">
+          <div class="card soft">
+            <h3>Join Holistic Community (Join AHL)</h3>
+            <div class="grid" style="gap:8px;margin-top:8px">
+              <input type="text" placeholder="Full Name (Demo)" value="Kavya Menon">
+              <input type="email" placeholder="Email Address" value="kavya.demo@example.com">
+              <input type="tel" placeholder="WhatsApp Number" value="+91 98XXX XXXXX">
+              <label class="xs"><input type="checkbox" checked> Receive Daily Healthcare, Ayurveda &amp; Yoga Tips (WhatsApp &amp; Email)</label>
+              <div class="row">
+                <button type="button" class="btn sm" id="commJoinBtn">${protoState.commJoined ? "✓ Joined Community (Demo)" : "Join Holistic Community"}</button>
+                <button type="button" class="btn ghost sm" id="commOptBtn">${protoState.commOptOut ? "Opted Out" : "Test Opt-Out"}</button>
+              </div>
+              ${protoState.commJoined && !protoState.commOptOut ? `<div class="xs" style="color:var(--forest2)">✓ Welcome invite sent! Daily tips schedule active.</div>` : ""}
+              ${protoState.commOptOut ? `<div class="xs muted">✓ Unsubscribed immediately from promotional &amp; daily tip broadcasts.</div>` : ""}
+            </div>
+          </div>
+          <div class="card soft">
+            <h3>Blogs (Ayurveda &amp; Yoga) + Upcoming Events</h3>
+            <div class="row" style="margin:8px 0">
+              <div class="chips">${["All","Ayurveda","Yoga"].map(c => `<button type="button" class="chip" data-bc="${c}" aria-pressed="${protoState.blogCat === c}">${c}</button>`).join("")}</div>
+              <input type="text" id="bSearch" placeholder="Search articles..." value="${esc(protoState.blogSearch)}" style="max-width:170px">
+            </div>
+            ${blogs.map(bl => `<div class="xs" style="padding:5px 0;border-bottom:1px solid var(--line)"><b>[${esc(bl.cat)}]</b> ${esc(bl.title)} <span class="pill" style="font-size:10px">Reviewed</span></div>`).join("")}
+            <div style="margin-top:12px">
+              <b class="small">Upcoming Event: Holistic Stress Reset Webinar</b>
+              <div class="xs muted">2026-12-22 · 05:00 PM IST · Free / Paid (Subject to Approval)</div>
+              <button type="button" class="btn gold sm" style="margin-top:6px" id="evRegBtn">${protoState.registeredEvent ? "✓ Registered + Reminder Armed" : "Register for Event (Demo)"}</button>
+            </div>
+          </div>
+        </div>`;
+      $("#commJoinBtn").onclick = () => { protoState.commJoined = true; protoState.commOptOut = false; renderPrototype(); };
+      $("#commOptBtn").onclick = () => { protoState.commOptOut = true; renderPrototype(); };
+      $$("[data-bc]", box).forEach(b => b.onclick = () => { protoState.blogCat = b.dataset.bc; renderPrototype(); });
+      $("#bSearch").oninput = e => { protoState.blogSearch = e.target.value.toLowerCase(); renderPrototype(); };
+      $("#evRegBtn").onclick = () => { protoState.registeredEvent = true; renderPrototype(); };
+    }
+    else {
+      box.innerHTML = `
+        <div class="chips" style="margin-bottom:12px">
+          ${[["admin","Administrator Dashboard"],["doctor","Ayurveda Doctor Portal"],["instructor","Yoga Instructor Portal"]].map(([k, lbl]) => `<button type="button" class="chip" data-pr="${k}" aria-pressed="${protoState.portalRole === k}">${lbl}</button>`).join("")}
+        </div>
+        ${protoState.portalRole === "admin" ? `
+          <div class="grid g3">
+            <div class="card soft"><div class="xs muted">Monthly Consultations (Demo)</div><div style="font-size:24px;font-weight:800">148</div></div>
+            <div class="card soft"><div class="xs muted">Active Yoga Subscribers</div><div style="font-size:24px;font-weight:800">215</div></div>
+            <div class="card soft"><div class="xs muted">Daily Tips Scheduled</div><div style="font-size:24px;font-weight:800">07:30 AM IST</div></div>
+          </div>
+          <div class="card soft" style="margin-top:12px">
+            <h3>Admin Governance Queue (Demo)</h3>
+            <p class="small">• <b>Blog Review Gate:</b> "Herbal Immunity Myths" awaiting Doctor Sign-Off before Publish.<br>• <b>Daily Tip Scheduler:</b> Next broadcast "Morning Warm Water &amp; Breathwork" queued for 380 opted-in members.<br>• <b>Refund Queue:</b> 1 cancellation request within clinic policy window.</p>
+          </div>
+        ` : protoState.portalRole === "doctor" ? `
+          <div class="card soft">
+            <h3>Dr. Meera Nair — Today's Assigned Consultations</h3>
+            <p class="small">• <b>10:30 AM IST:</b> ${esc(protoState.patientName)} · First-Time Prakriti Attached · <button type="button" class="btn sm" onclick="setProtoTab('casefile')">Open Case File &amp; Write Rx</button><br>• <b>11:30 AM IST:</b> Follow-Up Review (Case #AHL-CF-2026-011) · Progress +40%</p>
+          </div>
+        ` : `
+          <div class="card soft">
+            <h3>Yoga Instructor Portal — Assigned Batches</h3>
+            <p class="small">• <b>07:00 AM IST:</b> Everyday Yoga for Wellness (24 active subscribers · GMeet Ready)<br>• <b>05:30 PM IST:</b> Therapeutic Yoga Batch B (6 screened participants · Health Cautions Visible)</p>
+          </div>
+        `}`;
+      $$("[data-pr]", box).forEach(b => b.onclick = () => { protoState.portalRole = b.dataset.pr; renderPrototype(); });
+    }
+  }
+  $("#protoTabs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-pt]");
+    if (b) setProtoTab(b.dataset.pt);
+  });
+  setProtoTab("ayurveda");
+
+  /* ================= ARCHITECTURE, TECH STACK & INTEGRATIONS ================= */
+  function showArchNode(id) {
+    const info = ARCH_DETAILS[id] || ARCH_DETAILS.public;
+    $$(".arch-node").forEach(n => n.classList.toggle("active", n.dataset.arch === id));
+    $("#archInspector").innerHTML = `<h3 style="margin:0 0 4px">${esc(info[0])}</h3><p class="small" style="margin:0">${esc(info[1])}</p>`;
+  }
+  $$(".arch-node").forEach(n => n.addEventListener("click", () => showArchNode(n.dataset.arch)));
+  showArchNode("public");
+
+  function showArchFlow(fid) {
+    $$("#archFlowTabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.af === fid));
+    const [title, steps] = ARCH_FLOWS[fid];
+    $("#archFlowBox").innerHTML = `<h3 style="margin-bottom:10px">${esc(title)}</h3><div class="grid" style="gap:8px">${steps.map(s => `<div class="card soft small" style="padding:10px 14px">${esc(s)}</div>`).join("")}</div>`;
+  }
+  $("#archFlowTabs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-af]");
+    if (b) showArchFlow(b.dataset.af);
+  });
+  showArchFlow("payflow");
+
+  $("#securityGrid").innerHTML = SECURITY_ITEMS.map(s => `
+    <div class="card soft"><h3>${esc(s[0])}</h3><p class="small muted" style="margin:0">${esc(s[1])}</p></div>`).join("");
+
+  $("#techStackGrid").innerHTML = TECH_STACK.map(t => `
+    <div class="card">
+      <span class="pill gold">${esc(t.layer)}</span>
+      <h3 style="margin-top:8px">${esc(t.pick)}</h3>
+      <p class="small" style="margin:6px 0"><b>Why Recommended:</b> ${esc(t.why)}</p>
+      <p class="xs muted" style="margin:4px 0"><b>Operational Impact:</b> ${esc(t.impact)}</p>
+      <p class="xs muted" style="margin:4px 0 0"><b>Alternatives:</b> ${esc(t.alts)}</p>
+    </div>`).join("");
+
+  let intFilter = "All";
+  let intStatuses = INTEGRATIONS.map(x => x[8]);
+  function renderIntegrations() {
+    const list = INTEGRATIONS.map((x, idx) => ({ x, idx }))
+      .filter(r => intFilter === "All" || r.x[5].includes(intFilter));
+    $("#integrationMatrixBody").innerHTML = list.map(({ x, idx }) => `
+      <tr>
+        <td><b>${esc(x[0])}</b></td>
+        <td>${esc(x[1])}<div class="xs muted">${esc(x[2])}</div></td>
+        <td><b>${esc(x[3])}</b></td>
+        <td class="muted">${esc(x[4])}</td>
+        <td class="xs">${esc(x[5])}</td>
+        <td><span class="pill ${x[6].includes("Transaction") ? "gold" : x[6].includes("Usage") ? "blue" : "amber"}">${esc(x[6])}</span></td>
+        <td class="xs muted">${esc(x[7])}</td>
+        <td>
+          <select class="int-st" data-ii="${idx}">
+            ${["Pending","Client Has Account","Needs Setup","Approved"].map(s => `<option ${intStatuses[idx] === s ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+        </td>
+      </tr>`).join("");
+  }
+  $("#intFilterChips").addEventListener("click", e => {
+    const b = e.target.closest("button[data-if]");
+    if (!b) return;
+    intFilter = b.dataset.if;
+    $$("#intFilterChips button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    renderIntegrations();
+  });
+  $("#integrationMatrixBody").addEventListener("change", e => {
+    const s = e.target.closest(".int-st");
+    if (s) intStatuses[+s.dataset.ii] = s.value;
+  });
+  renderIntegrations();
+
+  /* ================= ROADMAP & GANTT ================= */
+  let selPhase = 0, ganttMode = "gantt";
+  function renderRoadmap() {
+    const g = $("#ganttGrid");
+    const hdrWeeks = Array.from({ length: 18 }, (_, i) => `<div style="flex:1;text-align:center;font-size:10px;color:var(--muted)">W${i + 1}</div>`).join("");
+    g.innerHTML = `
+      <div class="gantt-lbl" style="font-weight:700;background:var(--card2)">Phase / Workstream</div>
+      <div style="display:flex;align-items:center;border-bottom:1px solid var(--line);background:var(--card2)">${hdrWeeks}</div>
+      ${ROADMAP_PHASES.map((p, idx) => {
+        const left = ((p.start - 1) / 18) * 100;
+        const width = (p.dur / 18) * 100;
+        return `
+          <div class="gantt-lbl ${selPhase === idx ? "sel" : ""}" data-pi="${idx}"><b>${esc(p.num)}</b><div class="xs muted">${esc(p.title)}</div></div>
+          <div class="gantt-lane">
+            <div class="gantt-bar ${selPhase === idx ? "sel" : ""}" data-pi="${idx}" style="margin-left:${left.toFixed(2)}%;width:${width.toFixed(2)}%">W${p.start}–W${p.start + p.dur - 1} (${p.dur}w)</div>
+          </div>`;
+      }).join("")}`;
+
+    $("#phaseCardsContainer").innerHTML = ROADMAP_PHASES.map((p, idx) => `
+      <button type="button" class="card click ${selPhase === idx ? "sel" : ""}" data-pi="${idx}">
+        <span class="pill gold">${esc(p.num)} · Weeks ${p.start}–${p.start + p.dur - 1}</span>
+        <h3 style="margin-top:8px">${esc(p.title)}</h3>
+        <p class="xs muted" style="margin:4px 0 0">${esc(p.gate)}</p>
+      </button>`).join("");
+
+    const P = ROADMAP_PHASES[selPhase];
+    $("#phaseDetailBox").innerHTML = `
+      <div class="row" style="margin-bottom:8px">
+        <span class="pill gold">${esc(P.num)} · Weeks ${P.start} to ${P.start + P.dur - 1} (${P.dur} Weeks)</span>
+        <span class="pill">Team: ${esc(P.team)}</span>
+      </div>
+      <h3 style="font-size:18px;margin-bottom:8px">${esc(P.title)}</h3>
+      <ul class="small" style="padding-left:18px;margin:0 0 12px">${P.scope.map(s => `<li>${esc(s)}</li>`).join("")}</ul>
+      <div class="grid g2">
+        <div class="callout info"><p class="xs" style="margin:0"><b>Dependencies:</b> ${esc(P.deps)}</p></div>
+        <div class="callout gold"><p class="xs" style="margin:0"><b>Milestone Gate:</b> ${esc(P.gate)}</p></div>
+      </div>`;
+  }
+  $("#ganttGrid").addEventListener("click", e => {
+    const el = e.target.closest("[data-pi]");
+    if (el) { selPhase = +el.dataset.pi; renderRoadmap(); }
+  });
+  $("#phaseCardsContainer").addEventListener("click", e => {
+    const el = e.target.closest("[data-pi]");
+    if (el) { selPhase = +el.dataset.pi; renderRoadmap(); }
+  });
+  $("#ganttModeBtn").addEventListener("click", () => {
+    ganttMode = ganttMode === "gantt" ? "cards" : "gantt";
+    $("#ganttContainer").hidden = ganttMode !== "gantt";
+    $("#phaseCardsContainer").hidden = ganttMode !== "cards";
+    $("#ganttModeBtn").textContent = ganttMode === "gantt" ? "Switch to Phase Cards" : "Switch to Gantt Chart";
+  });
+  renderRoadmap();
+
+  /* ================= PROJECT QUOTATION CALCULATOR ================= */
+  function defaultQuoteState() {
+    const pkg = PACKAGES[1];
+    return {
+      pkgId: pkg.id,
+      lines: QUOTE_LINES.map(l => ({ id: l.id, enabled: pkg.enabledIds.includes(l.id), price: pkg.priceOverride[l.id] })),
+      discountType: "pct",
+      discountVal: 0,
+      gstOn: true,
+      gstPct: 18,
+      milestones: DEFAULT_MILESTONES.map(m => m.pct)
+    };
+  }
+  let qState = defaultQuoteState();
+  try {
+    const savedQ = localStorage.getItem("ahl_quote_v1");
+    if (savedQ) {
+      const p = JSON.parse(savedQ);
+      if (p && Array.isArray(p.lines) && p.lines.length === QUOTE_LINES.length) qState = p;
+    }
+  } catch (e) {}
+
+  function saveQuote() {
+    try { localStorage.setItem("ahl_quote_v1", JSON.stringify(qState)); } catch (e) {}
+  }
+
+  function calcQuoteTotals() {
+    let subtotal = 0, rawWeeks = 0;
+    qState.lines.forEach((ln, i) => {
+      if (ln.enabled) {
+        subtotal += Math.max(0, Number(ln.price) || 0);
+        rawWeeks += QUOTE_LINES[i].weeks;
+      }
+    });
+    const estWeeks = Math.max(6, Math.round(rawWeeks * 0.72)); // parallel frontend/backend compression
+    const disc = qState.discountType === "pct"
+      ? Math.round(subtotal * (Math.min(100, Math.max(0, Number(qState.discountVal) || 0)) / 100))
+      : Math.min(subtotal, Math.max(0, Number(qState.discountVal) || 0));
+    const afterDisc = Math.max(0, subtotal - disc);
+    const gstAmt = qState.gstOn ? Math.round(afterDisc * (Math.max(0, Number(qState.gstPct) || 0) / 100)) : 0;
+    const grandTotal = afterDisc + gstAmt;
+    return { subtotal, disc, afterDisc, gstAmt, grandTotal, estWeeks };
+  }
+
+  function renderQuotation() {
+    $("#packageCards").innerHTML = PACKAGES.map(pk => `
+      <div class="card click ${qState.pkgId === pk.id ? "sel" : ""}" data-pkg="${pk.id}" role="button" tabindex="0">
+        <div class="row" style="margin-bottom:6px"><h3 style="margin:0">${esc(pk.name)}</h3><span class="pill gold">${esc(pk.tag)}</span></div>
+        <p class="xs muted">${esc(pk.desc)}</p>
+        <div class="xs" style="margin-top:8px"><b>Included:</b> ${pk.included.map(x => `✓ ${esc(x)}`).join(" · ")}</div>
+        <div class="xs muted" style="margin-top:5px"><b>Excluded:</b> ${pk.excluded.map(x => `✕ ${esc(x)}`).join(" · ")}</div>
+      </div>`).join("");
+
+    $("#quoteLinesBody").innerHTML = QUOTE_LINES.map((ql, idx) => {
+      const st = qState.lines[idx];
+      return `<tr>
+        <td><input type="checkbox" class="q-chk" data-qi="${idx}" ${st.enabled ? "checked" : ""} ${ql.req ? "disabled title='Core required workstream'" : ""}></td>
+        <td><b>${esc(ql.name)}</b>${ql.req ? ' <span class="pill" style="font-size:10px">Core</span>' : ' <span class="pill amber" style="font-size:10px">Optional</span>'}</td>
+        <td class="xs muted">${esc(ql.scope)}</td>
+        <td class="xs">${ql.weeks}w effort</td>
+        <td class="num"><input type="number" class="q-price" data-qi="${idx}" min="0" step="1000" value="${st.price}" ${!st.enabled ? "disabled" : ""} style="width:125px;text-align:right"></td>
+      </tr>`;
+    }).join("");
+
+    $("#discountType").value = qState.discountType;
+    $("#discountVal").value = qState.discountVal;
+    $("#gstToggle").value = qState.gstOn ? "on" : "off";
+    $("#gstPct").value = qState.gstPct;
+    $("#gstPct").disabled = !qState.gstOn;
+
+    const T = calcQuoteTotals();
+    $("#topEst").textContent = inr(T.afterDisc);
+    $("#ovQuote").textContent = inr(T.afterDisc);
+    $("#ovDuration").textContent = T.estWeeks + " Weeks";
+
+    $("#quoteSummaryRows").innerHTML = `
+      <div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>Modules Subtotal</span><span class="spacer"></span><b>${inr(T.subtotal)}</b></div>
+      <div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>Discount</span><span class="spacer"></span><b>− ${inr(T.disc)}</b></div>
+      <div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>Net Development Fee (Excl. GST)</span><span class="spacer"></span><b>${inr(T.afterDisc)}</b></div>
+      <div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>GST (${qState.gstOn ? qState.gstPct + "%" : "Excluded"})</span><span class="spacer"></span><b>${inr(T.gstAmt)}</b></div>
+      <div class="row" style="padding:10px 0;font-size:18px;color:var(--forest2)"><b>Estimated Total Quotation</b><span class="spacer"></span><b>${inr(T.grandTotal)}</b></div>
+      <div class="row xs muted"><span>Estimated Timeline (Parallel Execution)</span><span class="spacer"></span><b>~${T.estWeeks} Weeks</b></div>`;
+
+    const pctSum = qState.milestones.reduce((a, b) => a + (Number(b) || 0), 0);
+    const badge = $("#milestoneSumBadge");
+    badge.textContent = `Total: ${pctSum}%` + (pctSum === 100 ? " ✓" : " (Must equal 100%)");
+    badge.className = "pill " + (pctSum === 100 ? "" : "rose");
+
+    $("#milestoneScheduleBody").innerHTML = DEFAULT_MILESTONES.map((m, i) => `
+      <tr>
+        <td><b>${esc(m.stage)}</b></td>
+        <td class="xs muted">${esc(m.trigger)}</td>
+        <td><input type="number" class="ms-pct" data-mi="${i}" min="0" max="100" value="${qState.milestones[i]}" style="width:90px"></td>
+        <td class="num"><b>${inr(T.grandTotal * (Number(qState.milestones[i]) || 0) / 100)}</b></td>
+      </tr>`).join("");
+
+    renderOpCosts();
+  }
+
+  $("#packageCards").addEventListener("click", e => {
+    const c = e.target.closest("[data-pkg]");
+    if (!c) return;
+    const pk = PACKAGES.find(p => p.id === c.dataset.pkg);
+    qState.pkgId = pk.id;
+    qState.lines = QUOTE_LINES.map(l => ({ id: l.id, enabled: pk.enabledIds.includes(l.id), price: pk.priceOverride[l.id] }));
+    saveQuote(); renderQuotation();
+  });
+  $("#quoteLinesBody").addEventListener("change", e => {
+    const c = e.target.closest(".q-chk");
+    if (c) { qState.lines[+c.dataset.qi].enabled = c.checked; saveQuote(); renderQuotation(); }
+  });
+  $("#quoteLinesBody").addEventListener("input", e => {
+    const p = e.target.closest(".q-price");
+    if (p) { qState.lines[+p.dataset.qi].price = Math.max(0, Number(p.value) || 0); qState.pkgId = "custom"; saveQuote(); renderQuotation(); }
+  });
+  $("#discountType").addEventListener("change", e => { qState.discountType = e.target.value; saveQuote(); renderQuotation(); });
+  $("#discountVal").addEventListener("input", e => { qState.discountVal = Math.max(0, Number(e.target.value) || 0); saveQuote(); renderQuotation(); });
+  $("#gstToggle").addEventListener("change", e => { qState.gstOn = e.target.value === "on"; saveQuote(); renderQuotation(); });
+  $("#gstPct").addEventListener("input", e => { qState.gstPct = Math.max(0, Number(e.target.value) || 0); saveQuote(); renderQuotation(); });
+  $("#milestoneScheduleBody").addEventListener("input", e => {
+    const m = e.target.closest(".ms-pct");
+    if (m) { qState.milestones[+m.dataset.mi] = Math.max(0, Number(m.value) || 0); saveQuote(); renderQuotation(); }
+  });
+  $("#resetQuoteBtn").addEventListener("click", () => { qState = defaultQuoteState(); saveQuote(); renderQuotation(); });
+
+  $("#exportCsvBtn").addEventListener("click", () => {
+    const T = calcQuoteTotals();
+    const lines = [
+      ["AHL Wellness Platform - Indicative Quotation (Linqway Techniks Pvt. Ltd.)"],
+      ["Module", "Included", "Effort (Weeks)", "Amount (INR)"],
+      ...QUOTE_LINES.map((ql, i) => [ql.name, qState.lines[i].enabled ? "Yes" : "No", ql.weeks, qState.lines[i].enabled ? qState.lines[i].price : 0]),
+      [],
+      ["Subtotal", "", "", T.subtotal],
+      ["Discount", "", "", T.disc],
+      ["Net Development Fee", "", "", T.afterDisc],
+      [`GST (${qState.gstOn ? qState.gstPct + "%" : "Excluded"})`, "", "", T.gstAmt],
+      ["Estimated Total Quotation", "", `~${T.estWeeks} Weeks`, T.grandTotal]
+    ];
+    const csv = "\uFEFF" + lines.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "AHL-Wellness-Platform-Quotation.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  /* ================= OPERATIONAL COST CALCULATOR ================= */
+  const OP_DEFAULTS = {
+    mau: 500, consults: 120, yogaSubs: 150, waMsgs: 3500, smsMsgs: 800, emails: 4000, txnVol: 350000, storageGb: 25,
+    cloudServer: 3500, dbHosting: 2800, storageRate: 2.5, domainMonthly: 150, backupSvc: 900, workspaceCost: 1400,
+    waRate: 0.75, smsRate: 0.22, emailPer1k: 12, pgPct: 2.0, monitoringSec: 1200, maintCost: 18000
+  };
+  let opState = { ...OP_DEFAULTS };
+
+  const OP_VOL_FIELDS = [
+    ["mau","Monthly Active Users"], ["consults","Monthly Consultations"],
+    ["yogaSubs","Active Yoga Subscribers"], ["waMsgs","Monthly WhatsApp Messages"],
+    ["smsMsgs","Monthly SMS Messages"], ["emails","Monthly Transactional Emails"],
+    ["txnVol","Monthly Payment Volume (₹)"], ["storageGb","Document Storage (GB)"]
+  ];
+  const OP_RATE_FIELDS = [
+    ["cloudServer","Cloud Server Hosting (₹/mo)"], ["dbHosting","Managed PostgreSQL (₹/mo)"],
+    ["storageRate","Object Storage (₹/GB/mo)"], ["domainMonthly","Domain Renewal (₹/mo eq.)"],
+    ["backupSvc","Automated Backups (₹/mo)"], ["workspaceCost","Google Workspace / Meet (₹/mo)"],
+    ["waRate","WhatsApp Msg Rate (₹/msg)"], ["smsRate","SMS Rate (₹/msg)"],
+    ["emailPer1k","Email Rate (₹ per 1,000)"], ["pgPct","Payment Gateway Fee (%)"],
+    ["monitoringSec","Monitoring & Security (₹/mo)"], ["maintCost","Technical Maintenance (₹/mo)"]
+  ];
+
+  function renderOpInputs() {
+    $("#opVolumeInputs").innerHTML = OP_VOL_FIELDS.map(([k, lbl]) => `
+      <div><label class="fl" for="op_${k}">${lbl}</label><input type="number" class="op-in" data-ok="${k}" id="op_${k}" min="0" step="1" value="${opState[k]}"></div>`).join("");
+    $("#opRateInputs").innerHTML = OP_RATE_FIELDS.map(([k, lbl]) => `
+      <div><label class="fl" for="op_${k}">${lbl}</label><input type="number" class="op-in" data-ok="${k}" id="op_${k}" min="0" step="0.05" value="${opState[k]}"></div>`).join("");
+  }
+
+  function renderOpCosts() {
+    const infra = opState.cloudServer + opState.dbHosting + (opState.storageGb * opState.storageRate) + opState.domainMonthly + opState.backupSvc + opState.workspaceCost + opState.monitoringSec;
+    const comms = (opState.waMsgs * opState.waRate) + (opState.smsMsgs * opState.smsRate) + ((opState.emails / 1000) * opState.emailPer1k);
+    const txnFees = opState.txnVol * (opState.pgPct / 100);
+    const maint = opState.maintCost;
+    const monthlyTotal = infra + comms + txnFees + maint;
+    const annualTotal = monthlyTotal * 12;
+    const devTotal = calcQuoteTotals().grandTotal;
+    const yearOneTotal = devTotal + annualTotal;
+
+    $("#opSummaryCards").innerHTML = `
+      <div class="card kpi"><div class="v">${inr(infra)}</div><div class="l">Monthly Infrastructure</div><div class="s">Cloud, DB, S3, Backups, Meet, Sec</div></div>
+      <div class="card kpi"><div class="v">${inr(comms)}</div><div class="l">Monthly Communication</div><div class="s">WhatsApp, SMS &amp; Email</div></div>
+      <div class="card kpi"><div class="v">${inr(txnFees)}</div><div class="l">Monthly Gateway Fees</div><div class="s">${opState.pgPct}% of ${inr(opState.txnVol)}</div></div>
+      <div class="card kpi"><div class="v">${inr(maint)}</div><div class="l">Monthly Maintenance</div><div class="s">Updates, patches &amp; support</div></div>`;
+
+    $("#opTcoBreakdown").innerHTML = `
+      <div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>Total Monthly Operational Cost (Recurring)</span><span class="spacer"></span><b>${inr(monthlyTotal)} / month</b></div>
+      <div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>Total Annual Operational Cost (12 Months)</span><span class="spacer"></span><b>${inr(annualTotal)} / year</b></div>
+      <div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>One-Time Development Investment (From Quotation)</span><span class="spacer"></span><b>${inr(devTotal)}</b></div>
+      <div class="row" style="padding:10px 0;font-size:18px;color:var(--forest2)"><b>Estimated First-Year Total Cost (Dev + 12M Ops)</b><span class="spacer"></span><b>${inr(yearOneTotal)}</b></div>`;
+  }
+
+  $("#view-opcosts").addEventListener("input", e => {
+    const inp = e.target.closest(".op-in");
+    if (!inp) return;
+    opState[inp.dataset.ok] = Math.max(0, Number(inp.value) || 0);
+    renderOpCosts();
+  });
+  $("#resetOpBtn").addEventListener("click", () => {
+    opState = { ...OP_DEFAULTS };
+    renderOpInputs();
+    renderOpCosts();
+  });
+  renderOpInputs();
+  renderQuotation();
+
+  /* ================= DELIVERABLES, SCOPE & FUTURE ================= */
+  let delivFilter = "All";
+  function renderDeliverables() {
+    const list = DELIVERABLES.filter(d => delivFilter === "All" || d[1] === delivFilter);
+    $("#deliverablesGrid").innerHTML = list.map((d, i) => `
+      <div class="card soft">
+        <span class="pill">${esc(d[1])}</span>
+        <h3 style="margin-top:8px">${esc(d[0])}</h3>
+        <p class="small muted" style="margin:0">${esc(d[2])}</p>
+      </div>`).join("");
+  }
+  $("#delivFilterChips").addEventListener("click", e => {
+    const b = e.target.closest("button[data-df]");
+    if (!b) return;
+    delivFilter = b.dataset.df;
+    $$("#delivFilterChips button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    renderDeliverables();
+  });
+  renderDeliverables();
+
+  $("#scopeColumns").innerHTML = [
+    ["1. Confirmed Requirements", "From Handwritten Notes", "gold", [
+      "Online Ayurveda consultations, patient & medical forms",
+      "Automated login welcome message & WA/SMS/Email follow-up reminders",
+      "Prescriptions to WA & Email + AHL-branded Digital Case File",
+      "1st-time Prakriti form, follow-up results, booking + receipt + follow-up payments",
+      "Yoga live sessions via Google Meet across 8 named categories",
+      "Yoga user form → payment → receipt + Meet link + community invite",
+      "Therapeutic Yoga consultation appointment & health form",
+      "Courses (Ayurveda BAMS & non-medical; Yoga techniques)",
+      "Blogging (Ayurveda & Yoga), Free Prakriti + Health charts",
+      "Join Holistic Community (daily health/Ayurveda/yoga tips), Contact & Events"
+    ]],
+    ["2. Proposed Supporting Scope", "Required to Operate Platform", "", [
+      "Centralized Admin Dashboard & 5-role RBAC + Admin MFA",
+      "Configurable welcome frequency & granular consent/opt-out engine",
+      "Therapeutic minor/guardian consent & clinical blog review gate",
+      "Proposed Course LMS (curriculum, materials, progress, certificates — subject to approval)",
+      "Proposed Admin scheduler for daily community tips & broadcasts",
+      "Server-side PDF generation, S3 signed-URL security & audit logging",
+      "Automated cloud backups, SSL, monitoring, QA & UAT training"
+    ]],
+    ["3. Optional Future Scope", "Requires Separate Approval", "amber", [
+      "Native Android & iOS mobile applications",
+      "Multilingual regional & global UI translations",
+      "AI-powered wellness assistant & wearable integrations",
+      "Ayurveda product e-commerce & medicine delivery logistics",
+      "Multi-clinic branches, corporate HR portal & loyalty programmes",
+      "Advanced outcome analytics & examination LMS modules"
+    ]]
+  ].map(col => `
+    <div class="card">
+      <span class="pill ${col[2]}">${esc(col[1])}</span>
+      <h3 style="margin-top:10px">${esc(col[0])}</h3>
+      <ul class="small" style="padding-left:18px;margin:8px 0 0">${col[3].map(li => `<li>${esc(li)}</li>`).join("")}</ul>
+    </div>`).join("");
+
+  $("#assumptionsGrid").innerHTML = [
+    ["Client Content & Clinical Logic","AHL will supply all medical questionnaires, Prakriti scoring rules, course curricula, yoga pricing, and legal policies."],
+    ["Third-Party Accounts","Payment gateway, Google Workspace, Meta WhatsApp Business API, and DLT SMS accounts will be registered under AHL's legal entity."],
+    ["Indicative Estimates","All development prices and operational rates are indicative estimates for planning and remain editable until formal SOW sign-off."],
+    ["Regulatory Validation","AHL's legal and medical advisors will validate compliance with Indian telemedicine & DPDP rules prior to production launch."]
+  ].map(a => `<div class="card soft"><h3>${esc(a[0])}</h3><p class="small muted" style="margin:0">${esc(a[1])}</p></div>`).join("");
+
+  $("#futureGrid").innerHTML = FUTURE_ITEMS.map((f, i) => `
+    <div class="card">
+      <div class="row" style="margin-bottom:6px"><span class="pill amber">Future Phase ${i + 1}</span><span class="xs muted">Out of Initial Scope</span></div>
+      <h3>${esc(f[0])}</h3>
+      <p class="small muted" style="margin:0">${esc(f[1])}</p>
+    </div>`).join("");
+
+  /* Initial hash route */
+  const initialHash = (location.hash || "#overview").slice(1);
+  if (VIEW_TITLES[initialHash]) go(initialHash);
+})();
+</script>
+</body>
+</html>
