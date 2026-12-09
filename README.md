@@ -1,4 +1,4 @@
-# Cuure.health
+## Cuure.health
 
 Medical appointment platform: patients book doctors and nurses, providers manage their schedules and bookings, and admins verify providers and handle privacy requests.
 
